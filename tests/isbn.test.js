@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanIsbn, isb13, isValidIsbn10, isValidIsbn13, isbn13to10, parseIsbn } from '../js/books/isbn.js';
+import { cleanIsbn, isb13, isValidIsbn10, isValidIsbn13, isbn13to10, parseIsbn } from '../public/js/books/isbn.js';
 
 test('cleanIsbn tira espaços e hífens e põe X maiúsculo', () => {
   assert.equal(cleanIsbn(' 85-359-0277-x '), '853590277X');

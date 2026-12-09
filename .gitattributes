@@ -1,0 +1,9 @@
+# Texto sempre com LF no repositório e na pasta de trabalho
+* text=auto eol=lf
+
+# Binários
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.webp binary

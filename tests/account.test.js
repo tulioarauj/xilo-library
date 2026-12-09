@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anonPatch, chunks, exportData, confirmOk } from '../js/account.js';
+import { anonPatch, chunks, exportData, confirmOk } from '../public/js/account.js';
 
 test('anonPatch: limpa só o que é da pessoa', () => {
   assert.deepEqual(anonPatch({ by: 'u1', byName: 'Ana', from: '' }, 'u1'), { by: '', byName: '' });
@@ -34,7 +34,7 @@ test('confirmOk: exige a palavra EXCLUIR', () => {
 });
 
 test('checkAuthForm: valida e-mail, nome e senha', async () => {
-  const { checkAuthForm } = await import('../js/account.js');
+  const { checkAuthForm } = await import('../public/js/account.js');
   assert.equal(checkAuthForm('in', { email: 'x', pw: '123456' }), 'E-mail inválido.');
   assert.equal(checkAuthForm('in', { email: 'a@b.co', pw: '' }), 'Digite sua senha.');
   assert.equal(checkAuthForm('up', { email: 'a@b.co', pw: '123456' }), 'Digite seu nome.');
@@ -44,7 +44,7 @@ test('checkAuthForm: valida e-mail, nome e senha', async () => {
 });
 
 test('authMsg: traduz os códigos do Firebase', async () => {
-  const { authMsg } = await import('../js/account.js');
+  const { authMsg } = await import('../public/js/account.js');
   assert.equal(authMsg('auth/invalid-credential'), 'E-mail ou senha incorretos.');
   assert.match(authMsg('auth/email-already-in-use'), /Já existe uma conta/);
   assert.equal(authMsg('auth/qualquer'), 'Não foi possível entrar. Tente de novo.');

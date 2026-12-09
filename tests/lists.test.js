@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FAV, cleanName, newListId, fromDoc, sortLists, toggleBook, dropBook, booksOf, listDocs } from '../js/books/lists.js';
+import { FAV, cleanName, newListId, fromDoc, sortLists, toggleBook, dropBook, booksOf, listDocs } from '../public/js/books/lists.js';
 
 test('cleanName: apara espaços e limita o tamanho', () => {
   assert.equal(cleanName('  Tik   Tok  '), 'Tik Tok');

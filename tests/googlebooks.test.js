@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHttp } from '../js/books/http.js';
-import { createBookSearch, DEFAULT_PROVIDERS } from '../js/books/search.js';
-import { createGoogleBooksProvider, fromVolume, gbCover } from '../js/books/providers/googlebooks.js';
+import { createHttp } from '../public/js/books/http.js';
+import { createBookSearch, DEFAULT_PROVIDERS } from '../public/js/books/search.js';
+import { createGoogleBooksProvider, fromVolume, gbCover } from '../public/js/books/providers/googlebooks.js';
 import { mockFetch, memStorage, FX } from './helpers.js';
 
 const vol = (id, title, authors, extra = {}) => ({ id, volumeInfo: { title, authors, ...extra } });

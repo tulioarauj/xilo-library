@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHttp } from '../js/books/http.js';
-import { createBookSearch, DEFAULT_PROVIDERS } from '../js/books/search.js';
-import { createWikidataProvider, isbnGroupLen, isbnHyphenations, isbn10Hyphenations } from '../js/books/providers/wikidata.js';
+import { createHttp } from '../public/js/books/http.js';
+import { createBookSearch, DEFAULT_PROVIDERS } from '../public/js/books/search.js';
+import { createWikidataProvider, isbnGroupLen, isbnHyphenations, isbn10Hyphenations } from '../public/js/books/providers/wikidata.js';
 import { mockFetch } from './helpers.js';
 
 test('isbnGroupLen pelas faixas de grupo', () => {

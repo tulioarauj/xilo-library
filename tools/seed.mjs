@@ -23,9 +23,9 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromSearch, enrich, rejectReason, toCatalogDocs, classify, SEARCH_FIELDS, SEED_NAME } from './seedlib.mjs';
-import { genresFromSubjects, genreName } from '../js/books/genres.js';
-import { histEntry } from '../js/books/catalog.js';
-import { chunks } from '../js/account.js';
+import { genresFromSubjects, genreName } from '../public/js/books/genres.js';
+import { histEntry } from '../public/js/books/catalog.js';
+import { chunks } from '../public/js/account.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'tools', 'out');

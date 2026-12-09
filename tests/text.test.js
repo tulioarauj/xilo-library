@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nz, slug, tKey } from '../js/books/text.js';
+import { nz, slug, tKey } from '../public/js/books/text.js';
 
 test('nz tira acentos, pontuação e caixa', () => {
   assert.equal(nz('  Memórias Póstumas de Brás Cubas! '), 'memorias postumas de bras cubas');

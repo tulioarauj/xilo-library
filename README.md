@@ -1,41 +1,24 @@
-# Xilo Lib (Firebase + Google)
+# Xilo Lib
 
-Arquivos: `index.html` (o app), `firestore.rules` (segurança do banco) e `firebase.json` (hospedagem). Mantenha os três na mesma pasta. O plano gratuito (Spark) do Firebase é suficiente.
+App web para acompanhar leituras, montar a sua biblioteca e trocar livros com amigos. Funciona como app instalável (PWA) no Android, no iPhone e no computador, inclusive sem internet. Os dados ficam no Firebase, na conta de cada pessoa.
 
-## 1. Criar o projeto
-1. Acesse https://console.firebase.google.com e clique em **Adicionar projeto**. Pode desativar o Google Analytics.
+No ar em **https://xilo-library.web.app**.
 
-## 2. Ativar o login com Google
-1. **Build > Authentication > Vamos começar**.
-2. Aba **Sign-in method > Google > Ativar**. Escolha seu e-mail como e-mail de suporte e salve.
+- **Sem build:** HTML, CSS e JavaScript puros (módulos ES), servidos como estão.
+- **Backend:** Firebase Authentication (Google e e-mail/senha), Cloud Firestore e Firebase Hosting.
+- **Idiomas:** português, inglês e espanhol, conforme o sistema.
 
-- Para entrar com e-mail e senha: em **Authentication > Sign-in method**, ative **E-mail/senha** e deixe a opção de vincular contas com o mesmo e-mail ligada (padrão). Quem cria conta por e-mail só entra depois de confirmar o e-mail pelo link; as regras do Firestore exigem e-mail confirmado.
+## Sumário
+- [Recursos](#recursos)
+- [Estrutura do repositório](#estrutura-do-repositório)
+- [Desenvolvimento](#desenvolvimento)
+- [Configurar um projeto Firebase](#configurar-um-projeto-firebase)
+- [Admin do catálogo](#admin-do-catálogo)
+- [Povoar o catálogo (admin)](#povoar-o-catálogo-admin)
+- [Observações técnicas](#observações-técnicas)
 
-## 3. Criar o banco de dados
-1. **Build > Firestore Database > Criar banco de dados**.
-2. Escolha uma região (por exemplo `southamerica-east1`, São Paulo) e o **modo de produção**.
-3. Aba **Regras**: apague o conteúdo, cole o de `firestore.rules` e clique em **Publicar**. Sem isso ninguém consegue salvar. Com isso, cada pessoa só enxerga os próprios dados.
+## Recursos
 
-## 3b. Colar a configuração no app
-1. **Configurações do projeto (engrenagem) > Seus apps > ícone web `</>`**. Dê um nome e registre o app (sem Hosting por enquanto).
-2. Copie os valores de `firebaseConfig` e substitua a linha `const firebaseConfig={...}` no início do script do `index.html` (`apiKey`, `authDomain`, `projectId`, `appId`). Essa chave pode ficar no código. A segurança vem das regras do passo 3.
-
-## 4. Publicar (Firebase Hosting)
-No computador, com Node.js instalado, dentro da pasta dos arquivos:
-
-```
-npm install -g firebase-tools
-firebase login
-firebase use --add      # escolha o seu projeto
-firebase deploy
-```
-
-O `firebase deploy` publica o site **e** as regras do `firestore.rules`. Sempre que as regras mudarem, publique de novo (ou cole o arquivo em **Firestore > Regras**). Sem as regras atualizadas, a parte de amigos dá erro de permissão.
-
-O endereço será `https://SEU-PROJETO.web.app`. Esse domínio já vem autorizado para o login Google.
-Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o domínio em **Authentication > Settings > Domínios autorizados**.
-
-## Como usar
 - **+ > Buscar livro**: digite o título, o autor ou o ISBN, ou toque em 📷 para escanear o código de barras (a câmera exige o site em HTTPS, como no Firebase Hosting), escolha o resultado e título, autor, páginas e capa são preenchidos.
 - No livro: estrelas (1–5), ♥ favorito, notas e o histórico de leituras com datas de início e fim. Para reler um livro lido, toque em **Reler**: a releitura entra no histórico sem apagar a anterior.
 - Lendo um livro, o app estima quantos dias faltam pelo seu ritmo das últimas 3 semanas.
@@ -55,6 +38,78 @@ Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o dom�
 - Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
 - **Seus dados (LGPD)**: em **Perfil > Conta**, **Baixar meus dados** gera um arquivo JSON com tudo o que o app guarda de você, e **Excluir minha conta** (digitando EXCLUIR e confirmando o login do Google) apaga biblioteca, leituras, notas, metas, listas, perfil, amizades, pedidos, empréstimos, sugestões e o login. Os livros cadastrados continuam no catálogo, sem nome nem id de quem cadastrou. A política está em `privacidade.html`.
 
+## Estrutura do repositório
+```
+public/                 Site publicado no Firebase Hosting (só o que está aqui vai para o ar)
+  index.html            O app: telas, estilos e lógica de interface
+  privacidade.html      Política de privacidade
+  sw.js                 Service worker (funcionamento offline)
+  manifest.webmanifest  Manifesto do PWA
+  js/account.js         Exportação e exclusão de conta
+  js/books/             Busca de livros, catálogo, ISBN, gêneros, listas e provedores externos
+  *.png, *.svg, *.ico   Ícones e imagem de compartilhamento
+assets/                 Arte-fonte que não é publicada (ex.: og-image.svg)
+tests/                  Testes unitários (node --test)
+tools/                  Script de povoamento do catálogo (tools/out/ fica fora do Git)
+firestore.rules         Regras de segurança do Firestore
+firestore.indexes.json  Índices do Firestore
+firebase.json           Configuração de Hosting e Firestore
+```
+
+## Desenvolvimento
+Requisitos: Node.js 18 ou mais recente e, para servir e publicar, o [Firebase CLI](https://firebase.google.com/docs/cli) (`npm install -g firebase-tools`).
+
+| Comando | O que faz |
+|---|---|
+| `npm install` | Instala as dependências de desenvolvimento (só o `firebase-admin`, usado pelo script do catálogo) |
+| `npm test` | Roda os testes unitários |
+| `npm run serve` | Serve `public/` em `http://localhost:5000` |
+| `npm run deploy` | Publica o site (Hosting) |
+| `npm run deploy:all` | Publica o site, as regras e os índices do Firestore |
+| `npm run seed -- <comando>` | Script do catálogo (veja [Povoar o catálogo](#povoar-o-catálogo-admin)) |
+
+Os testes também rodam no GitHub Actions a cada push em `main` e `dev` e em cada pull request (`.github/workflows/test.yml`).
+
+**Fluxo de trabalho:** desenvolva na branch `dev`, abra um pull request para `main` e publique depois do merge.
+
+**Cache:** `index.html` e `public/js/` vêm sempre da rede quando há conexão. Ícones e o manifesto ficam em cache: ao trocá-los, mude a versão `V` em `public/sw.js`.
+
+## Configurar um projeto Firebase
+Só é preciso para criar um ambiente próprio. O plano gratuito (Spark) é suficiente.
+
+### 1. Criar o projeto
+1. Acesse https://console.firebase.google.com e clique em **Adicionar projeto**. Pode desativar o Google Analytics.
+
+### 2. Ativar o login com Google
+1. **Build > Authentication > Vamos começar**.
+2. Aba **Sign-in method > Google > Ativar**. Escolha seu e-mail como e-mail de suporte e salve.
+
+- Para entrar com e-mail e senha: em **Authentication > Sign-in method**, ative **E-mail/senha** e deixe a opção de vincular contas com o mesmo e-mail ligada (padrão). Quem cria conta por e-mail só entra depois de confirmar o e-mail pelo link; as regras do Firestore exigem e-mail confirmado.
+
+### 3. Criar o banco de dados
+1. **Build > Firestore Database > Criar banco de dados**.
+2. Escolha uma região (por exemplo `southamerica-east1`, São Paulo) e o **modo de produção**.
+3. Aba **Regras**: apague o conteúdo, cole o de `firestore.rules` e clique em **Publicar**. Sem isso ninguém consegue salvar. Com isso, cada pessoa só enxerga os próprios dados.
+
+### 4. Colar a configuração no app
+1. **Configurações do projeto (engrenagem) > Seus apps > ícone web `</>`**. Dê um nome e registre o app (sem Hosting por enquanto).
+2. Copie os valores de `firebaseConfig` e substitua a linha `const firebaseConfig={...}` no início do script de `public/index.html` (`apiKey`, `authDomain`, `projectId`, `appId`). Essa chave pode ficar no código. A segurança vem das regras do passo 3.
+
+### 5. Publicar (Firebase Hosting)
+No computador, com Node.js instalado, na raiz do repositório:
+
+```
+npm install -g firebase-tools
+firebase login
+firebase use --add      # escolha o seu projeto
+firebase deploy
+```
+
+O `firebase deploy` publica o site **e** as regras do `firestore.rules`. Sempre que as regras mudarem, publique de novo (ou cole o arquivo em **Firestore > Regras**). Sem as regras atualizadas, a parte de amigos dá erro de permissão.
+
+O endereço será `https://SEU-PROJETO.web.app`. Esse domínio já vem autorizado para o login Google.
+Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o domínio em **Authentication > Settings > Domínios autorizados**.
+
 ## Admin do catálogo
 Admins aprovam ou alteram qualquer registro do catálogo. Para virar admin:
 1. No console do Firebase, abra **Authentication > Users** e copie o seu **User UID**.
@@ -73,12 +128,12 @@ O script `tools/seed.mjs` traz edições brasileiras populares do Open Library (
 
 4. `node tools/seed.mjs generos --confirmar`: completa o gênero dos registros importados que ainda não têm (publique antes as regras, que aceitam o campo `gen`).
 
-Os gêneros são uma lista fixa (`js/books/genres.js`), montada a partir dos assuntos dos 1.500 livros mais lidos em português no Open Library; cada livro tem até 3, e dá para corrigir pelo ✎ em **Mais detalhes**.
+Os gêneros são uma lista fixa (`public/js/books/genres.js`), montada a partir dos assuntos dos 1.500 livros mais lidos em português no Open Library; cada livro tem até 3, e dá para corrigir pelo ✎ em **Mais detalhes**.
 
-A gravação usa uma chave de conta de serviço (Configurações do projeto > Contas de serviço > Gerar nova chave), salva na pasta do projeto como `*-firebase-adminsdk-*.json`. Essa chave dá acesso total ao banco: o `.gitignore` e o `firebase.json` impedem que ela vá para o GitHub ou para o site. Os registros importados ficam sem dono (cuidados pelos admins), com a fonte e o histórico como qualquer cadastro.
+A gravação usa uma chave de conta de serviço (Configurações do projeto > Contas de serviço > Gerar nova chave), salva na raiz do repositório como `*-firebase-adminsdk-*.json` (ou indicada em `GOOGLE_APPLICATION_CREDENTIALS`). Essa chave dá acesso total ao banco: o `.gitignore` impede que ela vá para o GitHub, e ela fica fora de `public/`, então nunca é publicada. Prefira guardá-la fora de pastas sincronizadas na nuvem. Os registros importados ficam sem dono (cuidados pelos admins), com a fonte e o histórico como qualquer cadastro.
 
-## Observações
-- A busca externa usa o Open Library (sem chave), a BrasilAPI, o Wikidata (dados em domínio público) e o Google Books (chave `GBOOKS_KEY` no `index.html`, restrita ao site e à Books API). Nem todo livro tem páginas ou capa; dá para editar à mão. O código fica em `js/books/` e os testes rodam com `npm test` (Node 18+, sem dependências).
+## Observações técnicas
+- A busca externa usa o Open Library (sem chave), a BrasilAPI, o Wikidata (dados em domínio público) e o Google Books (chave `GBOOKS_KEY` em `public/index.html`, restrita ao site e à Books API). Nem todo livro tem páginas ou capa; dá para editar à mão. O código fica em `public/js/books/`.
 - Google Books: pelos termos de uso, as respostas ficam em cache só na memória e por 1 hora, e capas do Google são guardadas só como link.
 - Capas enviadas por foto são reduzidas e guardadas no próprio banco, e também vão para o catálogo compartilhado (ficam visíveis para todos). Capas do Open Library são só um link.
 - A exclusão de conta usa consultas em grupo nas subcoleções `history` e `imports` do catálogo, que precisam dos índices de `firestore.indexes.json`: publique com `firebase deploy` (ou `--only firestore`), e não só o hosting. Se a pessoa era admin, apague à mão o documento `admins/{uid}` no console.
