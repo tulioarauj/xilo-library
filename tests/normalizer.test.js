@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { edition, mergeEditions, yearOf, langOf, httpsUrl, fullTitle, toLegacy, dedupeKey } from '../js/books/normalizer.js';
+import { edition, mergeEditions, yearOf, langOf, httpsUrl, fullTitle, toLegacy, dedupeKey } from '../public/js/books/normalizer.js';
 
 test('edition limpa e completa os campos', () => {
   const e = edition({ title: '  O  Cortiço ', authors: 'Aluísio Azevedo', isbn: '85-08-00000-X', year: 'March 1890', language: '/languages/por', pages: '320.4', cover: 'javascript:alert(1)' });

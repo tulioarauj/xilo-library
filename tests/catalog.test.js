@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { kwOf, queryTokens, kwQueryToken, matchesTokens, createCatalogFirstSearch } from '../js/books/catalog.js';
+import { kwOf, queryTokens, kwQueryToken, matchesTokens, createCatalogFirstSearch } from '../public/js/books/catalog.js';
 
 test('kwOf: palavras de título e autor, normalizadas e sem repetidas', () => {
   assert.deepEqual(kwOf('A Hora da Estrela', 'Clarice Lispector'), ['hora', 'da', 'estrela', 'clarice', 'lispector']);

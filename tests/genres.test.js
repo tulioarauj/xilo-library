@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { genresFromSubjects, cleanGenres, genreName, GENRES } from '../js/books/genres.js';
-import { catRecord, missingInCatalog } from '../js/books/catalog.js';
+import { genresFromSubjects, cleanGenres, genreName, GENRES } from '../public/js/books/genres.js';
+import { catRecord, missingInCatalog } from '../public/js/books/catalog.js';
 
 test('genresFromSubjects: não ficção', () => {
   assert.deepEqual(genresFromSubjects(['Habit', 'Self-actualization (psychology)', 'Business', 'psychology', 'Personal Growth', 'New York Times bestseller', 'BUSINESS & ECONOMICS / Organizational Behavior', 'PSYCHOLOGY / Social Psychology', 'SELF-HELP / Personal Growth / General.']),

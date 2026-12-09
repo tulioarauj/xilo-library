@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHttp } from '../js/books/http.js';
+import { createHttp } from '../public/js/books/http.js';
 import { mockFetch, memStorage, fakeClock } from './helpers.js';
 
 test('devolve o JSON e guarda em cache (memória e armazenamento)', async () => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { catRecord, cleanDetails, cleanDesc, missingInCatalog, realChanges, histEntry, DETAIL_FIELDS } from '../js/books/catalog.js';
-import { edition, mergeEditions, importSnapshot, toResult } from '../js/books/normalizer.js';
+import { catRecord, cleanDetails, cleanDesc, missingInCatalog, realChanges, histEntry, DETAIL_FIELDS } from '../public/js/books/catalog.js';
+import { edition, mergeEditions, importSnapshot, toResult } from '../public/js/books/normalizer.js';
 
 test('cadastro manual sem ISBN: registro válido, fonte "manual", sem campos vazios', () => {
   const r = catRecord({ title: ' Caderno da avó ', author: 'Maria', pages: '120', cover: '' }, { uid: 'u1', name: 'Ana', now: 5 });

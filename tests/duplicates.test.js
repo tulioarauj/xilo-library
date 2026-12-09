@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editionKey, checkDuplicates, similarity, validIsbn13 } from '../js/books/duplicates.js';
-import { tKey } from '../js/books/text.js';
+import { editionKey, checkDuplicates, similarity, validIsbn13 } from '../public/js/books/duplicates.js';
+import { tKey } from '../public/js/books/text.js';
 
 const DC_PENGUIN = { cid: 'i9788582850350', title: 'Dom Casmurro', author: 'Machado de Assis', isbn: '9788582850350', pub: 'Penguin-Companhia', year: 2016 };
 const DC_ATICA = { cid: 'i9788508000005', title: 'Dom Casmurro', author: 'Machado de Assis', isbn: '9788508000005', pub: 'Ática', year: 1997 };
@@ -69,7 +69,7 @@ test('similarity', () => {
 });
 
 test('findOwned: acha meu exemplar por catálogo, ISBN ou título e autor', async () => {
-  const { findOwned } = await import('../js/books/duplicates.js');
+  const { findOwned } = await import('../public/js/books/duplicates.js');
   const mine = [
     { id: 1, title: 'A Hora da Estrela', author: 'Clarice Lispector', cid: 'c1' },
     { id: 2, title: 'Outro', author: 'X', isbn: '9788535910667' },

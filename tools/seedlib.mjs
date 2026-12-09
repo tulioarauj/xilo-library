@@ -1,10 +1,10 @@
 // Povoamento do catálogo a partir do Open Library (dados em domínio público, CC0).
 // Só entram edições com o mínimo de informação: título, autor, editora, ano, ISBN e capa.
-import { edition, olCover, yearOf, importSnapshot } from '../js/books/normalizer.js';
-import { fromEditionRecord } from '../js/books/providers/openlibrary.js';
-import { validIsbn13, editionKey, checkDuplicates } from '../js/books/duplicates.js';
-import { catRecord, histEntry } from '../js/books/catalog.js';
-import { genresFromSubjects } from '../js/books/genres.js';
+import { edition, olCover, yearOf, importSnapshot } from '../public/js/books/normalizer.js';
+import { fromEditionRecord } from '../public/js/books/providers/openlibrary.js';
+import { validIsbn13, editionKey, checkDuplicates } from '../public/js/books/duplicates.js';
+import { catRecord, histEntry } from '../public/js/books/catalog.js';
+import { genresFromSubjects } from '../public/js/books/genres.js';
 
 export const REQUIRED = ['title', 'authors', 'publisher', 'year', 'isbn13', 'cover'];
 export const SEARCH_FIELDS = 'key,title,author_name,subject,editions,editions.key,editions.title,editions.subtitle,editions.publisher,editions.publish_date,editions.isbn,editions.cover_i,editions.language';

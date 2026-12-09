@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHttp } from '../js/books/http.js';
-import { createBookSearch, looksLikeIsbn } from '../js/books/search.js';
+import { createHttp } from '../public/js/books/http.js';
+import { createBookSearch, looksLikeIsbn } from '../public/js/books/search.js';
 import { mockFetch, FX } from './helpers.js';
 
 const silent = () => {};
@@ -67,7 +67,7 @@ test('ISBN: provedor que lança erro é ignorado e registrado', async () => {
   const errs = [];
   const broken = { id: 'quebrado', async searchIsbn() { throw new Error('bug'); } };
   const f = mockFetch(ISBN_ROUTES);
-  const s = createBookSearch({ http: createHttp({ fetch: f }), onError: (p, e) => errs.push(p), providers: [broken, ...(await import('../js/books/search.js')).DEFAULT_PROVIDERS] });
+  const s = createBookSearch({ http: createHttp({ fetch: f }), onError: (p, e) => errs.push(p), providers: [broken, ...(await import('../public/js/books/search.js')).DEFAULT_PROVIDERS] });
   const [r] = await s.external('9788582850350');
   assert.equal(r.title, 'Dom Casmurro: romance'); assert.deepEqual(errs, ['quebrado']);
 });
