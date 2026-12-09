@@ -37,6 +37,6 @@ Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o dom�
 - Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
 
 ## Observações
-- A busca usa Google Livros (em português) e Open Library, ambos sem chave, mas nem todo livro em português tem páginas ou capa. Dá para editar à mão.
+- A busca usa o Open Library (sem chave), priorizando edições no idioma do sistema, mas nem todo livro em português tem páginas ou capa. Dá para editar à mão.
 - Capas enviadas por foto são reduzidas e guardadas no próprio banco. Capas do Open Library são só um link.
 - Os dados são carregados ao entrar. Se editar em dois aparelhos ao mesmo tempo, recarregue a página para ver as mudanças.

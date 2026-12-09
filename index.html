@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Xilo Lib</title>
-<meta name="claude:search" content="Aplicativo de controle de leitura pessoal com três abas: semana com meta de páginas e gráfico, biblioteca com capas e filtros por formato, e listas de leitura por ano. Dá para cadastrar livros com capa, registrar páginas lidas e marcar empréstimos. Parecido com Goodreads ou StoryGraph, mas privado e salvo no aparelho.">
+<meta name="claude:search" content="Aplicativo de controle de leitura pessoal com três abas: semana com meta de páginas e gráfico, biblioteca com capas e filtros por formato, e listas de leitura por ano. Dá para cadastrar livros com capa, registrar páginas lidas e marcar empréstimos. Parecido com Goodreads ou StoryGraph, mas privado e salvo na sua conta Google, acessível de qualquer aparelho.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#eef3f0">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -94,20 +94,22 @@ const IC=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke=
 const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'),tr('Físico')],
   e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
   a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
-let S={books:[],sessions:[],goal:350,nid:100},user=null,ready=false,tab='lib',filt='all',year=CY,sheet=null,draft=null,arm=null;
+let S={books:[],sessions:[],goal:350},user=null,ready=false,tab='lib',filt='all',year=CY,sheet=null,draft=null,arm=null;
 let synced={b:{},s:{},g:350},chain=Promise.resolve();
 const msg=t=>{const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
 const uref=(...p)=>p.length?doc(db,'users',user.uid,...p):doc(db,'users',user.uid);
 async function loadAll(){
   const[gb,gs,gd]=await Promise.all([getDocs(collection(db,'users',user.uid,'books')),getDocs(collection(db,'users',user.uid,'sessions')),getDoc(uref())]);
   S.books=gb.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);S.sessions=gs.docs.map(d=>d.data());
-  S.goal=(gd.exists()&&gd.data().goal)||350;S.nid=Math.max(100,...S.books.map(b=>b.id));
-  synced={b:Object.fromEntries(S.books.map(b=>[b.id,JSON.stringify(b)])),s:Object.fromEntries(S.sessions.map(x=>[x.id,1])),g:S.goal}}
+  S.goal=(gd.exists()&&gd.data().goal)||350;
+  synced={b:Object.fromEntries(S.books.map(b=>[b.id,JSON.stringify(b)])),s:Object.fromEntries(S.sessions.map(x=>[x.id,JSON.stringify(x)])),g:S.goal}}
 function save(){chain=chain.then(async()=>{if(!user)return;try{
   const ops=[],ids=new Set(S.books.map(b=>String(b.id)));
   for(const b of S.books){const j=JSON.stringify(b);if(synced.b[b.id]!==j){ops.push(w=>w.set(uref('books',String(b.id)),b));synced.b[b.id]=j}}
   for(const id in synced.b)if(!ids.has(id)){ops.push(w=>w.delete(uref('books',id)));delete synced.b[id]}
-  for(const x of S.sessions)if(x.id&&!synced.s[x.id]){ops.push(w=>w.set(uref('sessions',x.id),x));synced.s[x.id]=1}
+  const sids=new Set(S.sessions.map(x=>x.id));
+  for(const x of S.sessions){const j=JSON.stringify(x);if(x.id&&synced.s[x.id]!==j){ops.push(w=>w.set(uref('sessions',x.id),x));synced.s[x.id]=j}}
+  for(const id in synced.s)if(!sids.has(id)){ops.push(w=>w.delete(uref('sessions',id)));delete synced.s[id]}
   if(S.goal!==synced.g){ops.push(w=>w.set(uref(),{goal:S.goal},{merge:true}));synced.g=S.goal}
   for(let i=0;i<ops.length;i+=400){const w=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(w));await w.commit()}
 }catch(e){console.error(e);synced={b:{},s:{},g:null};msg(tr('Não foi possível salvar. Verifique a conexão.'))}})}
@@ -144,6 +146,12 @@ async function startScan(){
   }catch(e){stopScan();msg(tr(e&&e.name==='NotAllowedError'?'Permita o acesso à câmera para escanear.':'Não foi possível abrir a câmera.'))}}
 $('#scanner p').textContent=tr('Aponte a câmera para o código de barras do livro.');$('#scanner .btn').textContent=tr('Cancelar');
 const byId=id=>S.books.find(b=>b.id==id);
+// IDs únicos entre aparelhos: milissegundos × 1000 + aleatório (inteiro seguro, cresce com o tempo)
+const newId=()=>{let id;do id=Date.now()*1000+Math.floor(Math.random()*1000);while(byId(id));return id};
+// Correção para trás: desconta as páginas das sessões mais recentes deste livro
+function undo(bid,n){const l=S.sessions.filter(x=>x.b===bid).sort((x,y)=>x.d<y.d?1:x.d>y.d?-1:x.id<y.id?1:-1);
+  for(const x of l){if(n<=0)break;const k=Math.min(x.p,n);x.p-=k;n-=k}S.sessions=S.sessions.filter(x=>x.p>0)}
+const sid=()=>'s'+Date.now()+Math.random().toString(36).slice(2,6);
 const ph=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return{bg:`linear-gradient(150deg,hsl(${h} 45% 38%),hsl(${(h+50)%360} 50% 24%))`,ch:(t[0]||'?').toUpperCase()}};
 function cover(b){if(b.cover)return`<div class="cv"><img src="${b.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(b.title)}"></div>`;
   const p=ph(b.title);return`<div class="cv" style="background:${p.bg}">${esc(p.ch)}</div>`}
@@ -221,10 +229,10 @@ document.addEventListener('click',e=>{
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};sheet='new'}
   else if(a==='df')draft.fmts=draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
   else if(a==='ds')draft.status=v;
-  else if(a==='add'){const id=++S.nid,pg=+draft.pages;S.books.unshift({id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0});save();sheet=null;tab='lib';filt='all'}
+  else if(a==='add'){const id=newId(),pg=+draft.pages;S.books.unshift({id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0});save();sheet=null;tab='lib';filt='all'}
   else{const b=byId(sheet);if(!b)return;
     if(a==='st'){b.status=v;if(v==='read'){b.page=b.pages;b.year=CY}else{b.year=0;if(v==='want')b.page=0}arm=null}
-    else if(a==='log'){const n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:'s'+Date.now(),d:dk(NOW),p:d,b:b.id});b.page=n;if(n>=b.pages){b.status='read';b.year=CY}}
+    else if(a==='log'){const n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:sid(),d:dk(NOW),p:d,b:b.id});else if(d<0)undo(b.id,-d);b.page=n;if(n>=b.pages){b.status='read';b.year=CY}}
     else if(a==='bf')b.fmts=b.fmts.includes(v)?b.fmts.filter(x=>x!==v):[...b.fmts,v];
     else if(a==='lent')b.lent=!b.lent;
     else if(a==='del'){if(arm===b.id){S.books=S.books.filter(x=>x!==b);sheet=null;arm=null}else arm=b.id}
@@ -237,5 +245,5 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='goal'){S.goal=Math.max(10,+t.value||350);save();render()}});
 const nz=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 render();
-onAuthStateChanged(auth,async u=>{user=u;if(u){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else S={books:[],sessions:[],goal:350,nid:100};ready=true;tab='lib';sheet=null;render()});
+onAuthStateChanged(auth,async u=>{user=u;if(u){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else S={books:[],sessions:[],goal:350};ready=true;tab='lib';sheet=null;render()});
 </script></body></html>
