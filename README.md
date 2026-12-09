@@ -64,6 +64,14 @@ O app não consegue criar nem apagar admins: só o console faz isso.
 
 Registros antigos do catálogo não têm as palavras de busca (busca por autor ou por palavra do meio do título). Cada pessoa preenche as dos registros que criou ao abrir o app; para preencher todas de uma vez, um admin toca em **Amigos > Atualizar busca do catálogo**.
 
+## Povoar o catálogo (admin)
+O script `tools/seed.mjs` traz edições brasileiras populares do Open Library (dados em domínio público, CC0). Só entram edições com título, autor, editora, ano, ISBN brasileiro (978-85 ou 978-65) e capa.
+1. `npm install` (instala o `firebase-admin`, usado só pelo script).
+2. `node tools/seed.mjs buscar --alvo 1500`: gera `tools/out/seed.json` e `tools/out/revisao.html` para revisar. Para tirar um livro, ponha o ISBN em `tools/out/pular.txt`.
+3. `node tools/seed.mjs gravar`: mostra quantos são novos. `node tools/seed.mjs gravar --confirmar` grava. Livros que já estão no catálogo são pulados.
+
+A gravação usa uma chave de conta de serviço (Configurações do projeto > Contas de serviço > Gerar nova chave), salva na pasta do projeto como `*-firebase-adminsdk-*.json`. Essa chave dá acesso total ao banco: o `.gitignore` e o `firebase.json` impedem que ela vá para o GitHub ou para o site. Os registros importados ficam sem dono (cuidados pelos admins), com a fonte e o histórico como qualquer cadastro.
+
 ## Observações
 - A busca externa usa o Open Library (sem chave), a BrasilAPI, o Wikidata (dados em domínio público) e o Google Books (chave `GBOOKS_KEY` no `index.html`, restrita ao site e à Books API). Nem todo livro tem páginas ou capa; dá para editar à mão. O código fica em `js/books/` e os testes rodam com `npm test` (Node 18+, sem dependências).
 - Google Books: pelos termos de uso, as respostas ficam em cache só na memória e por 1 hora, e capas do Google são guardadas só como link.

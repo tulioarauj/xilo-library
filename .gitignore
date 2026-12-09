@@ -25,3 +25,10 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Chave de conta de serviço do Firebase (acesso total ao banco): nunca versionar
+*-firebase-adminsdk-*.json
+serviceAccount*.json
+
+# Saída do script de povoamento do catálogo
+tools/out/

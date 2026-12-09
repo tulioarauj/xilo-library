@@ -1,0 +1,122 @@
+// Povoa o catálogo do Xilo com edições brasileiras populares do Open Library (CC0).
+//
+//   node tools/seed.mjs buscar [--alvo 1500] [--paginas 80] [--com-portugal]
+//       Busca e filtra; grava tools/out/seed.json (aceitos), tools/out/rejeitados.json e tools/out/revisao.html.
+//       Para tirar um livro, apague-o do seed.json (ou ponha o ISBN em tools/out/pular.txt, um por linha).
+//
+//   node tools/seed.mjs gravar [--confirmar] [--limite N]
+//       Sem --confirmar só mostra o que seria gravado. Livros que já estão no catálogo são pulados.
+//       Usa a chave de conta de serviço (*-firebase-adminsdk-*.json na pasta do projeto,
+//       ou o caminho em GOOGLE_APPLICATION_CREDENTIALS). A chave nunca vai para o Git nem para o site.
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fromSearch, enrich, rejectReason, toCatalogDocs, SEARCH_FIELDS } from './seedlib.mjs';
+import { chunks } from '../js/account.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, 'tools', 'out');
+const UA = 'XiloLib-seed/1.0 (catalog seeding script)';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
+
+// Open Library: no máximo ~1 pedido por segundo; tenta de novo em erro passageiro
+let last = 0;
+async function getJson(url, tries = 4) {
+  for (let t = 1; t <= tries; t++) {
+    const wait = last + 1100 - Date.now(); if (wait > 0) await sleep(wait); last = Date.now();
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' }, signal: AbortSignal.timeout(30000) });
+      if (r.status === 404) return null;
+      if (r.ok) return await r.json();
+      console.warn(`  HTTP ${r.status} (tentativa ${t})`);
+      await sleep(r.status === 429 ? 30000 : 3000 * t);
+    } catch (e) { console.warn(`  ${e.name} (tentativa ${t})`); await sleep(3000 * t); }
+  }
+  return null;
+}
+
+async function buscar() {
+  const alvo = +opt('alvo', 1500), paginas = +opt('paginas', 80), brazilOnly = !opt('com-portugal', false);
+  const ok = [], rej = {}, seen = new Set();
+  const no = (r, x) => { (rej[r] ||= []).push(x); };
+  for (let p = 1; p <= paginas && ok.length < alvo; p++) {
+    const j = await getJson(`https://openlibrary.org/search.json?q=language:por&sort=readinglog&limit=100&page=${p}&fields=${SEARCH_FIELDS}`);
+    if (!j || !(j.docs || []).length) { console.log(`página ${p}: vazia, parando`); break; }
+    let n0 = ok.length;
+    for (const d of j.docs) {
+      if (ok.length >= alvo) break;
+      let ed = fromSearch(d);
+      let why = rejectReason(ed, { brazilOnly });
+      if (why) { no(why, `${d.title} (${d.key})`); continue; }
+      if (seen.has(ed.isbn13)) { no('repetido', ed.isbn13); continue; }
+      seen.add(ed.isbn13);
+      ed = enrich(ed, await getJson(`https://openlibrary.org/isbn/${ed.isbn13}.json`));
+      why = rejectReason(ed, { brazilOnly });
+      if (why) { no(why, `${ed.title} (${ed.isbn13})`); continue; }
+      ok.push(ed);
+    }
+    console.log(`página ${p}: +${ok.length - n0} aceitos (total ${ok.length})`);
+    save(ok, rej);
+  }
+  save(ok, rej);
+  console.log(`\n${ok.length} edições aceitas. Revise tools/out/revisao.html e depois rode: node tools/seed.mjs gravar`);
+  for (const [r, l] of Object.entries(rej).sort((a, b) => b[1].length - a[1].length)) console.log(`  recusados (${r}): ${l.length}`);
+}
+
+function save(ok, rej) {
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, 'seed.json'), JSON.stringify(ok, null, 1));
+  writeFileSync(join(OUT, 'rejeitados.json'), JSON.stringify(rej, null, 1));
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  writeFileSync(join(OUT, 'revisao.html'), `<!doctype html><meta charset="utf-8"><title>Revisão (${ok.length})</title>
+<style>body{font:13px system-ui;margin:16px;background:#eef3f0}h1{font-size:18px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.c{background:#fff;border-radius:10px;padding:8px}.c img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#ddd}.t{font-weight:700;margin:4px 0 2px}.m{color:#68736d}</style>
+<h1>${ok.length} edições para o catálogo</h1><p>Para tirar uma, ponha o ISBN em tools/out/pular.txt (um por linha) ou apague-a do seed.json.</p><div class="g">
+${ok.map(e => `<div class="c"><img loading="lazy" src="${esc(e.cover)}" alt=""><div class="t">${esc(e.title)}${e.subtitle ? ': ' + esc(e.subtitle) : ''}</div><div>${esc(e.authors.join(', '))}</div><div class="m">${esc(e.publisher)} · ${e.year}${e.pages ? ' · ' + e.pages + ' p.' : ''}</div><div class="m">${e.isbn13}</div></div>`).join('\n')}
+</div>`);
+}
+
+async function gravar() {
+  const all = JSON.parse(readFileSync(join(OUT, 'seed.json'), 'utf8'));
+  const pf = join(OUT, 'pular.txt'), pular = new Set(existsSync(pf) ? readFileSync(pf, 'utf8').split(/\s+/).filter(Boolean) : []);
+  const lim = +opt('limite', 0), confirmar = !!opt('confirmar', false);
+  let list = all.filter(e => !rejectReason(e, { brazilOnly: false }) && !pular.has(e.isbn13));
+  if (lim) list = list.slice(0, lim);
+
+  const keyFile = process.env.GOOGLE_APPLICATION_CREDENTIALS || readdirSync(ROOT).filter(f => /-firebase-adminsdk-.*\.json$/.test(f)).map(f => join(ROOT, f))[0];
+  if (!keyFile) throw new Error('Chave de conta de serviço não encontrada (*-firebase-adminsdk-*.json na pasta do projeto).');
+  const { initializeApp, cert } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  initializeApp({ credential: cert(JSON.parse(readFileSync(keyFile, 'utf8'))) });
+  const db = getFirestore();
+
+  const now = Date.now(), docs = list.map((e, i) => toCatalogDocs(e, now + i));
+  let novos = [], existentes = 0;
+  for (const c of chunks(docs, 100)) {
+    const snaps = await db.getAll(...c.map(d => db.collection('catalog').doc(d.id)));
+    snaps.forEach((s, i) => { if (s.exists) existentes++; else novos.push(c[i]); });
+  }
+  console.log(`${list.length} edições no arquivo (${pular.size} puladas à mão): ${existentes} já estão no catálogo, ${novos.length} novas.`);
+  if (!confirmar) { console.log('Nada foi gravado. Para gravar: node tools/seed.mjs gravar --confirmar'); return; }
+
+  let n = 0;
+  for (const c of chunks(novos, 150)) {   // 3 gravações por livro, lote de até 500
+    const w = db.batch();
+    for (const d of c) {
+      const ref = db.collection('catalog').doc(d.id);
+      w.create(ref, d.rec);
+      w.set(ref.collection('imports').doc(), d.imp);
+      w.set(ref.collection('history').doc(), d.hist);
+    }
+    await w.commit(); n += c.length;
+    console.log(`  gravados ${n}/${novos.length}`);
+  }
+  console.log(`Pronto: ${n} livros novos no catálogo.`);
+}
+
+const cmd = args[0];
+if (cmd === 'buscar') await buscar();
+else if (cmd === 'gravar') await gravar();
+else console.log('Uso: node tools/seed.mjs buscar | gravar [--confirmar]');
