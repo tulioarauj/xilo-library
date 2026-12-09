@@ -4,12 +4,12 @@
 // - Bibliotecas externas com versão fixa (Firebase SDK, fontes, ZXing, QR): cache primeiro.
 // Os dados não passam por aqui: o Firestore guarda os próprios dados no aparelho.
 // Ao mudar ícones ou a lista abaixo, troque a versão para descartar o cache antigo.
-const V = 'xilo-v3';
+const V = 'xilo-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'icon.svg'];
 const CDN = /^https:\/\/(www\.gstatic\.com\/firebasejs\/|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/|cdn\.jsdelivr\.net\/npm\/)/;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
