@@ -4,6 +4,9 @@
 //       Busca e filtra; grava tools/out/seed.json (aceitos), tools/out/rejeitados.json e tools/out/revisao.html.
 //       Para tirar um livro, apague-o do seed.json (ou ponha o ISBN em tools/out/pular.txt, um por linha).
 //
+//   node tools/seed.mjs revisao
+//       Refaz tools/out/revisao.html (com os gêneros e filtro por gênero) a partir do seed.json.
+//
 //   node tools/seed.mjs generos [--confirmar]
 //       Completa o gênero dos registros importados do Open Library que ainda não têm (só esse campo; sobe a versão
 //       para as cópias dos leitores receberem, e registra no histórico como complemento).
@@ -20,7 +23,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromSearch, enrich, rejectReason, toCatalogDocs, classify, SEARCH_FIELDS, SEED_NAME } from './seedlib.mjs';
-import { genresFromSubjects } from '../js/books/genres.js';
+import { genresFromSubjects, genreName } from '../js/books/genres.js';
 import { histEntry } from '../js/books/catalog.js';
 import { chunks } from '../js/account.js';
 
@@ -79,13 +82,29 @@ function save(ok, rej) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, 'seed.json'), JSON.stringify(ok, null, 1));
   writeFileSync(join(OUT, 'rejeitados.json'), JSON.stringify(rej, null, 1));
+  revisao(ok);
+}
+
+// Página de revisão: capa, dados e gêneros de cada edição, com filtro por gênero. Os já marcados em pular.txt aparecem riscados.
+function revisao(ok = JSON.parse(readFileSync(join(OUT, 'seed.json'), 'utf8'))) {
+  const subj = loadSubjects(), pf = join(OUT, 'pular.txt'), pular = new Set(existsSync(pf) ? readFileSync(pf, 'utf8').split(/\s+/).filter(Boolean) : []);
+  for (const e of ok) if (!e.genres && subj[e.isbn13]) e.genres = genresFromSubjects(subj[e.isbn13].s);
+  const cnt = {}; let sem = 0;
+  for (const e of ok) { if (!(e.genres || []).length) sem++; for (const k of e.genres || []) cnt[k] = (cnt[k] || 0) + 1; }
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const chip = (k, n) => `<button data-g="${k}">${esc(k === '_' ? 'Sem gênero' : genreName(k))} <b>${n}</b></button>`;
   writeFileSync(join(OUT, 'revisao.html'), `<!doctype html><meta charset="utf-8"><title>Revisão (${ok.length})</title>
 <style>body{font:13px system-ui;margin:16px;background:#eef3f0}h1{font-size:18px}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.c{background:#fff;border-radius:10px;padding:8px}.c img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#ddd}.t{font-weight:700;margin:4px 0 2px}.m{color:#68736d}</style>
-<h1>${ok.length} edições para o catálogo</h1><p>Para tirar uma, ponha o ISBN em tools/out/pular.txt (um por linha) ou apague-a do seed.json.</p><div class="g">
-${ok.map(e => `<div class="c"><img loading="lazy" src="${esc(e.cover)}" alt=""><div class="t">${esc(e.title)}${e.subtitle ? ': ' + esc(e.subtitle) : ''}</div><div>${esc(e.authors.join(', '))}</div><div class="m">${esc(e.publisher)} · ${e.year}${e.pages ? ' · ' + e.pages + ' p.' : ''}</div><div class="m">${e.isbn13}</div></div>`).join('\n')}
-</div>`);
+.c{background:#fff;border-radius:10px;padding:8px}.c img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#ddd}.t{font-weight:700;margin:4px 0 2px}.m{color:#68736d}
+.gen{margin-top:4px;display:flex;flex-wrap:wrap;gap:3px}.gen span{background:#e3efe8;color:#1e6a4b;border-radius:99px;padding:1px 7px;font-size:11px;font-weight:600}.gen .no{background:#f6e1df;color:#c0392b}
+.f{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}.f button{border:1px solid #cfd5d1;background:#fff;border-radius:99px;padding:4px 10px;font:inherit;cursor:pointer}.f button.on{background:#1e6a4b;color:#fff;border-color:#1e6a4b}
+.x{opacity:.35}.x .t{text-decoration:line-through}</style>
+<h1>${ok.length} edições para o catálogo</h1><p>Para tirar uma, ponha o ISBN em tools/out/pular.txt (um por linha). Riscadas: já estão em pular.txt. Filtrar por gênero:</p>
+<div class="f"><button data-g="" class="on">Todos <b>${ok.length}</b></button>${Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, n]) => chip(k, n)).join('')}${sem ? chip('_', sem) : ''}</div><div class="g">
+${ok.map(e => `<div class="c${pular.has(e.isbn13) ? ' x' : ''}" data-gs="${(e.genres || []).join(' ') || '_'}"><img loading="lazy" src="${esc(e.cover)}" alt=""><div class="t">${esc(e.title)}${e.subtitle ? ': ' + esc(e.subtitle) : ''}</div><div>${esc(e.authors.join(', '))}</div><div class="m">${esc(e.publisher)} · ${e.year}${e.pages ? ' · ' + e.pages + ' p.' : ''}</div><div class="m">${e.isbn13}</div><div class="gen">${(e.genres || []).length ? e.genres.map(k => `<span>${esc(genreName(k))}</span>`).join('') : '<span class="no">sem gênero</span>'}</div></div>`).join('\n')}
+</div>
+<script>document.querySelector('.f').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.f button').forEach(x=>x.classList.toggle('on',x===b));const g=b.dataset.g;document.querySelectorAll('.c').forEach(c=>c.hidden=!!g&&!c.dataset.gs.split(' ').includes(g))}</script>`);
+  console.log(`tools/out/revisao.html: ${ok.length} edições, ${ok.length - sem} com gênero.`);
 }
 
 async function adminDb() {
@@ -173,4 +192,5 @@ const cmd = args[0];
 if (cmd === 'buscar') await buscar();
 else if (cmd === 'gravar') await gravar();
 else if (cmd === 'generos') await generos();
-else console.log('Uso: node tools/seed.mjs buscar | gravar [--confirmar] | generos [--confirmar]');
+else if (cmd === 'revisao') revisao();
+else console.log('Uso: node tools/seed.mjs buscar | revisao | gravar [--confirmar] | generos [--confirmar]');
