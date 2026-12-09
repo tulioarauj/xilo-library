@@ -68,6 +68,13 @@ label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px
 .hrt{border:0;background:none;font-size:26px;line-height:1;color:var(--bar);padding:4px;flex:none}.hrt.y{color:#d64545}
 .rd{display:flex;gap:8px;margin-bottom:8px}.rd>span{flex:1;font-size:11px;color:var(--mute);min-width:0}.rd input{padding:8px 10px;margin-top:3px}.rd em{display:block;font-style:normal;padding:9px 0;color:var(--ink);font-size:13px}
 .str{color:#e0a526;font-size:12px;font-weight:700;flex:none}
+.hm{width:100%;height:auto;display:block;margin-top:10px}
+.mb{display:flex;align-items:flex-end;gap:4px;height:130px;margin-top:10px}.mb>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:9px;color:var(--mute);font-weight:600}
+.mb .p{display:flex;gap:2px;align-items:flex-end;justify-content:center;width:100%;margin:3px 0}.mb .p i{width:42%;border-radius:3px 3px 0 0;min-height:2px;background:var(--g)}.mb .p i.o{background:var(--bar)}
+.lg{display:flex;gap:12px;font-size:11px;color:var(--mute);margin-top:8px}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.card+.card{margin-top:12px}.card h3{margin:0}
+.ss{display:flex;gap:8px;align-items:center;margin-bottom:8px}.ss input{padding:8px 8px}.ss input[type=date]{width:136px;flex:none}.ss input[type=number]{width:64px;flex:none}.ss .m{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss button{flex:none;border:0;background:var(--soft);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700}.ss button.arm{background:#c0392b;color:#fff}
 .lnk{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;margin-top:26px;padding:0}
 @media(prefers-reduced-motion:no-preference){.sh>div{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}}
 #msg{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;padding:8px 14px;border-radius:12px;font-size:13px;z-index:20}
@@ -79,7 +86,7 @@ label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px
 </style></head><body>
 <div id="app"></div><div id="sheet"></div><div id="msg" role="alert" hidden></div>
 <div id="scanner" class="sc" hidden><video playsinline muted></video><div class="fr"></div><p></p><button class="btn" data-a="scanclose"></button></div>
-<nav><div><button data-a="tab" data-v="week"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></b>Semana</button><button data-a="tab" data-v="lib"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></b>Biblioteca</button><button data-a="tab" data-v="lists"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></b>Listas</button></div></nav>
+<nav><div><button data-a="tab" data-v="week"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></b>Semana</button><button data-a="tab" data-v="lib"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></b>Biblioteca</button><button data-a="tab" data-v="lists"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></b>Listas</button><button data-a="tab" data-v="stats"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-8"/></svg></b>Estatísticas</button></div></nav>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -101,15 +108,17 @@ Object.assign(DICT.en,{"Reler": "Reread", "Relendo": "Rereading", "Avaliação":
 Object.assign(DICT.es,{"Reler": "Releer", "Relendo": "Releyendo", "Avaliação": "Valoración", "Favorito": "Favorito", "Notas": "Notas", "Suas impressões, citações…": "Tus impresiones, citas…", "Leituras": "Lecturas", "Início": "Inicio", "Fim": "Fin", "em andamento": "en curso", "Abandonado em {d}": "Abandonado el {d}", "≈ {n} dias no seu ritmo": "≈ {n} días a tu ritmo", "≈ 1 dia no seu ritmo": "≈ 1 día a tu ritmo", "Buscar na biblioteca": "Buscar en la biblioteca", "Nenhum livro encontrado.": "No se encontraron libros.", "Meta de livros": "Meta de libros", "de {g} livros": "de {g} libros", "livros lidos": "libros leídos", "Meta do ano batida!": "¡Meta del año cumplida!", "Páginas lidas": "Páginas leídas", "Melhor semana": "Mejor semana", "Nota média": "Nota media", "Autor mais lido": "Autor más leído", "Melhor avaliado": "Mejor valorado", "Retrospectiva {y}": "Resumen {y}", "{n} livros": "{n} libros", "livros": "libros"});
 Object.assign(DICT.en,{"Vezes lido": "Times read", "Lido 1 vez": "Read once", "Lido {n} vezes": "Read {n} times", "Ainda não lido": "Not read yet", "Use + para somar leituras de antes do app.": "Use + to add reads from before the app."});
 Object.assign(DICT.es,{"Vezes lido": "Veces leído", "Lido 1 vez": "Leído 1 vez", "Lido {n} vezes": "Leído {n} veces", "Ainda não lido": "Aún no leído", "Use + para somar leituras de antes do app.": "Usa + para sumar lecturas de antes de la app."});
+Object.assign(DICT.en,{"Estatísticas": "Stats", "Tudo": "All time", "Calendário de leitura": "Reading calendar", "{n} dias seguidos": "{n}-day streak", "1 dia seguido": "1-day streak", "Recorde: {n} dias": "Best: {n} days", "Dias com leitura: {n}": "Reading days: {n}", "Páginas por mês": "Pages per month", "Ritmo da meta": "Goal pace", "No ritmo da meta": "On pace", "Adiantado em 1 livro": "1 book ahead", "Adiantado em {n} livros": "{n} books ahead", "Atrasado em 1 livro": "1 book behind", "Atrasado em {n} livros": "{n} books behind", "Defina uma meta de livros para ver o ritmo.": "Set a book goal to see your pace.", "Ideal": "Target", "Você": "You", "Sessões de leitura": "Reading sessions", "Editar sessões muda só as estatísticas, não a página do livro.": "Editing sessions changes only your stats, not the book’s current page.", "Nenhuma sessão registrada.": "No sessions logged.", "Toque de novo": "Tap again", "Excluir": "Delete", "Todos os tempos": "All time", "Livros lidos": "Books read", "Leituras terminadas": "Finished reads", "Autores": "Authors", "Páginas por ano": "Pages per year", "Maior sequência": "Longest streak", "{n} dias": "{n} days", "Ver sessões de leitura": "View reading sessions", "Menos": "Less", "Mais": "More"});
+Object.assign(DICT.es,{"Estatísticas": "Estadísticas", "Tudo": "Todo", "Calendário de leitura": "Calendario de lectura", "{n} dias seguidos": "{n} días seguidos", "1 dia seguido": "1 día seguido", "Recorde: {n} dias": "Récord: {n} días", "Dias com leitura: {n}": "Días con lectura: {n}", "Páginas por mês": "Páginas por mes", "Ritmo da meta": "Ritmo de la meta", "No ritmo da meta": "Al ritmo de la meta", "Adiantado em 1 livro": "1 libro adelantado", "Adiantado em {n} livros": "{n} libros adelantado", "Atrasado em 1 livro": "1 libro atrasado", "Atrasado em {n} livros": "{n} libros atrasado", "Defina uma meta de livros para ver o ritmo.": "Define una meta de libros para ver tu ritmo.", "Ideal": "Ideal", "Você": "Tú", "Sessões de leitura": "Sesiones de lectura", "Editar sessões muda só as estatísticas, não a página do livro.": "Editar sesiones solo cambia tus estadísticas, no la página del libro.", "Nenhuma sessão registrada.": "No hay sesiones registradas.", "Toque de novo": "Toca de nuevo", "Excluir": "Eliminar", "Todos os tempos": "Todos los tiempos", "Livros lidos": "Libros leídos", "Leituras terminadas": "Lecturas terminadas", "Autores": "Autores", "Páginas por ano": "Páginas por año", "Maior sequência": "Racha más larga", "{n} dias": "{n} días", "Ver sessões de leitura": "Ver sesiones de lectura", "Menos": "Menos", "Mais": "Más"});
 const tr=(k,p)=>{let s=(DICT[LG]||{})[k]||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
 const WD=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(LG,{weekday:'narrow'}));
 document.documentElement.lang=LG;auth.useDeviceLanguage();
-document.querySelectorAll('nav button').forEach(b=>{b.lastChild.textContent=tr({week:'Semana',lib:'Biblioteca',lists:'Listas'}[b.dataset.v])});
+document.querySelectorAll('nav button').forEach(b=>{b.lastChild.textContent=tr({week:'Semana',lib:'Biblioteca',lists:'Listas',stats:'Estatísticas'}[b.dataset.v])});
 const IC=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'),tr('Físico')],
   e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
   a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
-let S={books:[],sessions:[],goal:350,yg:{}},user=null,ready=false,tab='lib',filt='',libQ='',year=CY,sheet=null,draft=null,arm=null;
+let S={books:[],sessions:[],goal:350,yg:{}},user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null;
 let synced={b:{},s:{},u:''},chain=Promise.resolve();
 const msg=t=>{const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
 const uref=(...p)=>p.length?doc(db,'users',user.uid,...p):doc(db,'users',user.uid);
@@ -206,7 +215,7 @@ function viewWeek(){
   const rd=S.books.filter(b=>b.status==='reading');
   return`<h1>${tr('Esta semana')}</h1>
   <div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(1,tot/g))}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="700" font-size="30" fill="currentColor">${tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--mute)">${tr('de {g} páginas',{g})}</text></svg>
-  <div><p><b>${rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!')}</b></p><div class="goal">${tr('Meta')} <input type="number" min="10" step="10" value="${g}" data-a="goal" aria-label="${tr('Meta semanal de páginas')}"> ${tr('pág.')}</div></div></div>
+  <div><p><b>${rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!')}</b></p>${streakNow()?`<p style="margin:0 0 6px;font-size:13px">🔥 ${nDays(streakNow())}</p>`:''}<div class="goal">${tr('Meta')} <input type="number" min="10" step="10" value="${g}" data-a="goal" aria-label="${tr('Meta semanal de páginas')}"> ${tr('pág.')}</div></div></div>
   <div class="bars">${w.map((v,i)=>`<div class="${i===td?'hi':''}">${v||''}<span style="height:${Math.round(v/mx*70)}px"></span>${L[i]}</div>`).join('')}</div>
   <h3>${tr('Lendo agora')}</h3>${rd.length?rd.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('Página {a} de {b}',{a:b.page,b:b.pages})}${eta(b)?' · '+eta(b):''}</div><div class="pb"><i style="width:${pct(b)}%"></i></div></div><b>${pct(b)}%</b></button>`).join(''):'<p class="empty">'+tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')+'</p>'}
   <h3>${tr('Semanas anteriores')}</h3><div class="bars">${past.map((v,i)=>`<div class="${i===5?'hi':''}">${v}<span style="height:${Math.round(v/pm*70)}px"></span></div>`).join('')}</div>
@@ -220,7 +229,7 @@ function viewLib(){
   <div class="chips">${Object.keys(FM).map(k=>`<button class="chip ${filt===k?'on':''}" data-a="filt" data-v="${k}" aria-pressed="${filt===k}">${FM[k][1]}</button>`).join('')}</div>
   <div id="lg">${libGrid()}</div>
   <button class="fab" data-a="new" aria-label="${tr('Adicionar livro')}">+</button>`}
-function yearCard(read){
+function yearCard(read,year){
   const pre=year+'-',ss=S.sessions.filter(x=>x.d.startsWith(pre)),pages=ss.reduce((t,x)=>t+x.p,0),g=S.yg[year]||0,n=read.length;
   const wk={};ss.forEach(x=>{const k=dk(monday(new Date(x.d+'T00:00:00')));wk[k]=(wk[k]||0)+x.p});const best=Math.max(0,...Object.values(wk));
   const rt=read.filter(b=>b.rating),avg=rt.length?(rt.reduce((t,b)=>t+b.rating,0)/rt.length).toFixed(1):'–';
@@ -229,24 +238,75 @@ function yearCard(read){
   return`<div class="card"><div style="font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px">${tr('Retrospectiva {y}',{y:year})}</div>
   <div><span class="num">${n}</span> <b>${g?tr('de {g} livros',{g}):tr('livros lidos')}</b></div>
   ${g?`<div class="pb" style="height:8px"><i style="width:${Math.min(100,Math.round(100*n/g))}%"></i></div>${n>=g?`<p class="hl"><b>${tr('Meta do ano batida!')}</b></p>`:''}`:''}
-  <div class="goal">${tr('Meta de livros')} <input type="number" min="0" inputmode="numeric" value="${g||''}" placeholder="–" data-a="ygoal" aria-label="${tr('Meta de livros')} ${year}"> ${tr('livros')}</div>
+  <div class="goal">${tr('Meta de livros')} <input type="number" min="0" inputmode="numeric" value="${g||''}" placeholder="–" data-a="ygoal" data-y="${year}" aria-label="${tr('Meta de livros')} ${year}"> ${tr('livros')}</div>
   <div class="stg"><div><b>${fmtN(pages)}</b><span>${tr('Páginas lidas')}</span></div><div><b>${fmtN(best)}</b><span>${tr('Melhor semana')}</span></div><div><b>${avg}</b><span>${tr('Nota média')}</span></div></div>
   ${ta&&ta[1]>1?`<p class="hl">${tr('Autor mais lido')}: <b>${esc(ta[0])}</b> · ${tr('{n} livros',{n:ta[1]})}</p>`:''}
   ${top?`<p class="hl">${tr('Melhor avaliado')}: <b>${esc(top.title)}</b> <span class="str">★ ${top.rating}</span></p>`:''}</div>`}
+const yearsList=()=>[...new Set([CY-1,CY,CY+1,...S.books.flatMap(b=>b.reads.map(ry)).filter(Boolean),...S.books.filter(b=>b.status==='dropped').map(b=>b.year),...S.sessions.map(x=>+x.d.slice(0,4))])].sort();
+const readIn=y=>S.books.filter(b=>b.reads.some(r=>ry(r)===y));
+const daySet=pre=>new Set(S.sessions.filter(x=>x.p>0&&(!pre||x.d.startsWith(pre))).map(x=>x.d));
+function streakNow(){const set=daySet(),d=new Date();d.setHours(0,0,0,0);if(!set.has(dk(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(dk(d))){n++;d.setDate(d.getDate()-1)}return n}
+function streakMax(pre){let best=0,cur=0,prev=null;for(const d of [...daySet(pre)].sort()){const t=new Date(d+'T00:00:00');cur=prev&&Math.round((t-prev)/864e5)===1?cur+1:1;best=Math.max(best,cur);prev=t}return best}
+const cmp=n=>new Intl.NumberFormat(LG,{notation:'compact',maximumFractionDigits:1}).format(n);
+const nDays=n=>n===1?tr('1 dia seguido'):tr('{n} dias seguidos',{n});
+// Calendário (estilo GitHub): colunas = semanas (seg–dom), cor pela fração da meta diária
+function heatmap(y){const m={};S.sessions.forEach(x=>{if(x.d.startsWith(y+'-'))m[x.d]=(m[x.d]||0)+x.p});
+  const st=monday(new Date(y,0,1)),T=today(),dg=Math.max(1,S.goal/7),C=12;let cells='',mon='',last=0;
+  for(let i=0;;i++){const d=new Date(y,0,1+i);if(d.getFullYear()!==y)break;const k=dk(d),v=m[k]||0,col=Math.floor(Math.round((d-st)/864e5)/7),row=(d.getDay()+6)%7;last=col;
+    if(d.getDate()===1)mon+=`<text x="${col*C}" y="9" font-size="9" fill="var(--mute)">${d.toLocaleDateString(LG,{month:'short'}).replace('.','')}</text>`;
+    const op=v?(v>=dg*1.5?1:v>=dg?.8:v>=dg/2?.55:.32):0;
+    cells+=`<rect x="${col*C}" y="${14+row*C}" width="10" height="10" rx="2" fill="${v?'var(--g)':'var(--soft)'}"${v?` fill-opacity="${op}"`:k>T?' opacity=".45"':''}><title>${fd(k)}: ${v} ${tr('pág.')}</title></rect>`}
+  return`<svg class="hm" viewBox="0 0 ${(last+1)*C} ${14+7*C}" role="img" aria-label="${tr('Calendário de leitura')} ${y}">${mon}${cells}</svg>
+  <div class="lg"><span>${tr('Menos')}</span>${[0,.32,.55,.8,1].map(o=>`<span><i style="background:${o?'var(--g)':'var(--soft)'};opacity:${o||1}"></i></span>`).join('')}<span>${tr('Mais')}</span></div>`}
+function monthBars(y){const c=Array(12).fill(0),o=Array(12).fill(0);S.sessions.forEach(x=>{const yy=+x.d.slice(0,4),mm=+x.d.slice(5,7)-1;if(yy===y)c[mm]+=x.p;else if(yy===y-1)o[mm]+=x.p});
+  const mx=Math.max(1,...c,...o);
+  return`<div class="mb">${c.map((v,i)=>`<div title="${v} / ${o[i]}">${v?cmp(v):''}<div class="p"><i class="o" style="height:${Math.round(o[i]/mx*90)}px"></i><i style="height:${Math.round(v/mx*90)}px"></i></div>${new Date(y,i,1).toLocaleDateString(LG,{month:'narrow'})}</div>`).join('')}</div>
+  <div class="lg"><span><i style="background:var(--g)"></i>${y}</span><span><i style="background:var(--bar)"></i>${y-1}</span></div>`}
+// Ritmo da meta: livros acumulados x linha ideal
+function goalPace(y,read){const g=S.yg[y]||0;if(!g)return`<p class="ba" style="margin:8px 0 0">${tr('Defina uma meta de livros para ver o ritmo.')}</p>`;
+  const D=(new Date(y+1,0,1)-new Date(y,0,1))/864e5,di=d=>Math.round((new Date(d+'T00:00:00')-new Date(y,0,1))/864e5);
+  const fin=read.map(b=>b.reads.filter(r=>ry(r)===y&&r.f.length===10).map(r=>r.f).sort()[0]).filter(Boolean).sort();
+  const T=today(),end=y<CY?D:y>CY?0:di(T)+1,W=300,H=110,top=Math.max(g,read.length)*1.08,X=i=>(i/D*W).toFixed(1),Y=n=>(H-n/top*H).toFixed(1);
+  let pth=`M0 ${H}`,n=read.length-fin.length;pth=`M0 ${Y(n)}`;for(const f of fin){const x=X(di(f));pth+=` H${x} V${Y(++n)}`}pth+=` H${X(end)}`;
+  let st='';if(y===CY){const df=Math.round(read.length-g*end/D);st=df===0?tr('No ritmo da meta'):df>0?(df===1?tr('Adiantado em 1 livro'):tr('Adiantado em {n} livros',{n:df})):(df===-1?tr('Atrasado em 1 livro'):tr('Atrasado em {n} livros',{n:-df}))}
+  return`${st?`<p class="hl" style="margin-top:6px"><b>${st}</b></p>`:''}<svg viewBox="-2 -4 ${W+4} ${H+8}" class="hm" role="img" aria-label="${tr('Ritmo da meta')}">
+  <line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="var(--line)"/><line x1="0" y1="${H}" x2="${W}" y2="${Y(g)}" stroke="var(--bar)" stroke-width="2" stroke-dasharray="5 4"/>
+  ${end?`<path d="${pth}" fill="none" stroke="var(--g)" stroke-width="2.5" stroke-linejoin="round"/>`:''}<text x="${W}" y="${+Y(g)-5}" text-anchor="end" font-size="10" fill="var(--mute)">${g}</text></svg>
+  <div class="lg"><span><i style="background:var(--g)"></i>${tr('Você')}</span><span><i style="background:var(--bar)"></i>${tr('Ideal')}</span></div>`}
+function viewStats(){
+  const ys=yearsList(),chips=`<div class="chips">${ys.map(y=>`<button class="chip ${y===syear?'on':''}" data-a="syear" data-v="${y}">${y}</button>`).join('')}<button class="chip ${syear===0?'on':''}" data-a="syear" data-v="0">${tr('Tudo')}</button></div>`;
+  const sb=`<button class="btn ghost" style="margin-top:14px" data-a="sess">${tr('Ver sessões de leitura')}</button>`;
+  if(!syear){const rb=S.books.filter(b=>b.reads.some(r=>r.f)),nr=S.books.reduce((t,b)=>t+b.reads.filter(r=>r.f).length,0),pg=S.sessions.reduce((t,x)=>t+x.p,0);
+    const au=new Set(rb.map(b=>b.author)).size,rt=rb.filter(b=>b.rating),avg=rt.length?(rt.reduce((t,b)=>t+b.rating,0)/rt.length).toFixed(1):'–';
+    const py={};S.sessions.forEach(x=>{const y=x.d.slice(0,4);py[y]=(py[y]||0)+x.p});const pk=Object.keys(py).sort(),pm=Math.max(1,...Object.values(py));
+    return`<h1>${tr('Estatísticas')}</h1>${chips}<div class="card"><h3>${tr('Todos os tempos')}</h3>
+    <div class="stg"><div><b>${rb.length}</b><span>${tr('Livros lidos')}</span></div><div><b>${nr}</b><span>${tr('Leituras terminadas')}</span></div><div><b>${au}</b><span>${tr('Autores')}</span></div>
+    <div><b>${fmtN(pg)}</b><span>${tr('Páginas lidas')}</span></div><div><b>${avg}</b><span>${tr('Nota média')}</span></div><div><b>${streakMax()}</b><span>${tr('Maior sequência')}</span></div></div></div>
+    ${pk.length?`<div class="card"><h3>${tr('Páginas por ano')}</h3><div class="mb">${pk.map(y=>`<div>${cmp(py[y])}<div class="p"><i style="height:${Math.round(py[y]/pm*90)}px;width:60%"></i></div>${y}</div>`).join('')}</div></div>`:''}${sb}`}
+  const read=readIn(syear),cur=streakNow(),dd=daySet(syear+'-').size;
+  return`<h1>${tr('Estatísticas')}</h1>${chips}${yearCard(read,syear)}
+  <div class="card"><h3>${tr('Calendário de leitura')}</h3>
+  <p class="hl" style="margin-top:6px">${syear===CY&&cur?`<b>🔥 ${nDays(cur)}</b> · `:''}${tr('Recorde: {n} dias',{n:streakMax(syear+'-')})} · ${tr('Dias com leitura: {n}',{n:dd})}</p>${heatmap(syear)}</div>
+  <div class="card"><h3>${tr('Páginas por mês')}</h3>${monthBars(syear)}</div>
+  <div class="card"><h3>${tr('Ritmo da meta')}</h3>${goalPace(syear,read)}</div>${sb}`}
+function sessHTML(){const L=S.sessions.filter(x=>!syear||x.d.startsWith(syear+'-')).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:a.id<b.id?1:-1);
+  return`<div class="sh" data-a="close"><div><h2>${tr('Sessões de leitura')}${syear?' · '+syear:''}</h2><p class="ba" style="margin:-6px 0 14px">${tr('Editar sessões muda só as estatísticas, não a página do livro.')}</p>
+  ${L.length?L.map(x=>{const b=byId(x.b);return`<div class="ss"><input type="date" data-a="sd" data-id="${x.id}" value="${x.d}" max="${today()}" aria-label="${fd(x.d)}"><div class="m">${esc(b?b.title:'—')}</div><input type="number" min="0" inputmode="numeric" data-a="sp" data-id="${x.id}" value="${x.p}" aria-label="${tr('Páginas')}"><button data-a="sdel" data-id="${x.id}" class="${arm===x.id?'arm':''}" aria-label="${tr('Excluir')}">${arm===x.id?tr('Toque de novo'):'✕'}</button></div>`}).join(''):`<p class="empty">${tr('Nenhuma sessão registrada.')}</p>`}
+  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
 function viewLists(){
-  const ys=[...new Set([CY-1,CY,CY+1,...S.books.flatMap(b=>b.reads.map(ry)).filter(Boolean),...S.books.filter(b=>b.status==='dropped').map(b=>b.year),...S.sessions.map(x=>+x.d.slice(0,4))])].sort();
+  const ys=yearsList();
   const lastF=b=>b.reads.filter(r=>ry(r)===year).map(r=>r.f).sort().pop()||'';
   const cur=year===CY,read=S.books.filter(b=>b.reads.some(r=>ry(r)===year)).sort((x,y)=>lastF(y).localeCompare(lastF(x))),rd=cur?S.books.filter(b=>b.status==='reading'):[],wt=cur?S.books.filter(b=>b.status==='want'):[],dr=S.books.filter(b=>b.status==='dropped'&&b.year===year);
   const sec=(t,l,r)=>l.length?`<h3>${t}</h3>${l.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${r(b)}</button>`).join('')}`:'';
   return`<h1>${tr('Listas de leitura')}</h1><div class="chips">${ys.map(y=>`<button class="chip ${y===year?'on':''}" data-a="year" data-v="${y}">${y}</button>`).join('')}</div>
-  ${yearCard(read)}
+  <h2>${tr('{a} lidos em {y}',{a:read.length,y:year})}</h2>
   ${sec(tr('Lendo'),rd,b=>`${isRe(b)?`<span class="ba">${tr('Relendo')}</span>`:''}<span class="pill">${b.page}/${b.pages}</span>`)}${sec(tr('Quero ler'),wt,()=>'')}${sec(tr('Lidos'),read,b=>(b.fav?'<span style="color:#d64545">♥</span>':'')+stars(b.rating))}${sec(tr('Abandonados'),dr,b=>`<span class="ba">${b.page}/${b.pages}</span>`)}
   ${read.length+rd.length+wt.length+dr.length?'':'<p class="empty">'+tr('Nada por aqui neste ano.')+'</p>'}`}
 function render(){
   $('nav').hidden=!user;
   if(!ready){$('#app').innerHTML='<p class="empty">'+tr('Carregando…')+'</p>';return}
   if(!user){$('#sheet').innerHTML='';$('#app').innerHTML=loginHTML;return}
-  $('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():viewLists();
+  $('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():viewLists();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));renderSheet()}
 function renderSheet(){
   const el=$('#sheet');if(!sheet){el.innerHTML='';return}
@@ -259,6 +319,7 @@ function renderSheet(){
     <label>${tr('Formatos que você tem')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
     <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     <button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Adicionar à biblioteca')}</button><button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
+  if(sheet==='sess'){el.innerHTML=sessHTML();return}
   const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
   const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);
   el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button></div>
@@ -278,7 +339,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
-  else if(['file','goal','ygoal','ls','note','rd'].includes(a))return;
+  else if(['file','goal','ygoal','ls','note','rd','sp','sd'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){signOut(auth);return}
@@ -287,6 +348,9 @@ document.addEventListener('click',e=>{
   else if(a==='tab')tab=v;
   else if(a==='filt')filt=filt===v?'':v;
   else if(a==='year')year=+v;
+  else if(a==='syear')syear=+v;
+  else if(a==='sess'){sheet='sess';arm=null}
+  else if(a==='sdel'){const id=t.dataset.id;if(arm===id){S.sessions=S.sessions.filter(x=>x.id!==id);arm=null;save()}else arm=id}
   else if(a==='open'){sheet=+t.dataset.id;arm=null}
   else if(a==='pick'){const r=draft.res[+t.dataset.i];Object.assign(draft,{title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:''});if(r.cover)cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};sheet='new'}
@@ -311,7 +375,9 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
   if(t.dataset.a==='note'){const b=byId(sheet);if(b){b.note=t.value;save()}}
-  if(t.dataset.a==='ygoal'){S.yg={...S.yg,[year]:Math.max(0,Math.round(+t.value)||0)};save();render()}
+  if(t.dataset.a==='sp'||t.dataset.a==='sd'){const x=S.sessions.find(z=>z.id===t.dataset.id);if(!x)return;
+    if(t.dataset.a==='sp'){x.p=Math.max(0,Math.round(+t.value)||0);if(!x.p)S.sessions=S.sessions.filter(z=>z!==x)}else if(t.value)x.d=t.value;save();render()}
+  if(t.dataset.a==='ygoal'){S.yg={...S.yg,[+t.dataset.y]:Math.max(0,Math.round(+t.value)||0)};save();render()}
   if(t.dataset.a==='rd'){const b=byId(sheet),r=b&&b.reads[+t.dataset.i],k=t.dataset.k;if(!r)return;
     if(!(k==='f'&&!t.value)){r[k]=t.value;if(k==='f'&&b.status==='read'&&r===b.reads[b.reads.length-1])b.year=ry(r);save()}render()}
   if(t.dataset.a==='goal'){S.goal=Math.max(10,+t.value||350);save();render()}});
