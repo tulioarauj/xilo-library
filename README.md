@@ -41,6 +41,9 @@ Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o dom�
 - **Biblioteca** tem busca por título ou autor e filtro por formato (físico, ebook, audiolivro).
 - **Amigos**: adicione por nome, e-mail (busca exata) ou QR code / link de convite. O pedido precisa ser aceito. Amigos veem sua biblioteca, o que você está lendo, o que leu e suas estrelas. Notas pessoais, sessões e metas continuam privadas.
 - **Empréstimo**: na ficha do livro, escolha um amigo (ou "Outra pessoa…" e digite o nome). O amigo vê o livro em "Emprestados para mim". Toque em **Devolvido** quando voltar.
+- Para corrigir título, autor, páginas ou capa, toque em ✎ na ficha do livro.
+- Esqueceu de registrar? Ao salvar a página, escolha **Ontem** em vez de **Hoje**.
+- Funciona sem internet depois do primeiro acesso: as mudanças ficam no aparelho e são enviadas quando a conexão volta.
 - O app segue o idioma do sistema (português, inglês ou espanhol) e abre na Biblioteca.
 - Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
 
