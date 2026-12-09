@@ -477,11 +477,11 @@ function viewLists(){if(lview)return viewList();
 // Livros do ano (no Progresso): lendo, quero ler, lidos e abandonados
 function byYear(year){
   const lastF=b=>b.reads.filter(r=>ry(r)===year).map(r=>r.f).sort().pop()||'';
-  const cur=year===CY,read=S.books.filter(b=>b.reads.some(r=>ry(r)===year)).sort((x,y)=>lastF(y).localeCompare(lastF(x))),rd=cur?S.books.filter(b=>b.status==='reading'):[],wt=year>=CY?S.books.filter(b=>b.status==='want'&&planY(b)===year):[],wn=cur?S.books.filter(b=>b.status==='want'&&!planY(b)):[],dr=S.books.filter(b=>b.status==='dropped'&&b.year===year);
+  const cur=year===CY,read=S.books.filter(b=>b.reads.some(r=>ry(r)===year)).sort((x,y)=>lastF(y).localeCompare(lastF(x))),rd=cur?S.books.filter(b=>b.status==='reading'):[],wt=year>=CY?S.books.filter(b=>b.status==='want'&&planY(b)===year):[],dr=S.books.filter(b=>b.status==='dropped'&&b.year===year);
   const sec=(t,l,r)=>l.length?`<h3>${t}</h3>${l.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${r(b)}</button>`).join('')}`:'';
   return`<h2>${tr('{a} lidos em {y}',{a:read.length,y:year})}</h2>
-  ${sec(tr('Lendo'),rd,b=>`${isRe(b)?`<span class="ba">${tr('Relendo')}</span>`:''}<span class="pill">${b.page}/${b.pages}</span>`)}${sec(tr('Quero ler'),wt,()=>'')}${sec(tr('Quero ler · sem ano definido'),wn,()=>'')}${sec(tr('Lidos'),read,b=>(b.fav?'<span style="color:#d64545">♥</span>':'')+stars(b.rating))}${sec(tr('Abandonados'),dr,b=>`<span class="ba">${b.page}/${b.pages}</span>`)}
-  ${read.length+rd.length+wt.length+wn.length+dr.length?'':'<p class="empty">'+tr('Nada por aqui neste ano.')+'</p>'}`}
+  ${sec(tr('Lendo'),rd,b=>`${isRe(b)?`<span class="ba">${tr('Relendo')}</span>`:''}<span class="pill">${b.page}/${b.pages}</span>`)}${sec(tr('Quero ler'),wt,()=>'')}${sec(tr('Lidos'),read,b=>(b.fav?'<span style="color:#d64545">♥</span>':'')+stars(b.rating))}${sec(tr('Abandonados'),dr,b=>`<span class="ba">${b.page}/${b.pages}</span>`)}
+  ${read.length+rd.length+wt.length+dr.length?'':'<p class="empty">'+tr('Nada por aqui neste ano.')+'</p>'}`}
 // Cada camada aberta (amigo, ficha, edição, câmera) ganha uma entrada no histórico; "voltar" fecha a de cima
 let hd=0,skipPop=0;
 const layers=()=>(lview?1:0)+(fview&&fview.list?1:0)+(fview?1:0)+(sheet?1:0)+(sheet==='edit'?1:0)+(scanOn?1:0);
