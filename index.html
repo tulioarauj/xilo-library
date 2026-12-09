@@ -26,6 +26,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .sec{border-top:1px solid var(--line);margin-top:16px}.sum{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:14px 0 6px;font-weight:800;font-size:14px;text-align:left;min-height:44px}
 .sum .ba{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.sum i{font-style:normal;color:var(--mute);font-size:20px;line-height:1;transition:transform .15s}.sum[aria-expanded="true"] i{transform:rotate(90deg)}
 .secb{padding-bottom:4px}.secb>label:first-child{margin-top:6px}.bdg{position:absolute;left:5px;top:5px;font:700 10px/1 Manrope,system-ui,sans-serif;padding:4px 7px;border-radius:99px;background:rgba(10,14,12,.72);color:#fff;letter-spacing:0}.bdg.lo{top:auto;bottom:5px;background:#e0a526;color:#17211c}
+.logo{display:block;border-radius:22%;box-shadow:0 6px 18px rgba(16,24,40,.12)}.boot{min-height:70vh;display:grid;place-items:center}@media(prefers-reduced-motion:no-preference){.boot .logo{animation:breathe 1.6s ease-in-out infinite}@keyframes breathe{50%{transform:scale(.94);opacity:.75}}}.rib{position:absolute;right:12%;top:0;width:16%;min-width:7px;max-width:22px;height:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));pointer-events:none}
 #off{position:fixed;left:0;right:0;top:0;z-index:25;background:#5b4a14;color:#fff;font-size:12px;text-align:center;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px}
 .cv img{width:100%;height:100%;object-fit:cover}
 .bt{font-weight:700;font-size:12px;line-height:1.25}.ba{font-size:11px;color:var(--mute)}
@@ -171,7 +172,9 @@ function save(){chain=chain.then(async()=>{if(!user)return;try{
 async function login(){const p=new GoogleAuthProvider();try{await signInWithPopup(auth,p)}catch(e){
   if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return signInWithRedirect(auth,p);
   if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))msg(tr('Não foi possível entrar. Tente de novo.'))}}
-const loginHTML=`<h1 style="margin-top:16vh">Xilo Lib</h1><p style="color:var(--mute);margin:0 0 22px">${tr('Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.')}</p><button class="btn" data-a="login">${tr('Entrar com Google')}</button>${firebaseConfig.apiKey.startsWith('COLE')?'<p class="empty">Falta colar a configuração do Firebase no index.html (veja o README).</p>':''}`;
+const RIB='<path d="M176 0H336V440C336 352 176 352 176 440Z" fill="#e9a93a"/><path d="M176 440C176 352 336 352 336 440V408C336 322 176 322 176 408Z" fill="#f7d27a"/>';
+const LOGO=s=>`<svg class="logo" width="${s}" height="${s}" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1e6a4b"/>${RIB}</svg>`;
+const loginHTML=`<div style="margin-top:14vh">${LOGO(84)}</div><h1 style="margin-top:20px">Xilo Lib</h1><p style="color:var(--mute);margin:0 0 22px">${tr('Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.')}</p><button class="btn" data-a="login">${tr('Entrar com Google')}</button>${firebaseConfig.apiKey.startsWith('COLE')?'<p class="empty">Falta colar a configuração do Firebase no index.html (veja o README).</p>':''}`;
 async function cacheCover(url){try{const r=await fetch(url,{mode:'cors',referrerPolicy:'no-referrer'});if(!r.ok)return url;const b=await r.blob();
   return await new Promise(ok=>{const im=new Image();im.onload=()=>{if(im.width<60){ok(url);return}const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);try{ok(c.toDataURL('image/jpeg',.7))}catch(e){ok(url)}};im.onerror=()=>ok(url);im.src=URL.createObjectURL(b)})}catch(e){return url}}
 const resHTML=l=>l===undefined?'':l===null?'<p class="ba">'+tr('Buscando…')+'</p>':l.length?l.map((r,i)=>`<button class="row" data-a="pick" data-i="${i}">${r.cover?`<img src="${r.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(r.title)}" style="width:34px;height:50px;object-fit:cover;border-radius:3px">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.pages?' · '+tr('{n} págs.',{n:r.pages}):''}</div></div></button>`).join(''):'<p class="ba">'+tr('Nada encontrado. Preencha manualmente.')+'</p>';
@@ -242,7 +245,8 @@ const stars=n=>n?`<span class="str">★ ${n}</span>`:'';
 const fmtN=n=>n.toLocaleString(LG);
 const sid=()=>'s'+Date.now()+Math.random().toString(36).slice(2,6);
 const ph=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return{bg:`linear-gradient(150deg,hsl(${h} 45% 38%),hsl(${(h+50)%360} 50% 24%))`,ch:(t[0]||'?').toUpperCase()}};
-function cover(b,bd=''){if(b.cover)return`<div class="cv"><img src="${b.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(b.title)}">${bd}</div>`;
+const rib=b=>b.status==='reading'?`<svg class="rib" viewBox="176 0 160 440" aria-hidden="true">${RIB}</svg>`:'';
+function cover(b,bd=''){bd=rib(b)+bd;if(b.cover)return`<div class="cv"><img src="${b.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(b.title)}">${bd}</div>`;
   const p=ph(b.title);return`<div class="cv" style="background:${p.bg}">${esc(p.ch)}${bd}</div>`}
 const badges=b=>(b.status==='reading'?`<span class="bdg">${pct(b)}%</span>`:b.status==='read'?`<span class="bdg">✓ ${tr('Lido')}</span>`:b.status==='dropped'?`<span class="bdg">${tr('Abandonado')}</span>`:'')+(b.lent?`<span class="bdg lo">${tr('Emprestado')}</span>`:'');
 document.addEventListener('error',e=>{const i=e.target;if(!i||i.tagName!=='IMG'||!i.dataset.t)return;const p=i.parentElement;if(p.classList.contains('cv')){const q=ph(i.dataset.t);p.style.background=q.bg;p.textContent=q.ch}else i.style.visibility='hidden'},true);
@@ -384,7 +388,7 @@ addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if(!hd)return;hd--
   render()});
 function render(){
   $('nav').hidden=!user;
-  if(!ready){$('#app').innerHTML='<p class="empty">'+tr('Carregando…')+'</p>';return}
+  if(!ready){$('#app').innerHTML='<div class="boot" role="status" aria-label="'+tr('Carregando…')+'">'+LOGO(72)+'</div>';return}
   if(!user){$('#sheet').innerHTML='';$('#app').innerHTML=loginHTML;return}
   ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   if(ringAnim)animateRing();
