@@ -1,7 +1,7 @@
 // Xilo Lib: telas, estado e sincronização com o Firebase. Carregado por index.html.
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut,reauthenticateWithPopup,deleteUser,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,reauthenticateWithCredential,EmailAuthProvider}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getFirestore,onSnapshot,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{isb13,isbn13to10}from"./books/isbn.js";
 import{nz,slug}from"./books/text.js";
 import{createHttp}from"./books/http.js";
@@ -194,7 +194,7 @@ async function loadEdits(){if(!user)return;try{const col=collection(db,'catEdits
     const g=await getDocs(isAdmin?query(col,limit(50)):query(col,where('owner','==',user.uid),limit(50)));
     cedits=g.docs.map(d=>({...d.data(),id:d.id})).filter(e=>e.by!==user.uid).sort((a,b)=>a.at-b.at);
     if(cedits.length&&!editsNoted){editsNoted=true;msg(cedits.length===1?tr('1 correção do catálogo esperando sua aprovação no Perfil.'):tr('{n} correções do catálogo esperando sua aprovação no Perfil.',{n:cedits.length}),1)}
-    if(tab==='friends'&&!fview)render()}catch(e){console.error(e)}}
+    notifUI();if(tab==='friends'&&!fview)render()}catch(e){console.error(e)}}
 async function approveEdit(id){const e=cedits.find(x=>x.id===id);if(!e)return;
   try{const ref=doc(db,'catalog',e.cid),g=await getDoc(ref);if(!g.exists()){rejectEdit(id);return}
     const c=g.data(),v=c.v+1,ch={...e.changes};if('cover' in ch)ch.cover=safeU(ch.cover);
@@ -493,7 +493,7 @@ function render(){
   if(!authed()){$('#sheet').innerHTML='';$('#app').innerHTML=loginView();return}
   ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   if(ringAnim)animateRing();
-  document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});{const pb=$('nav [data-v=friends] b'),h=me&&me.photo?av(me.photo,me.name,24):NAVP;if(pb.dataset.h!==h){pb.dataset.h=h;pb.innerHTML=h}}renderSheet();syncHist()}
+  document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});navBadge();renderSheet();syncHist()}
 // Redesenhar a ficha (ex.: abrir uma seção) não repete a animação de entrada nem volta a rolagem ao topo
 let lastSheet=null;
 function renderSheet(){const el=$('#sheet'),pb=el.querySelector&&el.querySelector('.sh>div'),st=pb?pb.scrollTop:0,same=sheet!=null&&sheet===lastSheet;
@@ -542,6 +542,7 @@ function drawSheet(){
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
     ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:false,desc:d.desc!=null}))}
     ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
+  if(sheet==='notif'){el.innerHTML=notifSheet();return}
   if(sheet==='qr'){el.innerHTML=`<div class="sh" data-a="close"><div style="text-align:center"><h2>${tr('Meu QR code')}</h2><p class="ba">${tr('Mostre este código para um amigo escanear, ou envie o link.')}</p>
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
     <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`;return}
@@ -622,6 +623,8 @@ document.addEventListener('click',e=>{
   else if(a==='share'){shareInvite();return}
   else if(a==='scanqr'){startScan('qr');return}
   else if(a==='freq'){sendReq(t.dataset.uid);return}
+  else if(a==='notif'){nOpenSeen=nseen;nseen=Date.now();setDoc(uref('prefs','notif'),{seen:nseen}).catch(console.error);sheet='notif'}
+  else if(a==='nfopen'){sheet=null;tab='friends';lview=null;openFriend(t.dataset.uid);return}
   else if(a==='facc'){acceptReq(t.dataset.uid);return}
   else if(a==='fdec'){dropReq(t.dataset.id,1);return}
   else if(a==='fcan'){dropReq(t.dataset.id,0);return}
@@ -725,6 +728,42 @@ async function ensureProfile(){const r=doc(db,'profiles',user.uid),g=await getDo
 const av=(p,n,sz=44)=>p?`<img class="av" src="${esc(p)}" alt="" referrerpolicy="no-referrer" style="width:${sz}px;height:${sz}px">`:`<span class="av" style="width:${sz}px;height:${sz}px;background:${ph(n||'?').bg}">${esc((n||'?')[0].toUpperCase())}</span>`;
 const inviteURL=()=>location.origin+location.pathname+'?add='+user.uid;
 const fail=e=>{console.error(e);msg(tr('Não foi possível concluir. Tente de novo.'))};
+// Notificações sem servidor (enquanto o app está aberto): pedidos de amizade, pedidos aceitos, empréstimos para mim
+// e correções do catálogo. Pedidos pendentes contam sempre; o resto conta até eu abrir o sino (users/{uid}/prefs/notif).
+let nseen=0,nOpenSeen=0,accs=[],nUnsub=[];
+const tsOf=a=>typeof a==='number'?a:Date.parse(String(a||'')+'T12:00:00')||0;
+const fdt=t=>t?new Date(t).toLocaleDateString(LG,{day:'numeric',month:'short'}):'';
+function notifs(){const ev=[...accs.map(f=>({k:'acc',t:tsOf(f.at),f})),...social.loans.map(l=>({k:'loan',t:l.ts||tsOf(l.at),l}))];
+  if(cedits.length)ev.push({k:'edit',t:Math.max(0,...cedits.map(e=>tsOf(e.at))),n:cedits.length});
+  return{req:[...social.inc].sort((a,b)=>b.at-a.at),ev:ev.sort((a,b)=>b.t-a.t).slice(0,30)}}
+const nCount=()=>{const n=notifs();return n.req.length+n.ev.filter(x=>x.t>nseen).length};
+const nBadge=n=>n?`<span class="nb">${n>9?'9+':n}</span>`:'';
+const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
+const nLabel=n=>n===1?tr('1 notificação'):tr('{n} notificações',{n});
+const bellHTML=()=>{const n=nCount();return`<button id="bell" class="bell" data-a="notif" aria-label="${tr('Notificações')}${n?' · '+nLabel(n):''}">${BELL}${nBadge(n)}</button>`};
+// Contador vermelho na aba Perfil, no sino e no ícone do app instalado
+function navBadge(){const n=nCount(),pb=$('nav [data-v=friends] b');
+  if(pb){const h=(me&&me.photo?av(me.photo,me.name,24):NAVP)+nBadge(n);if(pb.dataset.h!==h){pb.dataset.h=h;pb.innerHTML=h}
+    pb.parentNode.setAttribute('aria-label',NAVL.friends+(n?' · '+nLabel(n):''))}
+  const bl=$('#bell');if(bl&&!sheet)bl.outerHTML=bellHTML();
+  try{if(navigator.setAppBadge){if(n)navigator.setAppBadge(n);else navigator.clearAppBadge()}}catch(e){}}
+function notifUI(){navBadge();if(sheet==='notif')renderSheet()}
+function listenSocial(){stopSocial();if(!user)return;const u=user.uid,on=(q,f)=>nUnsub.push(onSnapshot(q,x=>{f(x);notifUI()},e=>console.warn('[notificações]',e)));
+  on(query(collection(db,'requests'),where('to','==',u)),x=>{social.inc=x.docs.map(d=>d.data())});
+  on(query(collection(db,'loans'),where('borrower','==',u)),x=>{social.loans=x.docs.map(d=>d.data())});
+  on(query(collection(db,'users',u,'friends'),where('acc','==',1)),x=>{accs=x.docs.map(d=>({...d.data(),uid:d.id}));
+    for(const f of accs)if(!S.friends.some(y=>y.uid===f.uid))S.friends.push({uid:f.uid,name:f.name,photo:f.photo||'',at:f.at})});
+  getDoc(uref('prefs','notif')).then(g=>{nseen=(g.exists()&&g.data().seen)||0;notifUI()}).catch(console.error)}
+function stopSocial(){nUnsub.forEach(f=>f());nUnsub=[];accs=[];nseen=0;try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}}
+function notifSheet(){const n=notifs(),nw=x=>x.t>nOpenSeen?'<i class="dot" aria-label="'+tr('Nova')+'"></i>':'';
+  const ev=n.ev.map(x=>x.k==='acc'?`<button class="row" data-a="nfopen" data-uid="${x.f.uid}">${av(x.f.photo,x.f.name,40)}<div class="m"><div>${tr('{n} aceitou seu pedido de amizade',{n:`<b>${esc(x.f.name)}</b>`})}</div><div class="ba">${fdt(x.t)}</div></div>${nw(x)}</button>`
+    :x.k==='loan'?`<div class="row">${cover({title:x.l.title,cover:x.l.cover})}<div class="m"><div>${tr('{n} emprestou “{t}” para você',{n:`<b>${esc(x.l.ownerName)}</b>`,t:esc(x.l.title)})}</div><div class="ba">${fdt(x.t)}</div></div>${nw(x)}</div>`
+    :`<button class="row" data-a="close2"><span class="cv" style="display:grid;place-items:center;background:var(--soft);font-size:18px">✎</span><div class="m"><div>${x.n===1?tr('1 correção do catálogo esperando sua aprovação'):tr('{n} correções do catálogo esperando sua aprovação',{n:x.n})}</div><div class="ba">${tr('Veja no fim do Perfil')}</div></div>${nw(x)}</button>`).join('');
+  return`<div class="sh" data-a="close"><div><h2>${tr('Notificações')}</h2>
+  ${n.req.length?`<h3 style="margin-top:0">${tr('Pedidos de amizade')}</h3>${n.req.map(r=>`<div class="row">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div><div class="ba">${tr('quer ser seu amigo')}${r.at?' · '+fdt(r.at):''}</div></div><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join('')}`:''}
+  ${ev?`<h3${n.req.length?'':' style="margin-top:0"'}>${tr('Novidades')}</h3>${ev}`:''}
+  ${n.req.length||ev?'':`<p class="empty">${tr('Nenhuma notificação por enquanto.')}</p>`}
+  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
 async function loadSocial(){if(!user)return;loadEdits();const u=user.uid;try{
   const[a,b,c,f]=await Promise.all([getDocs(query(collection(db,'requests'),where('to','==',u))),getDocs(query(collection(db,'requests'),where('from','==',u))),getDocs(query(collection(db,'loans'),where('borrower','==',u))),getDocs(collection(db,'users',u,'friends'))]);
   social.inc=a.docs.map(d=>d.data());social.out=b.docs.map(d=>d.data());social.loans=c.docs.map(d=>d.data());S.friends=f.docs.map(d=>({...d.data(),uid:d.id}));
@@ -749,7 +788,7 @@ async function sendReq(uid){const p=(social.res||[]).find(x=>x.uid===uid);if(!p)
   try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out.push(r);render()}catch(e){fail(e)}}
 async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r)return;try{const w=writeBatch(db),at=Date.now();
   w.set(doc(db,'users',user.uid,'friends',uid),{name:r.fromName,photo:r.fromPhoto||'',at});
-  w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at});
+  w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at,acc:1});
   w.delete(doc(db,'requests',uid+'_'+user.uid));await w.commit();
   social.inc=social.inc.filter(x=>x!==r);S.friends.push({uid,name:r.fromName,photo:r.fromPhoto||'',at});msg(tr('Amigo adicionado!'),1);render()}catch(e){fail(e)}}
 async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(inc)social.inc=social.inc.filter(x=>x.from+'_'+x.to!==id);else social.out=social.out.filter(x=>x.from+'_'+x.to!==id);render()}catch(e){fail(e)}}
@@ -760,7 +799,7 @@ async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)retu
 // Empréstimo: o dono registra; para amigos grava também loans/{dono}_{livro}, que o amigo consegue ler
 const loanRef=b=>doc(db,'loans',user.uid+'_'+b.id);
 function lendTo(b,who){b.lent=true;b.lentTo=who;b.lentAt=today();lendOther=null;save();
-  if(who.uid)setDoc(loanRef(b),{owner:user.uid,ownerName:me?me.name:'',borrower:who.uid,borrowerName:who.name,bookId:b.id,title:b.title,author:b.author,cover:b.cover||'',at:b.lentAt}).catch(fail)}
+  if(who.uid)setDoc(loanRef(b),{owner:user.uid,ownerName:me?me.name:'',borrower:who.uid,borrowerName:who.name,bookId:b.id,title:b.title,author:b.author,cover:b.cover||'',at:b.lentAt,ts:Date.now()}).catch(fail)}
 function giveBack(b){if(b.lentTo&&b.lentTo.uid)deleteDoc(loanRef(b)).catch(fail);b.lent=false;delete b.lentTo;delete b.lentAt}
 function shareInvite(){const url=inviteURL();if(navigator.share)navigator.share({title:'Xilo Lib',text:tr('Vamos ser amigos no Xilo Lib!'),url}).catch(()=>{});
   else navigator.clipboard.writeText(url).then(()=>msg(tr('Link copiado.'),1),()=>msg(url,1))}
@@ -768,13 +807,12 @@ const loadQR=()=>window.qrcode?Promise.resolve():new Promise((ok,no)=>{const e=d
 async function showQR(){sheet='qr';render();try{await loadQR();const q=qrcode(0,'M');q.addData(inviteURL());q.make();qrImg=q.createDataURL(8,2);if(sheet==='qr')render()}catch(e){fail(e)}}
 function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}</h3>${h}`:'';
   const lentOut=S.books.filter(b=>b.lent);
-  return`<h1>${tr('Perfil')}</h1>
+  return`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1 style="margin:0">${tr('Perfil')}</h1>${bellHTML()}</div>
   <div class="card"><div class="prof">${av(me&&me.photo,me&&me.name,52)}<input data-a="pname" value="${esc(me?me.name:'')}" aria-label="${tr('Seu nome')}" placeholder="${tr('Seu nome')}"></div>
   <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div>
   </div>
   <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
   ${editsHTML()}${isAdmin?`<button class="lnk" style="margin-top:14px" data-a="kwall">${tr('Atualizar busca do catálogo')}</button>`:''}
-  ${sec(tr('Pedidos recebidos'),social.inc.map(r=>`<div class="row">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div></div><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join(''))}
   ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
   <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?S.friends.map(f=>`<button class="row" data-a="fopen" data-uid="${f.uid}">${av(f.photo,f.name,40)}<div class="m"><div class="bt">${esc(f.name)}</div></div><span class="ba">›</span></button>`).join(''):`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}
   ${sec(tr('Emprestados para mim'),social.loans.map(l=>`<div class="row">${cover({title:l.title,cover:l.cover})}<div class="m"><div class="bt">${esc(l.title)}</div><div class="ba">${tr('de {n}',{n:esc(l.ownerName)})} · ${tr('desde {d}',{d:fd(l.at)})}</div></div></div>`).join(''))}
@@ -831,6 +869,6 @@ render();
 if(sessionStorage.getItem('xiloBye')){sessionStorage.removeItem('xiloBye');setTimeout(()=>msg(tr('Sua conta foi excluída.'),1),300)}
 document.addEventListener('submit',e=>{if(e.target.dataset.f==='lg'){e.preventDefault();authGo()}});
 onAuthStateChanged(auth,u=>startSession(u));
-async function startSession(u){user=u;if(u&&u.emailVerified){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
+async function startSession(u){user=u;stopSocial();if(u&&u.emailVerified){try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
   ready=true;tab='week';sheet=null;render();
   const inv=u&&u.emailVerified&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}}
