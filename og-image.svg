@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#1e6a4b"/>
+  <g transform="translate(-18 0) scale(1.07)">
+    <path d="M176 0 H336 V440 C336 352 176 352 176 440 Z" fill="#e9a93a"/>
+    <path d="M176 440 C176 352 336 352 336 440 L336 408 C336 322 176 322 176 408 Z" fill="#f7d27a"/>
+  </g>
+  <text x="440" y="318" font-family="Literata, Georgia, serif" font-weight="700" font-size="128" letter-spacing="-1" fill="#ffffff">Xilo Lib</text>
+  <text x="446" y="396" font-family="Inter, system-ui, sans-serif" font-weight="500" font-size="42" fill="#cfe5d9">Leituras, biblioteca e amigos</text>
+</svg>

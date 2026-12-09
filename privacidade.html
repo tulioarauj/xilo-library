@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Privacidade · Xilo Lib</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="icon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Literata:opsz,wght@7..72,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f0;--card:#fff;--ink:#17211c;--mute:#68736d;--g:#1e6a4b}
+@media(prefers-color-scheme:dark){:root{--bg:#121715;--card:#1b2420;--ink:#eaf0ec;--mute:#93a099;--g:#4fbf8b}}
+*{box-sizing:border-box}
+body{margin:0;overflow-wrap:anywhere;background:var(--bg);color:var(--ink);font:500 15px/1.55 Inter,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 20px 60px}
+h1,h2{font-family:Literata,Georgia,serif;font-weight:700;line-height:1.2}
+h1{font-size:30px;margin:12px 0 4px}h2{font-size:19px;margin:28px 0 8px}
+p,li{margin:0 0 10px}ul{padding-left:20px}
+.mute{color:var(--mute);font-size:13px}
+a{color:var(--g)}
+table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid rgba(127,127,127,.18)}
+th{font-weight:700}
+</style></head><body><main>
+<a href="./">‹ Voltar ao Xilo Lib</a>
+<h1>Privacidade</h1>
+<p class="mute">Última atualização: 9 de dezembro de 2026</p>
+
+<p>O Xilo Lib é um app para acompanhar leituras, montar a sua biblioteca e trocar livros com amigos. Esta página explica, em linguagem simples, quais dados o app guarda, quem vê cada um e como você exerce os seus direitos previstos na Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>
+
+<h2>Quais dados guardamos</h2>
+<ul>
+<li><b>Conta:</b> nome, e-mail e foto da sua conta Google, usados para entrar. Do e-mail, o perfil público guarda só um código (hash) que permite que um amigo ache você digitando o seu e-mail exato. O e-mail em si não fica visível para ninguém.</li>
+<li><b>Biblioteca e leituras:</b> livros, formatos, status, páginas, notas em estrelas, favoritos, datas de leitura, sessões de leitura, metas, anotações pessoais e listas.</li>
+<li><b>Social:</b> amizades, pedidos de amizade e empréstimos registrados no app.</li>
+<li><b>Catálogo compartilhado:</b> os dados dos livros que você cadastra ou corrige (título, autor, editora etc.) e o registro de quem cadastrou ou alterou cada livro.</li>
+</ul>
+
+<h2>Quem vê o quê</h2>
+<table>
+<tr><th>Dado</th><th>Quem vê</th></tr>
+<tr><td>Nome e foto do perfil</td><td>Quem usa o app e procura por você</td></tr>
+<tr><td>Biblioteca, status, estrelas, Favoritos e listas não privadas</td><td>Você e seus amigos</td></tr>
+<tr><td>Anotações pessoais, sessões de leitura, metas e listas privadas (🔒)</td><td>Só você</td></tr>
+<tr><td>Livros do catálogo e o nome de quem cadastrou</td><td>Quem usa o app</td></tr>
+<tr><td>Empréstimos</td><td>Você e o amigo envolvido</td></tr>
+</table>
+
+<h2>Para que usamos</h2>
+<p>Só para fazer o app funcionar: guardar a sua biblioteca, mostrar estatísticas, conectar você aos seus amigos e manter o catálogo de livros. A base legal é a execução do serviço que você pediu ao criar a conta (art. 7º, V, da LGPD). Não vendemos dados, não mostramos anúncios e não usamos os seus dados para criar perfis de publicidade.</p>
+
+<h2>Com quem os dados são tratados</h2>
+<ul>
+<li><b>Google Firebase</b> (autenticação, banco de dados e hospedagem): guarda os dados do app. Os servidores podem ficar fora do Brasil.</li>
+<li><b>Busca de livros:</b> quando você busca um livro, o texto da busca ou o ISBN é enviado ao Open Library, à BrasilAPI, ao Wikidata e ao Google Books, sem o seu nome nem o seu e-mail. As capas vêm desses serviços.</li>
+<li><b>Google Fonts:</b> fornece as fontes do app.</li>
+</ul>
+
+<h2>No seu aparelho</h2>
+<p>O app guarda uma cópia dos seus dados no aparelho, para funcionar sem internet, e um cache das buscas de livros. Sair da conta não apaga essa cópia; excluir a conta apaga.</p>
+
+<h2>Seus direitos</h2>
+<p>Você pode, a qualquer momento:</p>
+<ul>
+<li><b>Ver e corrigir</b> os seus dados no próprio app.</li>
+<li><b>Baixar os seus dados</b> num arquivo (JSON): <i>Amigos › Baixar meus dados</i>.</li>
+<li><b>Excluir a sua conta</b>: <i>Amigos › Excluir minha conta</i>. Isso apaga a sua biblioteca, leituras, notas, metas, listas, perfil, amizades, pedidos, empréstimos e sugestões, e por fim o seu login. Os livros que você cadastrou no catálogo compartilhado continuam disponíveis para todos, mas sem o seu nome nem o seu identificador.</li>
+</ul>
+<p>Uma observação: se um amigo registrou no app que emprestou um livro para você, o seu nome continua na anotação dele, que é um dado da biblioteca dele.</p>
+
+<h2>Contato</h2>
+<!-- TODO antes de publicar: colocar o e-mail de contato do responsável pelo Xilo Lib -->
+<p>Para dúvidas ou pedidos sobre os seus dados, escreva para <b>[e-mail de contato]</b>.</p>
+</main></body></html>
