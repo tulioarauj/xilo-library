@@ -2,6 +2,6 @@
   "firestore": { "rules": "firestore.rules" },
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", "firestore.rules", "LEIA-ME.md", "**/.*", "**/node_modules/**"]
+    "ignore": ["firebase.json", "firestore.rules", "LEIA-ME.md", ".git", ".git/**", "**/.*", "**/.*/**", "**/node_modules/**"]
   }
 }
