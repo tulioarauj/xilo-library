@@ -19,6 +19,12 @@ service cloud.firestore {
       allow read: if friendOf(uid);
     }
 
+    // Listas do usuário: amigos leem as de users/{uid}/lists.
+    // As privadas ficam em users/{uid}/plists, que só o dono lê (regra geral acima).
+    match /users/{uid}/lists/{listId} {
+      allow read: if friendOf(uid);
+    }
+
     // Aceitar um pedido: quem recebeu grava a amizade também na lista de quem pediu.
     // Desfazer: qualquer um dos dois apaga.
     match /users/{uid}/friends/{fid} {
@@ -85,6 +91,10 @@ service cloud.firestore {
         && ((request.resource.data.by == resource.data.by && request.resource.data.v == resource.data.v + 1)
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kw']));
       allow delete: if isAdmin();
+      // Exclusão de conta (LGPD): quem cadastrou pode se retirar do registro, que fica sem dono (cuidado pelos admins)
+      allow update: if signedIn() && resource.data.by == me()
+        && request.resource.data.by == '' && request.resource.data.byName == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['by', 'byName']);
 
       // Rastreabilidade (só inclusão: ninguém altera nem apaga).
       // imports: o que veio das fontes externas no cadastro, gravado por quem criou o registro, junto com ele.
@@ -105,6 +115,23 @@ service cloud.firestore {
       }
     }
 
+    // Exclusão de conta (LGPD): a pessoa acha as próprias entradas em history e imports (consulta em grupo)
+    // e apaga dela só o nome e o id; o resto da rastreabilidade continua.
+    function anonOk(res, req) {
+      return req.diff(res).affectedKeys().hasOnly(['by', 'byName', 'from'])
+        && (req.get('by', '') == res.get('by', '') || (res.get('by', '') == me() && req.by == ''))
+        && (req.get('byName', '') == res.get('byName', '') || (res.get('by', '') == me() && req.byName == ''))
+        && (req.get('from', '') == res.get('from', '') || (res.get('from', '') == me() && req.from == ''));
+    }
+    match /{path=**}/history/{hid} {
+      allow read: if signedIn();
+      allow update: if signedIn() && anonOk(resource.data, request.resource.data);
+    }
+    match /{path=**}/imports/{iid} {
+      allow read: if signedIn();
+      allow update: if signedIn() && anonOk(resource.data, request.resource.data);
+    }
+
     // Sugestões de correção: id = {cid}_{quem sugere}. Vão para a dona do registro (owner) ou um admin aprovar.
     match /catEdits/{eid} {
       allow read: if signedIn() && (resource.data.by == me() || resource.data.owner == me() || isAdmin());
@@ -123,7 +150,8 @@ service cloud.firestore {
         && lid.matches(me() + '_.*')
         && exists(/databases/$(database)/documents/users/$(me())/friends/$(request.resource.data.borrower));
       allow update: if signedIn() && resource.data.owner == me() && request.resource.data.owner == me();
-      allow delete: if signedIn() && resource.data.owner == me();
+      // O dono apaga; quem pegou emprestado também pode apagar (ao excluir a conta)
+      allow delete: if signedIn() && (resource.data.owner == me() || resource.data.borrower == me());
     }
   }
 }

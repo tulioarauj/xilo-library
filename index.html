@@ -2,17 +2,23 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Xilo Lib</title>
 <meta name="claude:search" content="Aplicativo de controle de leitura pessoal com três abas: semana com meta de páginas e gráfico, biblioteca com capas e filtros por formato, e listas de leitura por ano. Dá para cadastrar livros com capa, registrar páginas lidas e marcar empréstimos. Parecido com Goodreads ou StoryGraph, mas privado e salvo na sua conta Google, acessível de qualquer aparelho.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Acompanhe suas leituras, monte sua biblioteca e troque livros com amigos.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Xilo Lib"><meta property="og:title" content="Xilo Lib">
+<meta property="og:description" content="Acompanhe suas leituras, monte sua biblioteca e troque livros com amigos.">
+<meta property="og:url" content="https://xilo-library.web.app/"><meta property="og:image" content="https://xilo-library.web.app/og-image.png">
+<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Logo do Xilo Lib">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#eef3f0">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef3f0;--card:#fff;--ink:#17211c;--mute:#68736d;--line:#e4e8e5;--soft:#eef3f0;--g:#1e6a4b;--on:#fff;--bar:#cfd5d1;--sh:0 1px 2px rgba(16,24,40,.04),0 6px 18px rgba(16,24,40,.07);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121715;--card:#1b2420;--ink:#eaf0ec;--mute:#93a099;--line:#27302c;--soft:#232d28;--g:#4fbf8b;--on:#0c1411;--bar:#37413c;--sh:0 0 0 1px #27302c}}
 :root[data-theme="dark"]{--bg:#121715;--card:#1b2420;--ink:#eaf0ec;--mute:#93a099;--line:#27302c;--soft:#232d28;--g:#4fbf8b;--on:#0c1411;--bar:#37413c;--sh:0 0 0 1px #27302c}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Manrope,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif}
 #app{max-width:480px;margin:0 auto;padding:22px 18px 104px}
-h1{font:800 28px/1.1 Manrope,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 18px}
-h2{font:800 20px/1.2 Manrope,system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 14px}
+h1{font:700 28px/1.15 Literata,Georgia,serif;letter-spacing:-.01em;margin:0 0 18px}
+h2{font:700 20px/1.2 Literata,Georgia,serif;letter-spacing:0;margin:0 0 14px}
 h3{font-size:15px;font-weight:800;margin:24px 0 10px}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--g);outline-offset:2px}
@@ -21,15 +27,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .bk{border:0;background:var(--card);border-radius:16px;padding:8px;box-shadow:var(--sh);text-align:left;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
-.cv{aspect-ratio:2/3;border-radius:10px;overflow:hidden;display:grid;place-items:center;font:800 32px Manrope,system-ui,sans-serif;color:#fff;margin-bottom:8px}
+.cv{aspect-ratio:2/3;border-radius:10px;overflow:hidden;display:grid;place-items:center;font:700 32px Literata,Georgia,serif;color:#fff;margin-bottom:8px}
 .cv{position:relative}
 .sec{border-top:1px solid var(--line);margin-top:16px}.sum{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:14px 0 6px;font-weight:800;font-size:14px;text-align:left;min-height:44px}
 .sum .ba{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.sum i{font-style:normal;color:var(--mute);font-size:20px;line-height:1;transition:transform .15s}.sum[aria-expanded="true"] i{transform:rotate(90deg)}
-.secb{padding-bottom:4px}.secb>label:first-child{margin-top:6px}.bdg{position:absolute;left:5px;top:5px;font:700 10px/1 Manrope,system-ui,sans-serif;padding:4px 7px;border-radius:99px;background:rgba(10,14,12,.72);color:#fff;letter-spacing:0}.bdg.lo{top:auto;bottom:5px;background:#e0a526;color:#17211c}
+.secb{padding-bottom:4px}.secb>label:first-child{margin-top:6px}.bdg{position:absolute;left:5px;top:5px;font:700 10px/1 Inter,system-ui,sans-serif;padding:4px 7px;border-radius:99px;background:rgba(10,14,12,.72);color:#fff;letter-spacing:0}.bdg.lo{top:auto;bottom:5px;background:#e0a526;color:#17211c}
 .logo{display:block;border-radius:22%;box-shadow:0 6px 18px rgba(16,24,40,.12)}.boot{min-height:70vh;display:grid;place-items:center}@media(prefers-reduced-motion:no-preference){.boot .logo{animation:breathe 1.6s ease-in-out infinite}@keyframes breathe{50%{transform:scale(.94);opacity:.75}}}.rib{position:absolute;right:12%;top:0;width:16%;min-width:7px;max-width:22px;height:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));pointer-events:none}
 #off{position:fixed;left:0;right:0;top:0;z-index:25;background:#5b4a14;color:#fff;font-size:12px;text-align:center;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px}
 .cv img{width:100%;height:100%;object-fit:cover}
-.bt{font-weight:700;font-size:12px;line-height:1.25}.ba{font-size:11px;color:var(--mute)}
+.bt{font:700 12px/1.25 Literata,Georgia,serif}.ba{font-size:11px;color:var(--mute)}
 .bk .bt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bk .ba{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fm{display:flex;gap:7px;margin-top:6px}.fm i{font-style:normal;opacity:.28;line-height:0}.fm i.y{opacity:1}.fm svg{width:14px;height:14px}.seg svg{width:16px;height:16px;flex:none}
@@ -40,7 +46,7 @@ nav button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:11px;co
 nav button.on{color:var(--g)}nav b{display:grid;place-items:center;height:26px;margin-bottom:2px}nav svg{width:22px;height:22px}
 .ring{display:flex;align-items:center;gap:18px;background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--sh)}
 .ring svg{flex:none}.ring p{margin:0 0 6px}
-.num{font:800 34px Manrope,system-ui,sans-serif}
+.num{font:800 34px Inter,system-ui,sans-serif}
 .bars{display:flex;align-items:flex-end;gap:8px;height:128px;margin-top:12px;background:var(--card);border-radius:22px;padding:16px 16px 12px;box-shadow:var(--sh)}
 .bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;font-weight:600;color:var(--mute)}
 .bars span{display:block;width:100%;background:var(--bar);border-radius:6px;min-height:4px;margin-top:3px}
@@ -104,8 +110,8 @@ div.row{cursor:default}
 <nav><div><button data-a="tab" data-v="week"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></b>Semana</button><button data-a="tab" data-v="lib"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></b>Biblioteca</button><button data-a="tab" data-v="lists"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></b>Listas</button><button data-a="tab" data-v="stats"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-8"/></svg></b>Estatísticas</button><button data-a="tab" data-v="friends"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></b>Amigos</button></div></nav>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut,reauthenticateWithPopup,deleteUser}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{isb13,isbn13to10}from"./js/books/isbn.js";
 import{nz,slug}from"./js/books/text.js";
 import{createHttp}from"./js/books/http.js";
@@ -115,6 +121,8 @@ import{createWikidataProvider}from"./js/books/providers/wikidata.js";
 import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETAIL_FIELDS,catRecord,cleanDetails,cleanDesc,missingInCatalog,realChanges,histEntry}from"./js/books/catalog.js";
 import{importSnapshot,sourceLabel}from"./js/books/normalizer.js";
 import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./js/books/duplicates.js";
+import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD}from"./js/account.js";
+import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./js/books/lists.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
 const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomain:"xilo-library.firebaseapp.com",projectId:"xilo-library",storageBucket:"xilo-library.firebasestorage.app",messagingSenderId:"532855880072",appId:"1:532855880072:web:3cce14ae5970884dcce23d"};
 // 2) Chave da Google Books API (opcional). Sem ela a busca no Google funciona com cota baixa.
@@ -137,8 +145,8 @@ Object.assign(DICT.en,{"Vezes lido": "Times read", "Lido 1 vez": "Read once", "L
 Object.assign(DICT.es,{"Vezes lido": "Veces leído", "Lido 1 vez": "Leído 1 vez", "Lido {n} vezes": "Leído {n} veces", "Ainda não lido": "Aún no leído", "Use + para somar leituras de antes do app.": "Usa + para sumar lecturas de antes de la app."});
 Object.assign(DICT.en,{"Estatísticas": "Stats", "Tudo": "All time", "Calendário de leitura": "Reading calendar", "{n} dias seguidos": "{n}-day streak", "1 dia seguido": "1-day streak", "Recorde: {n} dias": "Best: {n} days", "Dias com leitura: {n}": "Reading days: {n}", "Páginas por mês": "Pages per month", "Ritmo da meta": "Goal pace", "No ritmo da meta": "On pace", "Adiantado em 1 livro": "1 book ahead", "Adiantado em {n} livros": "{n} books ahead", "Atrasado em 1 livro": "1 book behind", "Atrasado em {n} livros": "{n} books behind", "Defina uma meta de livros para ver o ritmo.": "Set a book goal to see your pace.", "Ideal": "Target", "Você": "You", "Sessões de leitura": "Reading sessions", "Editar sessões muda só as estatísticas, não a página do livro.": "Editing sessions changes only your stats, not the book’s current page.", "Nenhuma sessão registrada.": "No sessions logged.", "Toque de novo": "Tap again", "Excluir": "Delete", "Todos os tempos": "All time", "Livros lidos": "Books read", "Leituras terminadas": "Finished reads", "Autores": "Authors", "Páginas por ano": "Pages per year", "Maior sequência": "Longest streak", "{n} dias": "{n} days", "Ver sessões de leitura": "View reading sessions", "Menos": "Less", "Mais": "More"});
 Object.assign(DICT.es,{"Estatísticas": "Estadísticas", "Tudo": "Todo", "Calendário de leitura": "Calendario de lectura", "{n} dias seguidos": "{n} días seguidos", "1 dia seguido": "1 día seguido", "Recorde: {n} dias": "Récord: {n} días", "Dias com leitura: {n}": "Días con lectura: {n}", "Páginas por mês": "Páginas por mes", "Ritmo da meta": "Ritmo de la meta", "No ritmo da meta": "Al ritmo de la meta", "Adiantado em 1 livro": "1 libro adelantado", "Adiantado em {n} livros": "{n} libros adelantado", "Atrasado em 1 livro": "1 libro atrasado", "Atrasado em {n} livros": "{n} libros atrasado", "Defina uma meta de livros para ver o ritmo.": "Define una meta de libros para ver tu ritmo.", "Ideal": "Ideal", "Você": "Tú", "Sessões de leitura": "Sesiones de lectura", "Editar sessões muda só as estatísticas, não a página do livro.": "Editar sesiones solo cambia tus estadísticas, no la página del libro.", "Nenhuma sessão registrada.": "No hay sesiones registradas.", "Toque de novo": "Toca de nuevo", "Excluir": "Eliminar", "Todos os tempos": "Todos los tiempos", "Livros lidos": "Libros leídos", "Leituras terminadas": "Lecturas terminadas", "Autores": "Autores", "Páginas por ano": "Páginas por año", "Maior sequência": "Racha más larga", "{n} dias": "{n} días", "Ver sessões de leitura": "Ver sesiones de lectura", "Menos": "Menos", "Mais": "Más"});
-Object.assign(DICT.en,{"Amigos": "Friends", "Seu nome": "Your name", "Meu QR code": "My QR code", "Compartilhar convite": "Share invite", "Adicionar amigo": "Add friend", "Nome ou e-mail": "Name or email", "Escanear QR code": "Scan QR code", "Aponte a câmera para o QR code do amigo.": "Point the camera at your friend’s QR code.", "Ninguém encontrado.": "No one found.", "Adicionar": "Add", "Pedido enviado": "Request sent", "Aceitar": "Accept", "Recusar": "Decline", "Já são amigos": "Friends", "Pedidos recebidos": "Friend requests", "Pedidos enviados": "Sent requests", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "You have no friends yet. Send your QR code or invite link.", "Emprestados para mim": "Borrowed by me", "Emprestei": "Lent out", "de {n}": "from {n}", "para {n}": "to {n}", "desde {d}": "since {d}", "Voltar": "Back", "Desfazer amizade": "Remove friend", "Na sua biblioteca": "In your library", "Toque num livro para adicioná-lo à sua biblioteca.": "Tap a book to add it to your library.", "Adicionado à sua biblioteca.": "Added to your library.", "Este livro já está na sua biblioteca.": "This book is already in your library.", "biblioteca de {n}": "{n}'s library", "Toque de novo para desfazer": "Tap again to remove", "Emprestados para você": "Lent to you", "Lidos em {y}": "Read in {y}", "Nada para mostrar.": "Nothing to show.", "Emprestar para…": "Lend to…", "Outra pessoa…": "Someone else…", "Nome": "Name", "Emprestar": "Lend", "Emprestado para {n}": "Lent to {n}", "alguém": "someone", "Devolvido": "Returned", "Link copiado.": "Link copied.", "Vamos ser amigos no Xilo Lib!": "Let’s be friends on Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Show this code for a friend to scan, or send the link.", "Não foi possível concluir. Tente de novo.": "Could not complete that. Try again.", "Amigo adicionado!": "Friend added!", "Cancelar pedido": "Cancel request"});
-Object.assign(DICT.es,{"Amigos": "Amigos", "Seu nome": "Tu nombre", "Meu QR code": "Mi código QR", "Compartilhar convite": "Compartir invitación", "Adicionar amigo": "Añadir amigo", "Nome ou e-mail": "Nombre o correo", "Escanear QR code": "Escanear código QR", "Aponte a câmera para o QR code do amigo.": "Apunta la cámara al código QR de tu amigo.", "Ninguém encontrado.": "No se encontró a nadie.", "Adicionar": "Añadir", "Pedido enviado": "Solicitud enviada", "Aceitar": "Aceptar", "Recusar": "Rechazar", "Já são amigos": "Ya son amigos", "Pedidos recebidos": "Solicitudes recibidas", "Pedidos enviados": "Solicitudes enviadas", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "Aún no tienes amigos. Envía tu código QR o el enlace de invitación.", "Emprestados para mim": "Prestados a mí", "Emprestei": "Presté", "de {n}": "de {n}", "para {n}": "a {n}", "desde {d}": "desde {d}", "Voltar": "Volver", "Desfazer amizade": "Eliminar amistad", "Na sua biblioteca": "En tu biblioteca", "Toque num livro para adicioná-lo à sua biblioteca.": "Toca un libro para añadirlo a tu biblioteca.", "Adicionado à sua biblioteca.": "Añadido a tu biblioteca.", "Este livro já está na sua biblioteca.": "Este libro ya está en tu biblioteca.", "biblioteca de {n}": "biblioteca de {n}", "Toque de novo para desfazer": "Toca de nuevo para eliminar", "Emprestados para você": "Prestados a ti", "Lidos em {y}": "Leídos en {y}", "Nada para mostrar.": "Nada que mostrar.", "Emprestar para…": "Prestar a…", "Outra pessoa…": "Otra persona…", "Nome": "Nombre", "Emprestar": "Prestar", "Emprestado para {n}": "Prestado a {n}", "alguém": "alguien", "Devolvido": "Devuelto", "Link copiado.": "Enlace copiado.", "Vamos ser amigos no Xilo Lib!": "¡Seamos amigos en Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Muestra este código para que un amigo lo escanee o envía el enlace.", "Não foi possível concluir. Tente de novo.": "No se pudo completar. Inténtalo de nuevo.", "Amigo adicionado!": "¡Amigo añadido!", "Cancelar pedido": "Cancelar solicitud"});
+Object.assign(DICT.en,{"Amigos": "Friends", "Seu nome": "Your name", "Meu QR code": "My QR code", "Compartilhar convite": "Share invite", "Adicionar amigo": "Add friend", "Nome ou e-mail": "Name or email", "Escanear QR code": "Scan QR code", "Aponte a câmera para o QR code do amigo.": "Point the camera at your friend’s QR code.", "Ninguém encontrado.": "No one found.", "Adicionar": "Add", "Pedido enviado": "Request sent", "Aceitar": "Accept", "Recusar": "Decline", "Já são amigos": "Friends", "Pedidos recebidos": "Friend requests", "Pedidos enviados": "Sent requests", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "You have no friends yet. Send your QR code or invite link.", "Emprestados para mim": "Borrowed by me", "Emprestei": "Lent out", "de {n}": "from {n}", "para {n}": "to {n}", "desde {d}": "since {d}", "Voltar": "Back", "Desfazer amizade": "Remove friend", "Quero ler em": "I want to read it in", "Este ano": "This year", "Na sua biblioteca": "In your library", "Toque num livro para adicioná-lo à sua biblioteca.": "Tap a book to add it to your library.", "Adicionado à sua biblioteca.": "Added to your library.", "Este livro já está na sua biblioteca.": "This book is already in your library.", "biblioteca de {n}": "{n}'s library", "Toque de novo para desfazer": "Tap again to remove", "Emprestados para você": "Lent to you", "Lidos em {y}": "Read in {y}", "Nada para mostrar.": "Nothing to show.", "Emprestar para…": "Lend to…", "Outra pessoa…": "Someone else…", "Nome": "Name", "Emprestar": "Lend", "Emprestado para {n}": "Lent to {n}", "alguém": "someone", "Devolvido": "Returned", "Link copiado.": "Link copied.", "Vamos ser amigos no Xilo Lib!": "Let’s be friends on Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Show this code for a friend to scan, or send the link.", "Não foi possível concluir. Tente de novo.": "Could not complete that. Try again.", "Amigo adicionado!": "Friend added!", "Cancelar pedido": "Cancel request"});
+Object.assign(DICT.es,{"Amigos": "Amigos", "Seu nome": "Tu nombre", "Meu QR code": "Mi código QR", "Compartilhar convite": "Compartir invitación", "Adicionar amigo": "Añadir amigo", "Nome ou e-mail": "Nombre o correo", "Escanear QR code": "Escanear código QR", "Aponte a câmera para o QR code do amigo.": "Apunta la cámara al código QR de tu amigo.", "Ninguém encontrado.": "No se encontró a nadie.", "Adicionar": "Añadir", "Pedido enviado": "Solicitud enviada", "Aceitar": "Aceptar", "Recusar": "Rechazar", "Já são amigos": "Ya son amigos", "Pedidos recebidos": "Solicitudes recibidas", "Pedidos enviados": "Solicitudes enviadas", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "Aún no tienes amigos. Envía tu código QR o el enlace de invitación.", "Emprestados para mim": "Prestados a mí", "Emprestei": "Presté", "de {n}": "de {n}", "para {n}": "a {n}", "desde {d}": "desde {d}", "Voltar": "Volver", "Desfazer amizade": "Eliminar amistad", "Quero ler em": "Quiero leerlo en", "Este ano": "Este año", "Na sua biblioteca": "En tu biblioteca", "Toque num livro para adicioná-lo à sua biblioteca.": "Toca un libro para añadirlo a tu biblioteca.", "Adicionado à sua biblioteca.": "Añadido a tu biblioteca.", "Este livro já está na sua biblioteca.": "Este libro ya está en tu biblioteca.", "biblioteca de {n}": "biblioteca de {n}", "Toque de novo para desfazer": "Toca de nuevo para eliminar", "Emprestados para você": "Prestados a ti", "Lidos em {y}": "Leídos en {y}", "Nada para mostrar.": "Nada que mostrar.", "Emprestar para…": "Prestar a…", "Outra pessoa…": "Otra persona…", "Nome": "Nombre", "Emprestar": "Prestar", "Emprestado para {n}": "Prestado a {n}", "alguém": "alguien", "Devolvido": "Devuelto", "Link copiado.": "Enlace copiado.", "Vamos ser amigos no Xilo Lib!": "¡Seamos amigos en Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Muestra este código para que un amigo lo escanee o envía el enlace.", "Não foi possível concluir. Tente de novo.": "No se pudo completar. Inténtalo de nuevo.", "Amigo adicionado!": "¡Amigo añadido!", "Cancelar pedido": "Cancelar solicitud"});
 Object.assign(DICT.en,{"Hoje: {a} de {b} pág.": "Today: {a} of {b} pages", "Meta de hoje batida!": "Today’s goal done!", "Livro terminado!": "Book finished!"});
 Object.assign(DICT.es,{"Hoje: {a} de {b} pág.": "Hoy: {a} de {b} pág.", "Meta de hoje batida!": "¡Meta de hoy cumplida!", "Livro terminado!": "¡Libro terminado!"});
 Object.assign(DICT.en,{"Editar livro": "Edit book", "Salvar alterações": "Save changes", "Remover capa": "Remove cover", "Hoje": "Today", "Ontem": "Yesterday", "Recentes": "Recent", "Nota": "Rating", "Ordenar": "Sort", "Sem conexão. Suas mudanças serão enviadas quando voltar.": "Offline. Your changes will sync when you’re back online."});
@@ -160,26 +168,30 @@ const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 
   e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
   a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
 const tm=n=>n===0?tr('Ainda não lido'):n===1?tr('Lido 1 vez'):tr('Lido {n} vezes',{n});
+Object.assign(DICT.en,{"Minhas listas": "My lists", "Favoritos": "Favorites", "Nova lista": "New list", "Por ano": "By year", "1 livro": "1 book", "{n} livros": "{n} books", "{n} lidos": "{n} read", "Adicionar da biblioteca": "Add from library", "Livro novo": "New book", "Lista vazia. Adicione livros da sua biblioteca ou um livro novo.": "Empty list. Add books from your library or a new book.", "Toque no coração de um livro para ele aparecer aqui.": "Tap a book’s heart to show it here.", "Renomear lista": "Rename list", "Toque de novo para apagar a lista": "Tap again to delete the list", "Apagar lista": "Delete list", "Apagar a lista não apaga os livros.": "Deleting the list doesn’t delete the books.", "Nome": "Name", "Ex.: TikTok, Clube do livro": "E.g. TikTok, Book club", "Criar lista": "Create list", "Adicionar à lista {n}": "Add to {n}", "Buscar na biblioteca": "Search your library", "Pronto": "Done", "Nada encontrado.": "Nothing found.", "Só você vê": "Only you can see it", "Quem vê": "Who can see it", "Amigos": "Friends", "Só eu": "Only me", "Listas": "Lists"});Object.assign(DICT.es,{"Minhas listas": "Mis listas", "Favoritos": "Favoritos", "Nova lista": "Nueva lista", "Por ano": "Por año", "1 livro": "1 libro", "{n} livros": "{n} libros", "{n} lidos": "{n} leídos", "Adicionar da biblioteca": "Añadir de la biblioteca", "Livro novo": "Libro nuevo", "Lista vazia. Adicione livros da sua biblioteca ou um livro novo.": "Lista vacía. Añade libros de tu biblioteca o un libro nuevo.", "Toque no coração de um livro para ele aparecer aqui.": "Toca el corazón de un libro para que aparezca aquí.", "Renomear lista": "Renombrar lista", "Toque de novo para apagar a lista": "Toca de nuevo para borrar la lista", "Apagar lista": "Borrar lista", "Apagar a lista não apaga os livros.": "Borrar la lista no borra los libros.", "Nome": "Nombre", "Ex.: TikTok, Clube do livro": "Ej.: TikTok, Club de lectura", "Criar lista": "Crear lista", "Adicionar à lista {n}": "Añadir a {n}", "Buscar na biblioteca": "Buscar en tu biblioteca", "Pronto": "Listo", "Nada encontrado.": "Nada encontrado.", "Só você vê": "Solo tú lo ves", "Quem vê": "Quién lo ve", "Amigos": "Amigos", "Só eu": "Solo yo", "Listas": "Listas"});
+Object.assign(DICT.en,{"Lista privada: não aparece no seu perfil para os amigos.": "Private list: friends don’t see it on your profile.", "Seus amigos veem esta lista no seu perfil. Favoritos sempre aparece para eles.": "Your friends see this list on your profile. Favorites is always visible to them.", "Renomear ou mudar quem vê": "Rename or change who can see it", "Editar lista": "Edit list"});Object.assign(DICT.es,{"Lista privada: não aparece no seu perfil para os amigos.": "Lista privada: tus amigos no la ven en tu perfil.", "Seus amigos veem esta lista no seu perfil. Favoritos sempre aparece para eles.": "Tus amigos ven esta lista en tu perfil. Favoritos siempre es visible para ellos.", "Renomear ou mudar quem vê": "Renombrar o cambiar quién la ve", "Editar lista": "Editar lista"});
+Object.assign(DICT.en,{"Excluir minha conta": "Delete my account", "Isto apaga de vez:": "This permanently deletes:", "sua biblioteca, leituras, sessões, notas, metas e listas;": "your library, reads, sessions, notes, goals and lists;", "seu perfil e suas amizades (você sai da lista dos seus amigos);": "your profile and friendships (you leave your friends’ lists);", "pedidos de amizade, empréstimos registrados no app e sugestões de correção;": "friend requests, loans recorded in the app and suggested corrections;", "seu login no Xilo Lib.": "your Xilo Lib login.", "Os livros que você cadastrou continuam no catálogo compartilhado, sem o seu nome. Não dá para desfazer: se quiser guardar uma cópia, baixe seus dados antes.": "Books you added stay in the shared catalog, without your name. This can’t be undone: download your data first if you want a copy.", "Baixar meus dados": "Download my data", "Para confirmar, digite {w}": "To confirm, type {w}", "Excluindo…": "Deleting…", "Privacidade": "Privacy", "Seus dados foram baixados.": "Your data was downloaded.", "Sem conexão. Conecte-se para excluir a conta.": "Offline. Connect to delete your account.", "Confirme o login…": "Confirm your login…", "Não foi possível confirmar o login. Nada foi apagado.": "Couldn’t confirm your login. Nothing was deleted.", "Tirando seu nome do catálogo…": "Removing your name from the catalog…", "Apagando amizades, pedidos, empréstimos e sugestões…": "Deleting friendships, requests, loans and suggestions…", "Apagando sua biblioteca…": "Deleting your library…", "Excluindo o login…": "Deleting your login…", "A exclusão parou no meio. Toque em Excluir de novo para continuar.": "Deletion stopped midway. Tap Delete again to continue.", "Sua conta foi excluída.": "Your account was deleted."});Object.assign(DICT.es,{"Excluir minha conta": "Eliminar mi cuenta", "Isto apaga de vez:": "Esto borra para siempre:", "sua biblioteca, leituras, sessões, notas, metas e listas;": "tu biblioteca, lecturas, sesiones, notas, metas y listas;", "seu perfil e suas amizades (você sai da lista dos seus amigos);": "tu perfil y tus amistades (sales de la lista de tus amigos);", "pedidos de amizade, empréstimos registrados no app e sugestões de correção;": "solicitudes de amistad, préstamos registrados en la app y sugerencias de corrección;", "seu login no Xilo Lib.": "tu acceso a Xilo Lib.", "Os livros que você cadastrou continuam no catálogo compartilhado, sem o seu nome. Não dá para desfazer: se quiser guardar uma cópia, baixe seus dados antes.": "Los libros que registraste siguen en el catálogo compartido, sin tu nombre. No se puede deshacer: si quieres una copia, descarga tus datos antes.", "Baixar meus dados": "Descargar mis datos", "Para confirmar, digite {w}": "Para confirmar, escribe {w}", "Excluindo…": "Eliminando…", "Privacidade": "Privacidad", "Seus dados foram baixados.": "Tus datos se descargaron.", "Sem conexão. Conecte-se para excluir a conta.": "Sin conexión. Conéctate para eliminar la cuenta.", "Confirme o login…": "Confirma tu acceso…", "Não foi possível confirmar o login. Nada foi apagado.": "No se pudo confirmar el acceso. No se borró nada.", "Tirando seu nome do catálogo…": "Quitando tu nombre del catálogo…", "Apagando amizades, pedidos, empréstimos e sugestões…": "Borrando amistades, solicitudes, préstamos y sugerencias…", "Apagando sua biblioteca…": "Borrando tu biblioteca…", "Excluindo o login…": "Eliminando tu acceso…", "A exclusão parou no meio. Toque em Excluir de novo para continuar.": "La eliminación se detuvo. Toca Eliminar de nuevo para continuar.", "Sua conta foi excluída.": "Tu cuenta fue eliminada."});
 let secOpen={},libSort=localStorage.getItem('xiloSort')||'recent',logDay=0,pgDraft=null;
 Object.assign(DICT.en,{"no catálogo Xilo":"in the Xilo catalog","Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.":"This book’s details come from the shared catalog. Your change applies to you right away and to everyone once approved.","Catálogo atualizado para todos.":"Catalog updated for everyone.","Correção enviada para aprovação.":"Correction sent for approval.","Sem conexão: a correção não foi enviada ao catálogo.":"Offline: the correction was not sent to the catalog.","Correções no catálogo":"Catalog corrections","sugerida por {n}":"suggested by {n}","Aprovar":"Approve","Correção aprovada.":"Correction approved.","sem capa":"no cover","1 correção do catálogo esperando sua aprovação em Amigos.":"1 catalog correction awaiting your approval in Friends.","{n} correções do catálogo esperando sua aprovação em Amigos.":"{n} catalog corrections awaiting your approval in Friends."});
 Object.assign(DICT.es,{"no catálogo Xilo":"en el catálogo Xilo","Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.":"Los datos de este libro vienen del catálogo compartido. Tu cambio vale al instante para ti y, una vez aprobado, para todos.","Catálogo atualizado para todos.":"Catálogo actualizado para todos.","Correção enviada para aprovação.":"Corrección enviada para aprobación.","Sem conexão: a correção não foi enviada ao catálogo.":"Sin conexión: la corrección no se envió al catálogo.","Correções no catálogo":"Correcciones del catálogo","sugerida por {n}":"sugerida por {n}","Aprovar":"Aprobar","Correção aprovada.":"Corrección aprobada.","sem capa":"sin portada","1 correção do catálogo esperando sua aprovação em Amigos.":"1 corrección del catálogo espera tu aprobación en Amigos.","{n} correções do catálogo esperando sua aprovação em Amigos.":"{n} correcciones del catálogo esperan tu aprobación en Amigos."});
-let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false;
-let synced={b:{},s:{},u:'',n:{}},chain=Promise.resolve();
+let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false,lview=null,lform=null,lpq='',deleting=false,delBusy=false,delStep='',dconf='';
+let synced={b:{},s:{},u:'',n:{},l:{}},chain=Promise.resolve();
 const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.style.background=ok?'var(--g)':'#c0392b';m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
 const uref=(...p)=>p.length?doc(db,'users',user.uid,...p):doc(db,'users',user.uid);
 async function loadAll(){
-  const[gb,gs,gd,gn,gf]=await Promise.all([getDocs(collection(db,'users',user.uid,'books')),getDocs(collection(db,'users',user.uid,'sessions')),getDoc(uref()),getDocs(collection(db,'users',user.uid,'notes')),getDocs(collection(db,'users',user.uid,'friends'))]);
+  const[gb,gs,gd,gn,gf,gl,gp]=await Promise.all([getDocs(collection(db,'users',user.uid,'books')),getDocs(collection(db,'users',user.uid,'sessions')),getDoc(uref()),getDocs(collection(db,'users',user.uid,'notes')),getDocs(collection(db,'users',user.uid,'friends')),getDocs(collection(db,'users',user.uid,'lists')),getDocs(collection(db,'users',user.uid,'plists'))]);
   S.notes=Object.fromEntries(gn.docs.map(d=>[d.id,d.data().t||'']));S.friends=gf.docs.map(d=>({...d.data(),uid:d.id}));
   S.books=gb.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);S.sessions=gs.docs.map(d=>d.data());
+  S.lists=sortLists([...gl.docs.map(d=>fromDoc(d.id,d.data(),false)),...gp.docs.map(d=>fromDoc(d.id,d.data(),true))]);
   const ud=gd.exists()?gd.data():{};S.goal=ud.goal||350;S.yg=ud.yg||{};
-  synced={b:Object.fromEntries(S.books.map(b=>[b.id,JSON.stringify(b)])),s:Object.fromEntries(S.sessions.map(x=>[x.id,JSON.stringify(x)])),u:JSON.stringify([S.goal,S.yg]),n:{...S.notes}};
+  synced={b:Object.fromEntries(S.books.map(b=>[b.id,JSON.stringify(b)])),s:Object.fromEntries(S.sessions.map(x=>[x.id,JSON.stringify(x)])),u:JSON.stringify([S.goal,S.yg]),n:{...S.notes},l:Object.fromEntries(Object.entries(listDocs(S.lists)).map(([k,v])=>[k,JSON.stringify(v)]))};
   // Notas saem do documento do livro (que amigos podem ler) e vão para users/{uid}/notes, só do dono
   let mig=false;for(const b of S.books)if('note' in b){if(b.note&&!S.notes[b.id])S.notes[b.id]=b.note;delete b.note;mig=true}if(mig)save();
   try{await ensureProfile()}catch(e){console.error(e)}
   try{isAdmin=(await getDoc(doc(db,'admins',user.uid))).exists()}catch(e){}
   syncCat();loadEdits();kwOwn()}
-const saveFail=e=>{console.error(e);synced={b:{},s:{},u:'',n:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))};
-function save(){chain=chain.then(async()=>{if(!user)return;try{
+const saveFail=e=>{console.error(e);synced={b:{},s:{},u:'',n:{},l:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))};
+function save(){chain=chain.then(async()=>{if(!user||deleting)return;try{
   const ops=[],ids=new Set(S.books.map(b=>String(b.id)));
   for(const b of S.books){const j=JSON.stringify(b);if(synced.b[b.id]!==j){ops.push(w=>w.set(uref('books',String(b.id)),b));synced.b[b.id]=j}}
   for(const id in synced.b)if(!ids.has(id)){ops.push(w=>w.delete(uref('books',id)));delete synced.b[id]}
@@ -187,16 +199,18 @@ function save(){chain=chain.then(async()=>{if(!user)return;try{
   for(const x of S.sessions){const j=JSON.stringify(x);if(x.id&&synced.s[x.id]!==j){ops.push(w=>w.set(uref('sessions',x.id),x));synced.s[x.id]=j}}
   for(const id in synced.s)if(!sids.has(id)){ops.push(w=>w.delete(uref('sessions',id)));delete synced.s[id]}
   for(const id of new Set([...Object.keys(S.notes),...Object.keys(synced.n)])){const v=S.notes[id]||'';if(v!==(synced.n[id]||'')){ops.push(v?w=>w.set(uref('notes',id),{t:v}):w=>w.delete(uref('notes',id)));if(v)synced.n[id]=v;else delete synced.n[id]}}
+  const ld=listDocs(S.lists);for(const k in ld){const j=JSON.stringify(ld[k]),v=ld[k];if(synced.l[k]!==j){ops.push(w=>w.set(uref(...k.split('/')),v));synced.l[k]=j}}
+  for(const k in synced.l)if(!(k in ld)){ops.push(w=>w.delete(uref(...k.split('/'))));delete synced.l[k]}
   const uj=JSON.stringify([S.goal,S.yg]);if(uj!==synced.u){const v={goal:S.goal,yg:S.yg};ops.push(w=>w.set(uref(),v,{merge:true}));synced.u=uj}
   // Sem await: offline o Firestore guarda as escritas no aparelho e envia ao reconectar
   for(let i=0;i<ops.length;i+=400){const w=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(w));w.commit().catch(saveFail)}
-}catch(e){console.error(e);synced={b:{},s:{},u:'',n:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))}})}
+}catch(e){console.error(e);synced={b:{},s:{},u:'',n:{},l:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))}})}
 async function login(){const p=new GoogleAuthProvider();try{await signInWithPopup(auth,p)}catch(e){
   if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return signInWithRedirect(auth,p);
   if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))msg(tr('Não foi possível entrar. Tente de novo.'))}}
 const RIB='<path d="M176 0H336V440C336 352 176 352 176 440Z" fill="#e9a93a"/><path d="M176 440C176 352 336 352 336 440V408C336 322 176 322 176 408Z" fill="#f7d27a"/>';
 const LOGO=s=>`<svg class="logo" width="${s}" height="${s}" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1e6a4b"/>${RIB}</svg>`;
-const loginHTML=`<div style="margin-top:14vh">${LOGO(84)}</div><h1 style="margin-top:20px">Xilo Lib</h1><p style="color:var(--mute);margin:0 0 22px">${tr('Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.')}</p><button class="btn" data-a="login">${tr('Entrar com Google')}</button>${firebaseConfig.apiKey.startsWith('COLE')?'<p class="empty">Falta colar a configuração do Firebase no index.html (veja o README).</p>':''}`;
+const loginHTML=`<div style="margin-top:14vh">${LOGO(84)}</div><h1 style="margin-top:20px">Xilo Lib</h1><p style="color:var(--mute);margin:0 0 22px">${tr('Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.')}</p><button class="btn" data-a="login">${tr('Entrar com Google')}</button><p style="text-align:center"><a class="lnk" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a></p>${firebaseConfig.apiKey.startsWith('COLE')?'<p class="empty">Falta colar a configuração do Firebase no index.html (veja o README).</p>':''}`;
 // Catálogo compartilhado (catalog/{cid}): um registro por livro, usado por todos.
 // cid = "i" + ISBN-13 quando se sabe o ISBN; senão "t" + título e autor normalizados.
 // Cada pessoa guarda uma cópia dos dados no próprio livro (abre sem internet e os amigos leem direto);
@@ -254,6 +268,39 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
       w.set(doc(collection(ref,'history')),histEntry({kind:quiet?'complement':'edit',changes:d,old,v,by:user.uid,byName:meName()}));w.commit().catch(fail);b.cv=v;save();if(!quiet)msg(tr('Catálogo atualizado para todos.'),1)}
     else{setDoc(doc(db,'catEdits',b.cid+'_'+user.uid),{cid:b.cid,owner:c.by,by:user.uid,byName:meName(),title:c.title,changes:d,old,at:Date.now()}).catch(fail);if(!quiet)msg(tr('Correção enviada para aprovação.'),1)}
   }catch(e){console.error(e);if(!quiet)msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
+// ---------- Seus dados (LGPD) ----------
+async function exportMine(){if(!user)return;try{
+  const[pr,lo,lb]=await Promise.all([getDoc(doc(db,'profiles',user.uid)),getDocs(query(collection(db,'loans'),where('owner','==',user.uid))),getDocs(query(collection(db,'loans'),where('borrower','==',user.uid)))]);
+  const data=exportData({user,profile:pr.exists()?pr.data():null,goal:S.goal,yg:S.yg,books:S.books,sessions:S.sessions,notes:S.notes,lists:S.lists,friends:S.friends,loans:[...lo.docs,...lb.docs].map(d=>d.data())});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`xilo-meus-dados-${today()}.json`;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);msg(tr('Seus dados foram baixados.'),1)}catch(e){fail(e)}}
+// Exclusão: confirma o login, anonimiza o catálogo, apaga o resto e por fim o login. Tudo pelo app (plano sem servidor).
+// Se parar no meio, dá para tentar de novo: cada passo consulta o que ainda existe.
+async function deleteAccount(){if(!user||delBusy||!confirmOk(dconf))return;
+  if(!navigator.onLine){msg(tr('Sem conexão. Conecte-se para excluir a conta.'));return}
+  const uid=user.uid,step=t=>{delStep=t;if(sheet==='delacct')renderSheet()};delBusy=true;step(tr('Confirme o login…'));
+  try{await reauthenticateWithPopup(auth.currentUser,new GoogleAuthProvider())}catch(e){console.error(e);delBusy=false;step('');msg(tr('Não foi possível confirmar o login. Nada foi apagado.'));return}
+  deleting=true;const ops=[],run=async()=>{for(const c of chunks(ops)){const w=writeBatch(db);c.forEach(f=>f(w));await w.commit()}ops.length=0};
+  try{
+    step(tr('Tirando seu nome do catálogo…'));
+    const an=await Promise.all([query(collection(db,'catalog'),where('by','==',uid)),query(collectionGroup(db,'history'),where('by','==',uid)),query(collectionGroup(db,'history'),where('from','==',uid)),query(collectionGroup(db,'imports'),where('by','==',uid))].map(q=>getDocs(q)));
+    const seen=new Set();for(const g of an)for(const d of g.docs){if(seen.has(d.ref.path))continue;seen.add(d.ref.path);const p=anonPatch(d.data(),uid);if(p)ops.push(w=>w.update(d.ref,p))}
+    await run();
+    step(tr('Apagando amizades, pedidos, empréstimos e sugestões…'));
+    const del=await Promise.all([query(collection(db,'catEdits'),where('by','==',uid)),query(collection(db,'catEdits'),where('owner','==',uid)),query(collection(db,'loans'),where('owner','==',uid)),query(collection(db,'loans'),where('borrower','==',uid)),query(collection(db,'requests'),where('from','==',uid)),query(collection(db,'requests'),where('to','==',uid))].map(q=>getDocs(q)));
+    for(const g of del)for(const d of g.docs)ops.push(w=>w.delete(d.ref));
+    for(const d of (await getDocs(collection(db,'users',uid,'friends'))).docs)ops.push(w=>w.delete(doc(db,'users',d.id,'friends',uid)));
+    await run();
+    step(tr('Apagando sua biblioteca…'));
+    for(const c of ['books','sessions','notes','friends','lists','plists'])for(const d of (await getDocs(collection(db,'users',uid,c))).docs)ops.push(w=>w.delete(d.ref));
+    ops.push(w=>w.delete(doc(db,'users',uid)),w=>w.delete(doc(db,'profiles',uid)));
+    await run();
+    step(tr('Excluindo o login…'));
+    await deleteUser(auth.currentUser);
+    try{await terminate(db);await clearIndexedDbPersistence(db)}catch(e){console.warn(e)}
+    try{localStorage.clear();sessionStorage.clear();sessionStorage.setItem('xiloBye','1')}catch(e){}
+    location.replace(location.pathname)}
+  catch(e){console.error('[exclusão]',e);delBusy=false;step('');msg(tr('A exclusão parou no meio. Toque em Excluir de novo para continuar.'))}}
 async function loadEdits(){if(!user)return;try{const col=collection(db,'catEdits');
     const g=await getDocs(isAdmin?query(col,limit(50)):query(col,where('owner','==',user.uid),limit(50)));
     cedits=g.docs.map(d=>({...d.data(),id:d.id})).filter(e=>e.by!==user.uid).sort((a,b)=>a.at-b.at);
@@ -369,7 +416,9 @@ const stars=n=>n?`<span class="str">★ ${n}</span>`:'';
 const fmtN=n=>n.toLocaleString(LG);
 const sid=()=>'s'+Date.now()+Math.random().toString(36).slice(2,6);
 const ph=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return{bg:`linear-gradient(150deg,hsl(${h} 45% 38%),hsl(${(h+50)%360} 50% 24%))`,ch:(t[0]||'?').toUpperCase()}};
-const rib=b=>b.status==='reading'?`<svg class="rib" viewBox="176 0 160 440" aria-hidden="true">${RIB}</svg>`:'';
+// Marca-página na capa: amarelo (o do logo) para quem está lendo, verde para os lidos
+const RIBG=RIB.replace('#e9a93a','#2f9e6a').replace('#f7d27a','#9fe0bf');
+const rib=b=>b.status==='reading'||b.status==='read'?`<svg class="rib" viewBox="176 0 160 440" aria-hidden="true">${b.status==='read'?RIBG:RIB}</svg>`:'';
 function cover(b,bd=''){bd=rib(b)+bd;const cu=safeU(b.cover);if(cu)return`<div class="cv"><img src="${cu}" alt="" referrerpolicy="no-referrer" data-t="${esc(b.title)}">${bd}</div>`;
   const p=ph(b.title);return`<div class="cv" style="background:${p.bg}">${esc(p.ch)}${bd}</div>`}
 const badges=b=>(b.status==='reading'?`<span class="bdg">${pct(b)}%</span>`:b.status==='read'?`<span class="bdg">✓ ${tr('Lido')}</span>`:b.status==='dropped'?`<span class="bdg">${tr('Abandonado')}</span>`:'')+(b.lent?`<span class="bdg lo">${tr('Emprestado')}</span>`:'');
@@ -410,7 +459,7 @@ function viewWeek(){
   // Meta de hoje: o que falta na semana dividido pelos dias que restam (hoje incluído)
   const before=w.slice(0,td).reduce((a,b)=>a+b,0),left=g-before,dT=left>0?Math.ceil(left/(7-td)):0,tdy=w[td];
   return`<h1>${tr('Esta semana')}</h1>
-  <div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" id="rg" style="stroke-dashoffset:${rs.off}" transform="rotate(-90 60 60)"/><text id="rgn" x="60" y="64" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="700" font-size="30" fill="currentColor">${rs.tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--mute)">${tr('de {g} páginas',{g})}</text></svg>
+  <div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" id="rg" style="stroke-dashoffset:${rs.off}" transform="rotate(-90 60 60)"/><text id="rgn" x="60" y="64" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="700" font-size="30" fill="currentColor">${rs.tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--mute)">${tr('de {g} páginas',{g})}</text></svg>
   <div><p><b>${rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!')}</b></p>${streakNow()?`<p style="margin:0 0 6px;font-size:13px">🔥 ${nDays(streakNow())}</p>`:''}${dT?`<div class="today">${tdy>=dT?`<b>✓ ${tr('Meta de hoje batida!')}</b>`:tr('Hoje: {a} de {b} pág.',{a:tdy,b:dT})}<div class="pb"><i style="width:${Math.min(100,Math.round(100*tdy/dT))}%"></i></div></div>`:''}<div class="goal">${tr('Meta')} <input type="number" min="10" step="10" value="${g}" data-a="goal" aria-label="${tr('Meta semanal de páginas')}"> ${tr('pág.')}</div></div></div>
   <div class="bars">${w.map((v,i)=>`<div class="${i===td?'hi':''}">${v||''}<span style="height:${Math.round(v/mx*70)}px"></span>${L[i]}</div>`).join('')}</div>
   <h3>${tr('Lendo agora')}</h3>${rd.length?rd.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('Página {a} de {b}',{a:b.page,b:b.pages})}${eta(b)?' · '+eta(b):''}</div><div class="pb"><i style="width:${pct(b)}%"></i></div></div><b>${pct(b)}%</b></button>`).join(''):'<p class="empty">'+tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')+'</p>'}
@@ -442,7 +491,9 @@ function yearCard(read,year){
   <div class="stg"><div><b>${fmtN(pages)}</b><span>${tr('Páginas lidas')}</span></div><div><b>${fmtN(best)}</b><span>${tr('Melhor semana')}</span></div><div><b>${avg}</b><span>${tr('Nota média')}</span></div></div>
   ${ta&&ta[1]>1?`<p class="hl">${tr('Autor mais lido')}: <b>${esc(ta[0])}</b> · ${tr('{n} livros',{n:ta[1]})}</p>`:''}
   ${top?`<p class="hl">${tr('Melhor avaliado')}: <b>${esc(top.title)}</b> <span class="str">★ ${top.rating}</span></p>`:''}</div>`}
-const yearsList=()=>[...new Set([CY-1,CY,CY+1,...S.books.flatMap(b=>b.reads.map(ry)).filter(Boolean),...S.books.filter(b=>b.status==='dropped').map(b=>b.year),...S.sessions.map(x=>+x.d.slice(0,4))])].sort();
+// Ano em que pretendo ler um livro da lista "Quero ler": sem plano, ou com um ano que já passou, conta no ano corrente
+const planY=b=>+b.plan>CY?+b.plan:CY;
+const yearsList=()=>[...new Set([CY-1,CY,CY+1,...S.books.filter(b=>b.status==='want').map(planY),...S.books.flatMap(b=>b.reads.map(ry)).filter(Boolean),...S.books.filter(b=>b.status==='dropped').map(b=>b.year),...S.sessions.map(x=>+x.d.slice(0,4))])].sort();
 const readIn=y=>S.books.filter(b=>b.reads.some(r=>ry(r)===y));
 const daySet=pre=>new Set(S.sessions.filter(x=>x.p>0&&(!pre||x.d.startsWith(pre))).map(x=>x.d));
 function streakNow(){const set=daySet(),d=new Date();d.setHours(0,0,0,0);if(!set.has(dk(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(dk(d))){n++;d.setDate(d.getDate()-1)}return n}
@@ -493,22 +544,33 @@ function sessHTML(){const L=S.sessions.filter(x=>!syear||x.d.startsWith(syear+'-
   return`<div class="sh" data-a="close"><div><h2>${tr('Sessões de leitura')}${syear?' · '+syear:''}</h2><p class="ba" style="margin:-6px 0 14px">${tr('Editar sessões muda só as estatísticas, não a página do livro.')}</p>
   ${L.length?L.map(x=>{const b=byId(x.b);return`<div class="ss"><input type="date" data-a="sd" data-id="${x.id}" value="${x.d}" max="${today()}" aria-label="${fd(x.d)}"><div class="m">${esc(b?b.title:'—')}</div><input type="number" min="0" inputmode="numeric" data-a="sp" data-id="${x.id}" value="${x.p}" aria-label="${tr('Páginas')}"><button data-a="sdel" data-id="${x.id}" class="${arm===x.id?'arm':''}" aria-label="${tr('Excluir')}">${arm===x.id?tr('Toque de novo'):'✕'}</button></div>`}).join(''):`<p class="empty">${tr('Nenhuma sessão registrada.')}</p>`}
   <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
-function viewLists(){
+// Listas do usuário: linha com a capa do primeiro livro, nome e contagem
+const lcount=B=>{const n=B.length,r=B.filter(b=>b.reads.some(x=>x.f)).length;return(n===1?tr('1 livro'):tr('{n} livros',{n}))+(r?' · '+tr('{n} lidos',{n:r}):'')};
+const lthumb=(B,fav)=>B[0]?cover(B[0]):`<div class="cv" style="background:${fav?'#d64545':'var(--line)'}">${fav?'♥':'≡'}</div>`;
+const listRow=(x,act)=>`<button class="row" data-a="${act}" data-v="${x.id}">${lthumb(x.B,x.id===FAV)}<div class="m"><div class="bt">${x.priv?'🔒 ':''}${esc(x.name)}</div><div class="ba">${lcount(x.B)}</div></div><span class="ba">›</span></button>`;
+const myLists=()=>[{id:FAV,name:tr('Favoritos'),B:booksOf(FAV,S.books)},...S.lists.map(L=>({id:L.id,name:L.name,priv:L.priv,B:booksOf(L,S.books)}))];
+function viewList(){const L=lview===FAV?null:S.lists.find(x=>x.id===lview);if(!L&&lview!==FAV){lview=null;return viewLists()}
+  const B=booksOf(L||FAV,S.books);
+  return`<button class="lnk" style="margin:0 0 14px" data-a="lback">‹ ${tr('Listas')}</button><h1 style="margin-bottom:6px">${L&&L.priv?'🔒 ':''}${esc(L?L.name:tr('Favoritos'))}</h1><p class="ba" style="margin:0 0 14px">${lcount(B)}${L&&L.priv?' · '+tr('Só você vê'):''}</p>
+  ${L?`<div class="two" style="margin:0 0 14px"><button class="btn" style="margin:0" data-a="lpick">${tr('Adicionar da biblioteca')}</button><button class="btn" style="margin:0;background:var(--soft);color:var(--ink)" data-a="lnewbook">${tr('Livro novo')}</button></div>`:''}
+  ${B.length?B.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${stars(b.rating)}</button>`).join(''):`<p class="empty">${tr(L?'Lista vazia. Adicione livros da sua biblioteca ou um livro novo.':'Toque no coração de um livro para ele aparecer aqui.')}</p>`}
+  ${L?`<button class="btn ghost" data-a="lren">${tr('Renomear ou mudar quem vê')}</button><button class="btn ghost" data-a="ldel"${arm==='ld'?' style="color:#c0392b"':''}>${tr(arm==='ld'?'Toque de novo para apagar a lista':'Apagar lista')}</button><p class="ba" style="text-align:center">${tr('Apagar a lista não apaga os livros.')}</p>`:''}`}
+function viewLists(){if(lview)return viewList();
   const ys=yearsList();
   const lastF=b=>b.reads.filter(r=>ry(r)===year).map(r=>r.f).sort().pop()||'';
-  const cur=year===CY,read=S.books.filter(b=>b.reads.some(r=>ry(r)===year)).sort((x,y)=>lastF(y).localeCompare(lastF(x))),rd=cur?S.books.filter(b=>b.status==='reading'):[],wt=cur?S.books.filter(b=>b.status==='want'):[],dr=S.books.filter(b=>b.status==='dropped'&&b.year===year);
+  const cur=year===CY,read=S.books.filter(b=>b.reads.some(r=>ry(r)===year)).sort((x,y)=>lastF(y).localeCompare(lastF(x))),rd=cur?S.books.filter(b=>b.status==='reading'):[],wt=year>=CY?S.books.filter(b=>b.status==='want'&&planY(b)===year):[],dr=S.books.filter(b=>b.status==='dropped'&&b.year===year);
   const sec=(t,l,r)=>l.length?`<h3>${t}</h3>${l.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${r(b)}</button>`).join('')}`:'';
-  return`<h1>${tr('Listas de leitura')}</h1><div class="chips">${ys.map(y=>`<button class="chip ${y===year?'on':''}" data-a="year" data-v="${y}">${y}</button>`).join('')}</div>
+  return`<h1>${tr('Listas de leitura')}</h1><h3 style="margin-top:0">${tr('Minhas listas')}</h3>${myLists().map(x=>listRow(x,'lopen')).join('')}<button class="btn ghost" style="margin:0 0 8px" data-a="lnew">+ ${tr('Nova lista')}</button><h3>${tr('Por ano')}</h3><div class="chips">${ys.map(y=>`<button class="chip ${y===year?'on':''}" data-a="year" data-v="${y}">${y}</button>`).join('')}</div>
   <h2>${tr('{a} lidos em {y}',{a:read.length,y:year})}</h2>
   ${sec(tr('Lendo'),rd,b=>`${isRe(b)?`<span class="ba">${tr('Relendo')}</span>`:''}<span class="pill">${b.page}/${b.pages}</span>`)}${sec(tr('Quero ler'),wt,()=>'')}${sec(tr('Lidos'),read,b=>(b.fav?'<span style="color:#d64545">♥</span>':'')+stars(b.rating))}${sec(tr('Abandonados'),dr,b=>`<span class="ba">${b.page}/${b.pages}</span>`)}
   ${read.length+rd.length+wt.length+dr.length?'':'<p class="empty">'+tr('Nada por aqui neste ano.')+'</p>'}`}
 // Cada camada aberta (amigo, ficha, edição, câmera) ganha uma entrada no histórico; "voltar" fecha a de cima
 let hd=0,skipPop=0;
-const layers=()=>(fview?1:0)+(sheet?1:0)+(sheet==='edit'?1:0)+(scanOn?1:0);
+const layers=()=>(lview?1:0)+(fview&&fview.list?1:0)+(fview?1:0)+(sheet?1:0)+(sheet==='edit'?1:0)+(scanOn?1:0);
 function syncHist(){const d=layers();if(d>hd){while(hd<d){hd++;history.pushState({xl:hd},'')}}else if(d<hd){skipPop++;history.go(d-hd);hd=d}}
 addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if(!hd)return;hd--;
   if(scanOn){stopScan();return}
-  if(sheet==='edit')sheet=draft&&draft.editId||null;else if(sheet){sheet=null;arm=null}else if(fview){fview=null;arm=null}
+  if(sheet==='edit')sheet=draft&&draft.editId||null;else if(sheet){sheet=null;arm=null}else if(fview&&fview.list){fview.list=null}else if(fview){fview=null;arm=null}else if(lview){lview=null;arm=null}
   render()});
 function render(){
   $('nav').hidden=!user;
@@ -522,6 +584,12 @@ let lastSheet=null;
 function renderSheet(){const el=$('#sheet'),pb=el.querySelector&&el.querySelector('.sh>div'),st=pb?pb.scrollTop:0,same=sheet!=null&&sheet===lastSheet;
   drawSheet();lastSheet=sheet;const sh=el.querySelector&&el.querySelector('.sh');
   if(sh){if(!same)sh.classList.add('anim');else if(sh.firstElementChild)sh.firstElementChild.scrollTop=st}}
+// Quem vê a lista: amigos (users/{uid}/lists) ou só eu (users/{uid}/plists, que as regras não deixam amigos lerem)
+const lvisHTML=f=>`<label>${tr('Quem vê')}</label><div class="seg"><button data-a="lpv" data-v="0" class="${f.priv?'':'on'}">${tr('Amigos')}</button><button data-a="lpv" data-v="1" class="${f.priv?'on':''}">🔒 ${tr('Só eu')}</button></div>
+  <p class="ba" style="margin:8px 0 0">${tr(f.priv?'Lista privada: não aparece no seu perfil para os amigos.':'Seus amigos veem esta lista no seu perfil. Favoritos sempre aparece para eles.')}</p>`;
+function lpRows(){const L=S.lists.find(x=>x.id===lview);if(!L)return'';const q=nz(lpq);
+  const B=S.books.filter(b=>!q||nz(b.title+' '+b.author).includes(q));
+  return B.length?B.map(b=>{const on=hasBook(L,b.id);return`<button class="row" data-a="lpt" data-id="${b.id}" aria-pressed="${on}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div><span class="sb${on?' pr':''}" style="min-width:34px;text-align:center">${on?'✓':'+'}</span></button>`}).join(''):`<p class="empty">${tr('Nada encontrado.')}</p>`}
 function drawSheet(){
   const el=$('#sheet');if(!sheet){el.innerHTML='';return}
   if(sheet==='new'){const d=draft;
@@ -532,10 +600,21 @@ function drawSheet(){
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
     ${d.srcLabel?`<p class="ba" style="margin-top:10px">${tr('Dados de: {s}. Revise e complete antes de adicionar.',{s:esc(d.srcLabel)})}</p>`:''}${d.cid?`<p class="ba" style="margin-top:10px">${tr('no catálogo Xilo')}</p>`:''}
     ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!d.cid,desc:!d.cid}))}
+    <label>${tr('Listas')}</label><div class="chips" style="margin:0">${S.lists.map(L=>{const on=(d.lists||[]).includes(L.id);return`<button class="chip ${on?'on':''}" data-a="dl" data-v="${L.id}" aria-pressed="${on}">${L.priv?'🔒 ':''}${esc(L.name)}</button>`}).join('')}<button class="chip" data-a="lnew">+ ${tr('Nova lista')}</button></div>
     <label>${tr('Formatos que você tem')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
     <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0&&!d.busy?'':'disabled'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>`}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='sess'){el.innerHTML=sessHTML();return}
+  if(sheet==='delacct'){el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Excluir minha conta')}</h2>
+    <p style="margin:0 0 8px">${tr('Isto apaga de vez:')}</p><ul class="ba" style="margin:0 0 10px;padding-left:18px;line-height:1.5"><li>${tr('sua biblioteca, leituras, sessões, notas, metas e listas;')}</li><li>${tr('seu perfil e suas amizades (você sai da lista dos seus amigos);')}</li><li>${tr('pedidos de amizade, empréstimos registrados no app e sugestões de correção;')}</li><li>${tr('seu login no Xilo Lib.')}</li></ul>
+    <p class="ba" style="margin:0 0 12px">${tr('Os livros que você cadastrou continuam no catálogo compartilhado, sem o seu nome. Não dá para desfazer: se quiser guardar uma cópia, baixe seus dados antes.')}</p>
+    <button class="btn" style="background:var(--soft);color:var(--ink)" data-a="export"${delBusy?' disabled':''}>${tr('Baixar meus dados')}</button>
+    <label>${tr('Para confirmar, digite {w}',{w:CONFIRM_WORD})}</label><input data-a="dconf" value="${esc(dconf)}" autocomplete="off" autocapitalize="characters" spellcheck="false"${delBusy?' disabled':''}>
+    <button class="btn" style="background:#c0392b" data-a="delgo"${delBusy||!confirmOk(dconf)?' disabled':''}>${delBusy?esc(delStep||tr('Excluindo…')):tr('Excluir minha conta')}</button>
+    <button class="btn ghost" data-a="close2"${delBusy?' disabled':''}>${tr('Cancelar')}</button></div></div>`;return}
+  if(sheet==='lname'){const f=lform;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr(f.id?'Editar lista':'Nova lista')}</h2><label style="margin-top:0">${tr('Nome')}</label><input id="lnm" maxlength="40" value="${esc(f.name)}" placeholder="${tr('Ex.: TikTok, Clube do livro')}" autocomplete="off">${lvisHTML(f)}
+    <button class="btn" data-a="lsave">${tr(f.id?'Salvar':'Criar lista')}</button><button class="btn ghost" data-a="lcancel">${tr('Cancelar')}</button></div></div>`;return}
+  if(sheet==='lpick'){const L=S.lists.find(x=>x.id===lview);if(!L){sheet=null;el.innerHTML='';return}el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Adicionar à lista {n}',{n:esc(L.name)})}</h2><input data-a="lpq" type="search" placeholder="${tr('Buscar na biblioteca')}" value="${esc(lpq)}" autocomplete="off"><div id="lpr" style="margin-top:10px">${lpRows()}</div><button class="btn" data-a="close2">${tr('Pronto')}</button></div></div>`;return}
   if(sheet==='edit'){const d=draft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar livro')}</h2>
     <label class="cvu" style="margin:0"><span class="cv" style="${d.cover?'':'background:var(--line)'}">${d.cover?`<img src="${d.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title||'?')}">`:'▣'}</span><span><b>${tr('Capa')}</b><br><span class="ba">${tr('Escolher uma foto')}</span></span><input type="file" accept="image/*" data-a="file" hidden></label>
     ${d.cover?`<button class="lnk" style="margin-top:8px" data-a="ecv">${tr('Remover capa')}</button>`:''}
@@ -554,7 +633,9 @@ function drawSheet(){
   <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr(b.status==='read'?'Reler':'Lendo')],['read',tr('Lido')],['dropped',tr('Abandonado')]].map(s=>`<button data-a="st" data-v="${s[0]}" class="${b.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
   ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${pgDraft??b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>
   <div class="chips" style="margin:8px 0 0">${[0,1].map(i=>`<button class="chip ${logDay===i?'on':''}" data-a="lday" data-v="${i}" aria-pressed="${logDay===i}">${tr(i?'Ontem':'Hoje')}</button>`).join('')}</div>${eta(b)?`<p class="ba" style="margin:6px 0 0">${eta(b)}</p>`:''}`:''}
+  ${b.status==='want'?`<label>${tr('Quero ler em')}</label><div class="chips" style="margin:0">${[CY,CY+1,CY+2].map(y=>`<button class="chip ${planY(b)===y?'on':''}" data-a="plan" data-v="${y}" aria-pressed="${planY(b)===y}">${y===CY?tr('Este ano'):y}</button>`).join('')}</div>`:''}
   ${b.status==='dropped'?`<p class="ba" style="margin:10px 0 0">${tr('Parou na página {a} de {b}',{a:b.page,b:b.pages})}</p>`:''}
+  <label>${tr('Listas')}</label><div class="chips" style="margin:0"><button class="chip ${b.fav?'on':''}" data-a="fav" aria-pressed="${b.fav}">♥ ${tr('Favoritos')}</button>${S.lists.map(L=>`<button class="chip ${hasBook(L,b.id)?'on':''}" data-a="lmem" data-v="${L.id}" aria-pressed="${hasBook(L,b.id)}">${L.priv?'🔒 ':''}${esc(L.name)}</button>`).join('')}<button class="chip" data-a="lnew">+ ${tr('Nova lista')}</button></div>
   ${sec('about',tr('Sobre o livro'),detHint(b),()=>aboutHTML(b))}
   ${sec('hist',tr('Histórico de leitura'),tm(timesRead(b)),()=>`${b.reads.length?`<label>${tr('Leituras')}</label>${b.reads.map((r,i)=>`<div class="rd"><span>${tr('Início')}<input type="date" data-a="rd" data-i="${i}" data-k="s" value="${r.s}" max="${today()}"></span><span>${r.x?`${tr('Fim')}<em>${tr('Abandonado em {d}',{d:fd(r.x)})}</em>`:r.f?`${tr('Fim')}${r.f.length===4?' ('+r.f+')':''}<input type="date" data-a="rd" data-i="${i}" data-k="f" value="${r.f.length===10?r.f:''}" max="${today()}">`:`${tr('Fim')}<em>${tr('em andamento')}</em>`}</span></div>`).join('')}`:''}
   <label>${tr('Vezes lido')}</label><div style="display:flex;align-items:center;gap:10px"><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="-" aria-label="−" ${b.prev?'':'disabled'}>−</button><b style="flex:1;text-align:center">${tm(timesRead(b))}</b><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="+" aria-label="+">+</button></div><p class="ba" style="margin:6px 0 0">${tr('Use + para somar leituras de antes do app.')}</p>`)}
@@ -580,7 +661,7 @@ async function addBook(){const d=draft;if(!d||d.busy)return;
     const{exact,similar}=checkDuplicates({title:d.title,author:d.author,isbn:d.isbn,pub:d.pub,year:d.pyear,ed:d.ed},ex);
     if(exact)Object.assign(d,{cid:exact.cid,cv:exact.v,dupRec:exact,dupMsg:1});else if(similar.length){d.dups=similar;renderSheet();return}}
   commitAdd()}
-function commitAdd(){const id=newId(),pg=+draft.pages;const nb={id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0,...cleanDetails(draft),isbn:validIsbn13(draft.isbn)||''};if(draft.cid){nb.cid=draft.cid;nb.cv=draft.cv}if(draft.dupRec)for(const f of CF)if(!nb[f]&&draft.dupRec[f])nb[f]=f==='cover'?safeU(draft.dupRec[f]):draft.dupRec[f];S.books.unshift(nb);save();if(!nb.cid)linkCat(nb,draft.isbn||'',{desc:draft.desc,src:draft.src0,imp:draft.imp});sheet=null;if(!draft.fromFriend){tab='lib';filt='';libQ=''}render();if(draft.fromFriend&&!draft.dupMsg)msg(tr('Adicionado à sua biblioteca.'),1);else if(draft.dupMsg)msg(tr('Este livro já estava no catálogo Xilo: o seu foi ligado a ele.'),1);else if(String(draft.isbn||'').trim()&&!nb.isbn)msg(tr('ISBN inválido: o livro foi salvo sem ISBN.'))}
+function commitAdd(){const id=newId(),pg=+draft.pages;const nb={id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0,...cleanDetails(draft),isbn:validIsbn13(draft.isbn)||''};if(draft.cid){nb.cid=draft.cid;nb.cv=draft.cv}if(draft.dupRec)for(const f of CF)if(!nb[f]&&draft.dupRec[f])nb[f]=f==='cover'?safeU(draft.dupRec[f]):draft.dupRec[f];S.books.unshift(nb);for(const L of S.lists)if((draft.lists||[]).includes(L.id)&&!hasBook(L,nb.id))toggleBook(L,nb.id);save();if(!nb.cid)linkCat(nb,draft.isbn||'',{desc:draft.desc,src:draft.src0,imp:draft.imp});sheet=null;if(!draft.fromFriend){tab='lib';filt='';libQ=''}render();if(draft.fromFriend&&!draft.dupMsg)msg(tr('Adicionado à sua biblioteca.'),1);else if(draft.dupMsg)msg(tr('Este livro já estava no catálogo Xilo: o seu foi ligado a ele.'),1);else if(String(draft.isbn||'').trim()&&!nb.isbn)msg(tr('ISBN inválido: o livro foi salvo sem ISBN.'))}
 // Escolher um resultado: preenche o formulário para revisar e completar (a confirmação acontece em "Adicionar").
 // Resultado externo traz a edição completa (r.edition), as fontes e o retrato para guardar como importação.
 function pickRes(r){const e=r.edition,s0=e?((e.from&&e.from.title)||e.source):null;
@@ -593,17 +674,21 @@ function loadDesc(b){if(!b.cid)return;getDoc(doc(db,'catalog',b.cid)).then(g=>{i
 function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
+  if((a==='close'||a==='close2')&&delBusy)return;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
   else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','pname','ps','lsort'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){signOut(auth);return}
+  else if(a==='export'){exportMine();return}
+  else if(a==='delacct'){dconf='';delStep='';sheet='delacct';arm=null}
+  else if(a==='delgo'){deleteAccount();return}
   else if(a==='scan'){startScan();return}
   else if(a==='scanclose'){stopScan();return}
   else if(a==='more'){moreExt();return}
   else if(a==='kwall'){kwFill(true).then(n=>msg(tr('Busca do catálogo atualizada: {n} livros.',{n}),1)).catch(fail);return}
-  else if(a==='tab'){tab=v;fview=null;if(v==='friends')loadSocial()}
+  else if(a==='tab'){tab=v;fview=null;lview=null;if(v==='friends')loadSocial()}
   else if(a==='myqr'){showQR();return}
   else if(a==='capp'){approveEdit(v);return}
   else if(a==='crej'){rejectEdit(v);return}
@@ -615,6 +700,8 @@ document.addEventListener('click',e=>{
   else if(a==='fcan'){dropReq(t.dataset.id,0);return}
   else if(a==='fopen'){openFriend(t.dataset.uid);return}
   else if(a==='fback'){fview=null;arm=null}
+  else if(a==='flist'){if(fview){fview.list=v;scrollTo(0,0)}}
+  else if(a==='flback'){if(fview)fview.list=null}
   else if(a==='fbook'){if(fromFriend(+t.dataset.id))return}
   else if(a==='unf'){if(arm==='uf'){arm=null;unfriend(t.dataset.uid);return}arm='uf'}
   else if(a==='filt')filt=filt===v?'':v;
@@ -632,7 +719,24 @@ document.addEventListener('click',e=>{
     if(b.page>pg||b.status==='read')b.page=pg;save();
     if(b.lentTo&&b.lentTo.uid)setDoc(loanRef(b),{title:b.title,author:b.author,cover:b.cover||''},{merge:true}).catch(fail);
     sheet=b.id;buzz(12)}
+  else if(a==='plan'){const b=byId(sheet);if(!b)return;if(+v>CY)b.plan=+v;else delete b.plan;save()}
   else if(a==='lday'){logDay=+v}
+  else if(a==='lopen'){lview=v;arm=null;scrollTo(0,0)}
+  else if(a==='lback'){lview=null;arm=null}
+  else if(a==='lnew'){lform={name:'',priv:false,ret:sheet};sheet='lname';arm=null}
+  else if(a==='lren'){const L=S.lists.find(x=>x.id===lview);if(!L)return;lform={id:L.id,name:L.name,priv:L.priv,ret:null};sheet='lname'}
+  else if(a==='lpv'){lform.name=$('#lnm').value;lform.priv=v==='1'}
+  else if(a==='lcancel'){sheet=lform?lform.ret:null;lform=null}
+  else if(a==='lsave'){const n=cleanName($('#lnm').value);if(!n){$('#lnm').focus();return}const f=lform;
+    if(f.id){const L=S.lists.find(x=>x.id===f.id);if(L){L.name=n;L.priv=f.priv}}
+    else{const L={id:newListId(),name:n,priv:f.priv,at:Date.now(),books:[]};S.lists.push(L);
+      if(typeof f.ret==='number'&&byId(f.ret))L.books=[f.ret];else if(f.ret==='new'&&draft)draft.lists=[...(draft.lists||[]),L.id];else lview=L.id}
+    save();sheet=f.ret;lform=null;buzz(10)}
+  else if(a==='ldel'){if(arm==='ld'){S.lists=S.lists.filter(x=>x.id!==lview);lview=null;arm=null;save()}else arm='ld'}
+  else if(a==='lpick'){lpq='';sheet='lpick'}
+  else if(a==='lpt'){const L=S.lists.find(x=>x.id===lview);if(!L)return;toggleBook(L,+t.dataset.id);save()}
+  else if(a==='lnewbook'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want',lists:[lview]};secOpen.det=false;sheet='new'}
+  else if(a==='dl'){const l=draft.lists||[];draft.lists=l.includes(v)?l.filter(x=>x!==v):[...l,v]}
   else if(a==='sec'){secOpen[v]=!secOpen[v];renderSheet();return}
   else if(a==='pick'){pickRes(draft.res[+t.dataset.i])}
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new'}
@@ -645,15 +749,18 @@ document.addEventListener('click',e=>{
     if(a==='st'){const s0=snapGoals(b);setStatus(b,v);arm=null;buzz(12);celebrate(b,s0)}
     else if(a==='rate'){b.rating=b.rating===+v?0:+v;if(b.rating)popUI='r'+v;buzz(10)}
     else if(a==='fav'){b.fav=!b.fav;if(b.fav)popUI='fav';buzz(10)}
+    else if(a==='lmem'){const L=S.lists.find(x=>x.id===v);if(L)toggleBook(L,b.id)}
     else if(a==='rc')b.prev=Math.max(0,(b.prev||0)+(v==='+'?1:-1));
     else if(a==='log'){const s0=snapGoals(b),n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:sid(),d:logDay?(x=>(x.setDate(x.getDate()-1),dk(x)))(new Date()):today(),p:d,b:b.id});else if(d<0)undo(b.id,-d);b.page=n;if(n>=b.pages)finish(b);logDay=0;pgDraft=null;buzz(15);celebrate(b,s0)}
     else if(a==='bf')b.fmts=b.fmts.includes(v)?b.fmts.filter(x=>x!==v):[...b.fmts,v];
     else if(a==='ret')giveBack(b);
     else if(a==='lendo'){const n=($('#lname').value||'').trim();if(!n)return;lendTo(b,{name:n})}
-    else if(a==='del'){if(arm===b.id){if(b.lent)giveBack(b);delete S.notes[b.id];S.books=S.books.filter(x=>x!==b);S.sessions=S.sessions.filter(x=>x.b!==b.id);sheet=null;arm=null}else arm=b.id}
+    else if(a==='del'){if(arm===b.id){if(b.lent)giveBack(b);delete S.notes[b.id];S.books=S.books.filter(x=>x!==b);dropBook(S.lists,b.id);S.sessions=S.sessions.filter(x=>x.b!==b.id);sheet=null;arm=null}else arm=b.id}
     save()}
   render()});
 document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){search(e.target.value);return}
+  if(ia==='dconf'){dconf=e.target.value;const g=$('[data-a="delgo"]');if(g)g.disabled=delBusy||!confirmOk(dconf);return}
+  if(ia==='lpq'){lpq=e.target.value;const r=$('#lpr');if(r)r.innerHTML=lpRows();return}
   if(ia==='ls'){libQ=e.target.value;const g=$('#lg');if(g)g.innerHTML=libGrid();return}
   if(ia==='note'){const b=byId(sheet);if(b)S.notes[b.id]=e.target.value;return}
   if(ia==='ps'){searchPeople(e.target.value);return}
@@ -713,7 +820,7 @@ async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(inc
 async function unfriend(uid){try{const w=writeBatch(db);w.delete(doc(db,'users',user.uid,'friends',uid));w.delete(doc(db,'users',uid,'friends',user.uid));await w.commit();
   S.friends=S.friends.filter(f=>f.uid!==uid);fview=null;render()}catch(e){fail(e)}}
 async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)return;fview={...f,books:null};arm=null;render();
-  try{const g=await getDocs(collection(db,'users',uid,'books'));if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);render()}}catch(e){fail(e);if(fview)fview.books=[];render()}}
+  try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render()}}catch(e){fail(e);if(fview)fview.books=[];render()}}
 // Empréstimo: o dono registra; para amigos grava também loans/{dono}_{livro}, que o amigo consegue ler
 const loanRef=b=>doc(db,'loans',user.uid+'_'+b.id);
 function lendTo(b,who){b.lent=true;b.lentTo=who;b.lentAt=today();lendOther=null;save();
@@ -728,7 +835,8 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   return`<h1>${tr('Amigos')}</h1>
   <div class="card"><div class="prof">${av(me&&me.photo,me&&me.name,52)}<input data-a="pname" value="${esc(me?me.name:'')}" aria-label="${tr('Seu nome')}" placeholder="${tr('Seu nome')}"></div>
   <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div>
-  <button class="lnk" style="margin-top:14px" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button></div>
+  <button class="lnk" style="margin-top:14px" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><a class="lnk" style="margin:0" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a><button class="lnk" style="margin:0" data-a="export">${tr('Baixar meus dados')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="delacct">${tr('Excluir minha conta')}</button></div></div>
   <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
   ${editsHTML()}${isAdmin?`<button class="lnk" style="margin-top:14px" data-a="kwall">${tr('Atualizar busca do catálogo')}</button>`:''}
   ${sec(tr('Pedidos recebidos'),social.inc.map(r=>`<div class="row">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div></div><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join(''))}
@@ -748,8 +856,11 @@ function viewFriend(){const f=fview,B=f.books;
   if(!B)return head+`<p class="empty">${tr('Carregando…')}</p>`;
   const has=b=>findOwned(S.books,b)?`<div class="ba">✓ ${tr('Na sua biblioteca')}</div>`:'';
   const row=(b,r)=>`<button class="row" data-a="fbook" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${r||''}${has(b)}</div>${stars(b.rating)}</button>`;
+  const FL=[{id:FAV,name:tr('Favoritos'),B:booksOf(FAV,B)},...(f.lists||[]).map(L=>({id:L.id,name:L.name,B:booksOf(L,B)}))].filter(x=>x.B.length);
+  if(f.list){const x=FL.find(y=>y.id===f.list);if(x)return`<button class="lnk" style="margin:0 0 14px" data-a="flback">‹ ${esc(f.name)}</button><h1 style="margin-bottom:6px">${esc(x.name)}</h1><p class="ba" style="margin:0 0 14px">${lcount(x.B)}</p>${x.B.map(b=>row(b)).join('')}`;f.list=null}
   const rd=B.filter(b=>b.status==='reading'),rdY=B.filter(b=>b.reads.some(r=>ry(r)===CY)),mine=B.filter(b=>b.lentTo&&b.lentTo.uid===user.uid);
   return`${head}
+  ${FL.length?`<h3>${tr('Listas')}</h3>${FL.map(x=>listRow(x,'flist')).join('')}`:''}
   ${mine.length?`<h3>${tr('Emprestados para você')}</h3>${mine.map(b=>row(b)).join('')}`:''}
   ${rd.length?`<h3>${tr('Lendo agora')}</h3>${rd.map(b=>row(b,`<div class="pb"><i style="width:${pct(b)}%"></i></div>`)).join('')}`:''}
   ${rdY.length?`<h3>${tr('Lidos em {y}',{y:CY})} · ${rdY.length}</h3>${rdY.map(b=>row(b)).join('')}`:''}
@@ -761,7 +872,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 render();
 // Link de convite (?add=uid): guardado até o login
 {const id=new URLSearchParams(location.search).get('add');if(id){sessionStorage.setItem('xiloAdd',id);history.replaceState(null,'',location.pathname)}}
-onAuthStateChanged(auth,async u=>{user=u;if(u){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
+if(sessionStorage.getItem('xiloBye')){sessionStorage.removeItem('xiloBye');setTimeout(()=>msg(tr('Sua conta foi excluída.'),1),300)}
+onAuthStateChanged(auth,async u=>{user=u;if(u){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
   ready=true;tab='lib';sheet=null;render();
   const inv=u&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}});
 </script></body></html>
