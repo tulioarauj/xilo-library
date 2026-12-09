@@ -1,5 +1,27 @@
+# Firebase CLI: cache de deploy e logs
 .firebase/
+firebase-debug.log*
+firebase-debug.*.log*
+firestore-debug.log*
+ui-debug.log*
+database-debug.log*
+pubsub-debug.log*
+
+# Dependências e logs (caso um dia use npm)
 node_modules/
+npm-debug.log*
 *.log
+
+# Segredos e variáveis de ambiente
+.env
+.env.*
+
+# Editores e ferramentas locais
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# Sistema operacional
 .DS_Store
 Thumbs.db
+desktop.ini
