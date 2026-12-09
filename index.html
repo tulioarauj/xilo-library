@@ -177,6 +177,8 @@ Object.assign(DICT.en,{"Gêneros": "Genres", "até {n}": "up to {n}", "Escolha a
 let secOpen={},libSort=localStorage.getItem('xiloSort')||'recent',logDay=0,pgDraft=null;
 Object.assign(DICT.en,{"no catálogo Xilo":"in the Xilo catalog","Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.":"This book’s details come from the shared catalog. Your change applies to you right away and to everyone once approved.","Catálogo atualizado para todos.":"Catalog updated for everyone.","Correção enviada para aprovação.":"Correction sent for approval.","Sem conexão: a correção não foi enviada ao catálogo.":"Offline: the correction was not sent to the catalog.","Correções no catálogo":"Catalog corrections","sugerida por {n}":"suggested by {n}","Aprovar":"Approve","Correção aprovada.":"Correction approved.","sem capa":"no cover","1 correção do catálogo esperando sua aprovação em Amigos.":"1 catalog correction awaiting your approval in Friends.","{n} correções do catálogo esperando sua aprovação em Amigos.":"{n} catalog corrections awaiting your approval in Friends."});
 Object.assign(DICT.es,{"no catálogo Xilo":"en el catálogo Xilo","Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.":"Los datos de este libro vienen del catálogo compartido. Tu cambio vale al instante para ti y, una vez aprobado, para todos.","Catálogo atualizado para todos.":"Catálogo actualizado para todos.","Correção enviada para aprovação.":"Corrección enviada para aprobación.","Sem conexão: a correção não foi enviada ao catálogo.":"Sin conexión: la corrección no se envió al catálogo.","Correções no catálogo":"Correcciones del catálogo","sugerida por {n}":"sugerida por {n}","Aprovar":"Aprobar","Correção aprovada.":"Corrección aprobada.","sem capa":"sin portada","1 correção do catálogo esperando sua aprovação em Amigos.":"1 corrección del catálogo espera tu aprobación en Amigos.","{n} correções do catálogo esperando sua aprovação em Amigos.":"{n} correcciones del catálogo esperan tu aprobación en Amigos."});
+Object.assign(DICT.en,{'Adicionar livro':'Add book','Corrigir dados':'Fix details','Escolher outro livro':'Choose another book','No catálogo Xilo':'In the Xilo catalog','Nada no catálogo Xilo com essa busca.':'Nothing in the Xilo catalog for this search.','Buscar em outras fontes ou cadastrar':'Search other sources or add manually','Dados de: {s}':'Details from: {s}'});
+Object.assign(DICT.es,{'Adicionar livro':'Añadir libro','Corrigir dados':'Corregir datos','Escolher outro livro':'Elegir otro libro','No catálogo Xilo':'En el catálogo Xilo','Nada no catálogo Xilo com essa busca.':'Nada en el catálogo Xilo con esta búsqueda.','Buscar em outras fontes ou cadastrar':'Buscar en otras fuentes o registrar','Dados de: {s}':'Datos de: {s}'});
 let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false,lview=null,lform=null,lpq='',deleting=false,delBusy=false,delStep='',dconf='';
 let synced={b:{},s:{},u:'',n:{},l:{}},chain=Promise.resolve();
 const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.style.background=ok?'var(--g)':'#c0392b';m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
@@ -387,6 +389,11 @@ const GCOVER=/^https?:\/\/(books\.google\.[a-z.]+|[a-z0-9-]+\.googleusercontent\
 const resList=l=>l===undefined?'':l===null?'<p class="ba">'+tr('Buscando…')+'</p>':l.length?l.map((r,i)=>`<button class="row" data-a="pick" data-i="${i}">${safeU(r.cover)?`<img src="${safeU(r.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(r.title)}" style="width:34px;height:50px;object-fit:cover;border-radius:3px">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.pages?' · '+tr('{n} págs.',{n:r.pages}):''}${r.cid?' · '+tr('no catálogo Xilo'):''}</div>${resMeta(r)}</div></button>`).join(''):'<p class="ba">'+tr('Nada encontrado. Preencha manualmente.')+'</p>';
 // "Buscar em outras fontes" aparece quando o catálogo achou algo (ver js/books/catalog.js)
 const resHTML=l=>resList(l)+(draft&&draft.more&&l&&l.length?`<button class="lnk" style="margin-top:10px" data-a="more">${tr('Não é este? Buscar em outras fontes')}</button>`:'');
+// Fim do formulário de novo livro: listas, formatos, status e o botão de adicionar
+const addTail=d=>`    <label>${tr('Listas')}</label><div class="chips" style="margin:0">${S.lists.map(L=>{const on=(d.lists||[]).includes(L.id);return`<button class="chip ${on?'on':''}" data-a="dl" data-v="${L.id}" aria-pressed="${on}">${L.priv?'🔒 ':''}${esc(L.name)}</button>`}).join('')}<button class="chip" data-a="lnew">+ ${tr('Nova lista')}</button></div>
+    <label>${tr('Formatos que você tem')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
+    <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
+    ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0&&!d.busy?'':'disabled'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>`}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button>`;
 // Fontes externas (js/books): Open Library, BrasilAPI, Wikidata (só ISBN) e Google Books pela camada de provedores, com tempo limite, cache, limite de requisições e log.
 // Google Books: cache só na memória e por 1 h, e a capa fica como link (termos de uso do Google).
 // Para ver o log no console: xiloLog()
@@ -498,13 +505,21 @@ function viewWeek(){
   <h3>${tr('Lendo agora')}</h3>${rd.length?rd.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('Página {a} de {b}',{a:b.page,b:b.pages})}${eta(b)?' · '+eta(b):''}</div><div class="pb"><i style="width:${pct(b)}%"></i></div></div><b>${pct(b)}%</b></button>`).join(''):'<p class="empty">'+tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')+'</p>'}
   <h3>${tr('Semanas anteriores')}</h3><div class="bars">${past.map((v,i)=>`<div class="${i===5?'hi':''}">${v}<span style="height:${Math.round(v/pm*70)}px"></span></div>`).join('')}</div>
 `}
+// Busca da Biblioteca também procura no catálogo Xilo: livros que ainda não tenho, para adicionar com um toque
+let lcat={q:'',res:undefined},lct;
+function libCatSearch(){const q=libQ.trim();clearTimeout(lct);if(nz(q).length<3){lcat={q:'',res:undefined};return}if(lcat.q===q)return;lcat={q,res:null};
+  lct=setTimeout(async()=>{const isb=/^[\d\s-]+$/.test(q)?validIsbn13(q.replace(/\D/g,'')):'';const res=await catSearch(isb?'':q,isb||'');if(lcat.q===q){lcat.res=res;const g=$('#lg');if(g)g.innerHTML=libGrid()}},400)}
+const ownsCat=r=>S.books.some(b=>(r.cid&&b.cid===r.cid)||(r.isbn&&validIsbn13(b.isbn)===r.isbn));
+function libCatHTML(){if(lcat.res===undefined||!lcat.q)return'';const L=(lcat.res||[]).map((r,i)=>[r,i]).filter(([r])=>!ownsCat(r));
+  return`<div style="font-size:12px;font-weight:700;color:var(--mute);margin:20px 0 8px">${tr('No catálogo Xilo')}</div>`+(lcat.res===null?`<p class="ba">${tr('Buscando…')}</p>`:L.length?L.map(([r,i])=>`<button class="row" data-a="lcat" data-i="${i}">${safeU(r.cover)?`<img src="${safeU(r.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(r.title)}" style="width:34px;height:50px;object-fit:cover;border-radius:3px">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.pages?' · '+tr('{n} págs.',{n:r.pages}):''}</div>${resMeta(r)}</div><span style="font-size:22px;color:var(--g);font-weight:600" aria-hidden="true">+</span></button>`).join(''):`<p class="ba">${tr('Nada no catálogo Xilo com essa busca.')}</p>`)
+    +`<button class="lnk" style="margin-top:6px" data-a="lext">${tr('Buscar em outras fontes ou cadastrar')}</button>`}
 function libGrid(){const q=nz(libQ);
   const L=S.books.filter(b=>(!filt||b.fmts.includes(filt))&&(!q||nz(b.title+' '+b.author).includes(q)));
   const SO={want:1,reading:0,read:2,dropped:3},c=(x,y)=>nz(x).localeCompare(nz(y));
   if(libSort==='title')L.sort((x,y)=>c(x.title,y.title));else if(libSort==='author')L.sort((x,y)=>c(x.author,y.author)||c(x.title,y.title));
   else if(libSort==='rating')L.sort((x,y)=>y.rating-x.rating||c(x.title,y.title));else if(libSort==='status')L.sort((x,y)=>SO[x.status]-SO[y.status]||c(x.title,y.title));
   return L.length?`<div class="grid">${L.map(b=>`<button class="bk" data-a="open" data-id="${b.id}">${cover(b,badges(b))}<div class="bt">${b.fav?'<span style="color:#d64545">♥</span> ':''}${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}</button>`).join('')}</div>`
-    :'<p class="empty">'+tr(q||filt?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>'}
+    +libCatHTML():(q&&lcat.q?'':'<p class="empty">'+tr(q||filt?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>')+libCatHTML()}
 function viewLib(){
   return`<h1>${tr('Biblioteca')}</h1><input type="search" data-a="ls" placeholder="${tr('Buscar na biblioteca')}" aria-label="${tr('Buscar na biblioteca')}" value="${esc(libQ)}" autocomplete="off" style="margin-bottom:12px">
   <div style="display:flex;gap:8px;align-items:flex-start"><div class="chips" style="flex:1">${Object.keys(FM).map(k=>`<button class="chip ${filt===k?'on':''}" data-a="filt" data-v="${k}" aria-pressed="${filt===k}">${FM[k][1]}</button>`).join('')}</div>
@@ -625,6 +640,14 @@ function lpRows(){const L=S.lists.find(x=>x.id===lview);if(!L)return'';const q=n
   return B.length?B.map(b=>{const on=hasBook(L,b.id);return`<button class="row" data-a="lpt" data-id="${b.id}" aria-pressed="${on}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div><span class="sb${on?' pr':''}" style="min-width:34px;text-align:center">${on?'✓':'+'}</span></button>`}).join(''):`<p class="empty">${tr('Nada encontrado.')}</p>`}
 function drawSheet(){
   const el=$('#sheet');if(!sheet){el.innerHTML='';return}
+  if(sheet==='new'&&draft.cid&&!draft.full){const d=draft,meta=[d.pub,d.pyear||'',d.ed].filter(Boolean).map(esc).join(' · '),gn=gnames(d.gen);
+    el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Adicionar livro')}</h2>
+    <div class="row" style="align-items:flex-start;margin:0">${safeU(d.cover)?`<img src="${safeU(d.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title)}" style="width:60px;height:90px;object-fit:cover;border-radius:6px;flex:none">`:'<span class="cv" style="width:60px;height:90px;display:grid;place-items:center;background:var(--line);border-radius:6px;flex:none">▣</span>'}
+    <div class="m"><div class="bt" style="font-size:16px">${esc(d.title)}</div><div class="ba">${esc(d.author)}${+d.pages>0?' · '+tr('{n} págs.',{n:d.pages}):''}</div>${meta?`<div class="ba">${meta}</div>`:''}${gn?`<div class="ba">${esc(gn)}</div>`:''}
+    <div class="ba" style="color:var(--g);font-weight:600;margin-top:4px">✓ ${d.srcLabel&&d.fromFriend?tr('Dados de: {s}',{s:esc(d.srcLabel)}):tr('no catálogo Xilo')}</div></div></div>
+    <div style="display:flex;gap:16px;margin-top:8px"><button class="lnk" data-a="dfull">${tr('Corrigir dados')}</button><button class="lnk" data-a="dclear">${tr('Escolher outro livro')}</button></div>
+    ${+d.pages>0?'':`<label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">`}
+    ${addTail(d)}</div></div>`;return}
   if(sheet==='new'){const d=draft;
     el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Novo livro')}</h2>
     <label style="margin-top:0">${tr('Buscar por título, autor ou ISBN')}</label><div style="display:flex;gap:8px"><input data-a="q" placeholder="${tr('Título, autor ou ISBN')}" value="${esc(d.q||'')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scan" aria-label="${tr('Escanear código de barras')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg></button>`:''}</div><div id="res">${resHTML(d.res)}</div><label>${tr('Ou preencha manualmente')}</label>
@@ -633,10 +656,7 @@ function drawSheet(){
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
     ${d.srcLabel?`<p class="ba" style="margin-top:10px">${tr('Dados de: {s}. Revise e complete antes de adicionar.',{s:esc(d.srcLabel)})}</p>`:''}${d.cid?`<p class="ba" style="margin-top:10px">${tr('no catálogo Xilo')}</p>`:''}
     ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!d.cid,desc:!d.cid}))}
-    <label>${tr('Listas')}</label><div class="chips" style="margin:0">${S.lists.map(L=>{const on=(d.lists||[]).includes(L.id);return`<button class="chip ${on?'on':''}" data-a="dl" data-v="${L.id}" aria-pressed="${on}">${L.priv?'🔒 ':''}${esc(L.name)}</button>`}).join('')}<button class="chip" data-a="lnew">+ ${tr('Nova lista')}</button></div>
-    <label>${tr('Formatos que você tem')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
-    <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
-    ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0&&!d.busy?'':'disabled'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>`}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
+    ${addTail(d)}</div></div>`;return}
   if(sheet==='sess'){el.innerHTML=sessHTML();return}
   if(sheet==='delacct'){el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Excluir minha conta')}</h2>
     <p style="margin:0 0 8px">${tr('Isto apaga de vez:')}</p><ul class="ba" style="margin:0 0 10px;padding-left:18px;line-height:1.5"><li>${tr('sua biblioteca, leituras, sessões, notas, metas e listas;')}</li><li>${tr('seu perfil e suas amizades (você sai da lista dos seus amigos);')}</li><li>${tr('pedidos de amizade, empréstimos registrados no app e sugestões de correção;')}</li><li>${tr('seu login no Xilo Lib.')}</li></ul>
@@ -700,7 +720,7 @@ function commitAdd(){const id=newId(),pg=+draft.pages;const nb={id,title:draft.t
 function pickRes(r){const e=r.edition,s0=e?((e.from&&e.from.title)||e.source):null;
   Object.assign(draft,{title:e?e.title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:'',cid:r.cid||'',cv:r.v||0,isbn:r.isbn||(e&&e.isbn13)||'',
     gen:e?[]:[...(r.gen||[])],sub:e?e.subtitle:r.sub||'',pub:e?e.publisher:r.pub||'',pyear:(e?e.year:r.pyear)||'',lang:e?e.language:r.lang||'',ed:r.ed||'',desc:e?e.description:'',
-    src0:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:null,imp:e?importSnapshot(e):null,srcLabel:r.src||'',dups:null,dupOk:false,dupRec:null});
+    src0:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:null,imp:e?importSnapshot(e):null,srcLabel:r.src||'',dups:null,dupOk:false,dupRec:null,full:false});
   secOpen.det=!!e;if(r.cover&&!r.cover.startsWith('data:')&&!GCOVER.test(r.cover))cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
 // Edição: a descrição vem do catálogo
 function loadDesc(b){if(!b.cid)return;getDoc(doc(db,'catalog',b.cid)).then(g=>{if(draft&&draft.editId===b.id&&draft.desc==null){draft.desc=draft.desc0=(g.exists()&&g.data().desc)||'';if(sheet==='edit')renderSheet()}}).catch(console.error)}
@@ -775,7 +795,11 @@ document.addEventListener('click',e=>{
   else if(a==='lnewbook'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want',lists:[lview]};secOpen.det=false;sheet='new'}
   else if(a==='dl'){const l=draft.lists||[];draft.lists=l.includes(v)?l.filter(x=>x!==v):[...l,v]}
   else if(a==='sec'){secOpen[v]=!secOpen[v];renderSheet();return}
-  else if(a==='pick'){pickRes(draft.res[+t.dataset.i])}
+  else if(a==='pick'){const r=draft.res[+t.dataset.i],own=r&&r.cid&&S.books.find(b=>b.cid===r.cid);if(own){sheet=own.id;arm=null;lendOther=null;logDay=0;pgDraft=null;msg(tr('Este livro já está na sua biblioteca.'))}else if(r)pickRes(r)}
+  else if(a==='lcat'){const r=lcat.res&&lcat.res[+t.dataset.i];if(!r)return;draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};pickRes(r);sheet='new';arm=null}
+  else if(a==='lext'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new';arm=null;render();search(libQ.trim());return}
+  else if(a==='dfull'){draft.full=true;renderSheet();return}
+  else if(a==='dclear'){const d=draft;draft={title:'',author:'',pages:'',cover:'',fmts:d.fmts,status:d.status,lists:d.lists};secOpen.det=false}
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new'}
   else if(a==='df')draft.fmts=draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
   else if(a==='ds')draft.status=v;
@@ -800,7 +824,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='lgn'){lg.name=e.target.value;return}
   if(ia==='dconf'){dconf=e.target.value;const g=$('[data-a="delgo"]');if(g)g.disabled=delBusy||!confirmOk(dconf);return}
   if(ia==='lpq'){lpq=e.target.value;const r=$('#lpr');if(r)r.innerHTML=lpRows();return}
-  if(ia==='ls'){libQ=e.target.value;const g=$('#lg');if(g)g.innerHTML=libGrid();return}
+  if(ia==='ls'){libQ=e.target.value;libCatSearch();const g=$('#lg');if(g)g.innerHTML=libGrid();return}
   if(ia==='note'){const b=byId(sheet);if(b)S.notes[b.id]=e.target.value;return}
   if(ia==='ps'){searchPeople(e.target.value);return}
   if(e.target.id==='pg'){pgDraft=e.target.value;return}
