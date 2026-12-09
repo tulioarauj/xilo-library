@@ -2,7 +2,7 @@
 // Só entram edições com o mínimo de informação: título, autor, editora, ano, ISBN e capa.
 import { edition, olCover, yearOf, importSnapshot } from '../js/books/normalizer.js';
 import { fromEditionRecord } from '../js/books/providers/openlibrary.js';
-import { validIsbn13, editionKey } from '../js/books/duplicates.js';
+import { validIsbn13, editionKey, checkDuplicates } from '../js/books/duplicates.js';
 import { catRecord, histEntry } from '../js/books/catalog.js';
 
 export const REQUIRED = ['title', 'authors', 'publisher', 'year', 'isbn13', 'cover'];
@@ -66,4 +66,18 @@ export function toCatalogDocs(ed, now = Date.now()) {
   const imp = { by: '', byName: SEED_NAME, at: now, ...importSnapshot(ed) };
   const hist = histEntry({ kind: 'create', v: 1, by: '', byName: SEED_NAME, now });
   return { id, rec, imp, hist };
+}
+
+// Compara com o que já está no catálogo, com a mesma conferência do app:
+// - 'existe': mesmo ISBN (pula, nunca sobrescreve);
+// - 'conflito': título e autor parecidos com um registro SEM ISBN (provavelmente o mesmo livro, cadastrado à mão): pula e lista para revisão;
+// - 'novo': não está, ou só há outras edições (com outro ISBN), que são registros independentes.
+// records: [{ cid, title, author, isbn, pub, pyear, ed }]
+export function classify(ed, records) {
+  const { exact, similar } = checkDuplicates({ title: ed.title, author: ed.authors.join(', '), isbn: ed.isbn13, pub: ed.publisher, year: ed.year },
+    records.map(r => ({ ...r, year: r.pyear || 0 })));
+  if (exact) return { status: 'existe', match: exact };
+  const same = similar.find(r => !r.otherEdition);
+  if (same) return { status: 'conflito', match: same };
+  return { status: 'novo', others: similar };
 }

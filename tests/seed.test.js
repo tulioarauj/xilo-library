@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { latinName, fromSearch, enrich, missing, rejectReason, pickIsbn, isBrazilian, toCatalogDocs, SEED_NAME } from '../tools/seedlib.mjs';
+import { classify, latinName, fromSearch, enrich, missing, rejectReason, pickIsbn, isBrazilian, toCatalogDocs, SEED_NAME } from '../tools/seedlib.mjs';
 
 const doc = (e = {}, x = {}) => ({
   key: '/works/OL1W', title: 'Atomic Habits', author_name: ['James Clear'], ...x,
@@ -65,4 +65,15 @@ test('latinName: troca nome em outro alfabeto pela forma latina entre parêntese
   assert.equal(latinName('孙武 (Sun Tzu)'), 'Sun Tzu');
   assert.equal(latinName('Machado de Assis'), 'Machado de Assis');
   assert.equal(latinName('Jane Austen (1775-1817)'), 'Jane Austen (1775-1817)');
+});
+
+test('classify: mesmo ISBN existe; mesmo livro sem ISBN é conflito; outra edição é nova', () => {
+  const ed = fromSearch(doc());
+  const byIsbn = [{ cid: 'i9788550807560', title: 'Hábitos Atômicos', author: 'James Clear', isbn: '9788550807560' }];
+  const noIsbn = [{ cid: 'thabitos-atomicos_james-clear', title: 'Hábitos atômicos', author: 'James Clear', isbn: '' }];
+  const otherEd = [{ cid: 'i9786555000000', title: 'Hábitos Atômicos', author: 'James Clear', isbn: '9788543105758' }];
+  assert.equal(classify(ed, byIsbn).status, 'existe');
+  assert.equal(classify(ed, noIsbn).status, 'conflito');
+  assert.equal(classify(ed, otherEd).status, 'novo');
+  assert.equal(classify(ed, []).status, 'novo');
 });

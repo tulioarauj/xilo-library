@@ -4,14 +4,18 @@
 //       Busca e filtra; grava tools/out/seed.json (aceitos), tools/out/rejeitados.json e tools/out/revisao.html.
 //       Para tirar um livro, apague-o do seed.json (ou ponha o ISBN em tools/out/pular.txt, um por linha).
 //
-//   node tools/seed.mjs gravar [--confirmar] [--limite N]
-//       Sem --confirmar só mostra o que seria gravado. Livros que já estão no catálogo são pulados.
+//   node tools/seed.mjs gravar [--confirmar] [--lote N] [--incluir-conflitos]
+//       --lote N grava no máximo N livros novos por vez (na ordem do arquivo); rode de novo para o próximo lote.
+//       Dá para gravar enquanto a busca ainda roda: o que já foi gravado é pulado na vez seguinte.
+//       Sem --confirmar só mostra o que seria gravado. Nada que já está no catálogo é sobrescrito:
+//       mesmo ISBN = pula; título e autor parecidos com um registro sem ISBN = pula e lista em tools/out/conflitos.json
+//       (com --incluir-conflitos, grava mesmo assim). Outras edições da mesma obra entram como registros independentes.
 //       Usa a chave de conta de serviço (*-firebase-adminsdk-*.json na pasta do projeto,
 //       ou o caminho em GOOGLE_APPLICATION_CREDENTIALS). A chave nunca vai para o Git nem para o site.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fromSearch, enrich, rejectReason, toCatalogDocs, SEARCH_FIELDS } from './seedlib.mjs';
+import { fromSearch, enrich, rejectReason, toCatalogDocs, classify, SEARCH_FIELDS } from './seedlib.mjs';
 import { chunks } from '../js/account.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -81,9 +85,8 @@ ${ok.map(e => `<div class="c"><img loading="lazy" src="${esc(e.cover)}" alt=""><
 async function gravar() {
   const all = JSON.parse(readFileSync(join(OUT, 'seed.json'), 'utf8'));
   const pf = join(OUT, 'pular.txt'), pular = new Set(existsSync(pf) ? readFileSync(pf, 'utf8').split(/\s+/).filter(Boolean) : []);
-  const lim = +opt('limite', 0), confirmar = !!opt('confirmar', false);
+  const lote = +opt('lote', 0), confirmar = !!opt('confirmar', false);
   let list = all.filter(e => !rejectReason(e, { brazilOnly: false }) && !pular.has(e.isbn13));
-  if (lim) list = list.slice(0, lim);
 
   const keyFile = process.env.GOOGLE_APPLICATION_CREDENTIALS || readdirSync(ROOT).filter(f => /-firebase-adminsdk-.*\.json$/.test(f)).map(f => join(ROOT, f))[0];
   if (!keyFile) throw new Error('Chave de conta de serviço não encontrada (*-firebase-adminsdk-*.json na pasta do projeto).');
@@ -92,14 +95,26 @@ async function gravar() {
   initializeApp({ credential: cert(JSON.parse(readFileSync(keyFile, 'utf8'))) });
   const db = getFirestore();
 
-  const now = Date.now(), docs = list.map((e, i) => toCatalogDocs(e, now + i));
-  let novos = [], existentes = 0;
-  for (const c of chunks(docs, 100)) {
-    const snaps = await db.getAll(...c.map(d => db.collection('catalog').doc(d.id)));
-    snaps.forEach((s, i) => { if (s.exists) existentes++; else novos.push(c[i]); });
-  }
-  console.log(`${list.length} edições no arquivo (${pular.size} puladas à mão): ${existentes} já estão no catálogo, ${novos.length} novas.`);
-  if (!confirmar) { console.log('Nada foi gravado. Para gravar: node tools/seed.mjs gravar --confirmar'); return; }
+  // O catálogo inteiro (só os campos para comparar), para achar o mesmo livro com ou sem ISBN
+  const snap = await db.collection('catalog').select('title', 'author', 'isbn', 'pub', 'pyear', 'ed').get();
+  const records = snap.docs.map(d => ({ cid: d.id, ...d.data() }));
+  const now = Date.now(), novos = [], conflitos = [], outrasEdicoes = [];
+  let existentes = 0;
+  list.forEach((e, i) => {
+    const c = classify(e, records);
+    if (c.status === 'existe') { existentes++; return; }
+    if (c.status === 'conflito') { conflitos.push({ seed: `${e.title} · ${e.authors.join(', ')} · ${e.publisher} · ${e.isbn13}`, catalogo: `${c.match.title} · ${c.match.author} (${c.match.cid})` }); if (!opt('incluir-conflitos', false)) return; }
+    if (c.others && c.others.length) outrasEdicoes.push(`${e.title} (${e.isbn13})`);
+    novos.push(toCatalogDocs(e, now + i));
+  });
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(join(OUT, 'conflitos.json'), JSON.stringify(conflitos, null, 1));
+  const total = novos.length;
+  if (lote && novos.length > lote) novos.length = lote;
+  console.log(`Catálogo atual: ${records.length} registros.`);
+  console.log(`${list.length} edições no arquivo (${pular.size} puladas à mão): ${existentes} já estão (mesmo ISBN), ${conflitos.length} parecem o mesmo livro sem ISBN (veja tools/out/conflitos.json), ${total} novas${outrasEdicoes.length ? ` (${outrasEdicoes.length} são outra edição de um livro que já está)` : ''}.`);
+  if (lote && total > lote) console.log(`Este lote: ${novos.length} (sobram ${total - novos.length} para a próxima vez).`);
+  if (!confirmar) { console.log(`Nada foi gravado. Para gravar: node tools/seed.mjs gravar --confirmar${lote ? ' --lote ' + lote : ''}`); return; }
 
   let n = 0;
   for (const c of chunks(novos, 150)) {   // 3 gravações por livro, lote de até 500
