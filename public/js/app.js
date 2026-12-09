@@ -36,7 +36,7 @@ const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 
   e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
   a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
 const tm=n=>n===0?tr('Ainda não lido'):n===1?tr('Lido 1 vez'):tr('Lido {n} vezes',{n});
-let secOpen={},libSort=localStorage.getItem('xiloSort')||'recent',logDay=0,pgDraft=null;
+let secOpen={},libSt=localStorage.getItem('xiloSt')||'',logDay=0,pgDraft=null;
 let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='week',filt='',libQ='',syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false,lview=null,lform=null,lpq='',deleting=false,delBusy=false,delStep='',dconf='';
 let synced={b:{},s:{},u:'',n:{},l:{}},chain=Promise.resolve();
 const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.style.background=ok?'var(--g)':'#c0392b';m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
@@ -380,16 +380,13 @@ let lpcat={q:'',res:undefined},lpct;
 function lpCatSearch(){const q=lpq.trim();clearTimeout(lpct);if(nz(q).length<3){lpcat={q:'',res:undefined};return}if(lpcat.q===q)return;lpcat={q,res:null};
   lpct=setTimeout(async()=>{const isb=/^[\d\s-]+$/.test(q)?validIsbn13(q.replace(/\D/g,'')):'';const res=await catSearch(isb?'':q,isb||'');if(lpcat.q===q){lpcat.res=res;const r=$('#lpr');if(r)r.innerHTML=lpRows()}},400)}
 function libGrid(){const q=nz(libQ);
-  const L=S.books.filter(b=>(!filt||(filt==='x'?!b.fmts.length:b.fmts.includes(filt)))&&(!q||nz(b.title+' '+b.author).includes(q)));
-  const SO={want:1,reading:0,read:2,dropped:3},c=(x,y)=>nz(x).localeCompare(nz(y));
-  if(libSort==='title')L.sort((x,y)=>c(x.title,y.title));else if(libSort==='author')L.sort((x,y)=>c(x.author,y.author)||c(x.title,y.title));
-  else if(libSort==='rating')L.sort((x,y)=>y.rating-x.rating||c(x.title,y.title));else if(libSort==='status')L.sort((x,y)=>SO[x.status]-SO[y.status]||c(x.title,y.title));
+  const L=S.books.filter(b=>(!filt||(filt==='x'?!b.fmts.length:b.fmts.includes(filt)))&&(!libSt||b.status===libSt)&&(!q||nz(b.title+' '+b.author).includes(q)));
   return L.length?`<div class="grid">${L.map(b=>`<button class="bk" data-a="open" data-id="${b.id}">${cover(b,badges(b))}<div class="bt">${b.fav?'<span style="color:#d64545">♥</span> ':''}${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}</button>`).join('')}</div>`
-    +libCatHTML():(q&&lcat.q?'':'<p class="empty">'+tr(q||filt?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>')+libCatHTML()}
+    +libCatHTML():(q&&lcat.q?'':'<p class="empty">'+tr(q||filt||libSt?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>')+libCatHTML()}
 function viewLib(){
   return`<h1>${tr('Biblioteca')}</h1><input type="search" data-a="ls" placeholder="${tr('Buscar na biblioteca')}" aria-label="${tr('Buscar na biblioteca')}" value="${esc(libQ)}" autocomplete="off" style="margin-bottom:12px">
   <div style="display:flex;gap:8px;align-items:flex-start"><div class="chips" style="flex:1">${Object.keys(FM).map(k=>`<button class="chip ${filt===k?'on':''}" data-a="filt" data-v="${k}" aria-pressed="${filt===k}">${FM[k][1]}</button>`).join('')}<button class="chip ${filt==='x'?'on':''}" data-a="filt" data-v="x" aria-pressed="${filt==='x'}">${tr('Não tenho')}</button></div>
-  <select data-a="lsort" aria-label="${tr('Ordenar')}" style="width:auto;flex:none;padding:7px 10px;font-size:13px;font-weight:600;border-radius:99px;border:1px solid var(--line);background:var(--card)">${[['recent','Recentes'],['title','Título'],['author','Autor'],['rating','Nota'],['status','Status']].map(o=>`<option value="${o[0]}"${libSort===o[0]?' selected':''}>${tr(o[1])}</option>`).join('')}</select></div>
+  <select data-a="lsort" aria-label="${tr('Status')}" style="width:auto;flex:none;padding:7px 10px;font-size:13px;font-weight:600;border-radius:99px;border:1px solid var(--line);background:var(--card)">${[['','Todos'],['reading','Lendo'],['want','Quero ler'],['read','Lidos'],['dropped','Abandonados']].map(o=>`<option value="${o[0]}"${libSt===o[0]?' selected':''}>${tr(o[1])}</option>`).join('')}</select></div>
   <div id="lg">${libGrid()}</div>
   <button class="fab" data-a="new" aria-label="${tr('Adicionar livro')}">+</button>`}
 function yearCard(read,year){
@@ -707,7 +704,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='curl'){coverFromUrl(t.value);return}
   if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
-  if(t.dataset.a==='lsort'){libSort=t.value;localStorage.setItem('xiloSort',libSort);const g=$('#lg');if(g)g.innerHTML=libGrid()}
+  if(t.dataset.a==='lsort'){libSt=t.value;localStorage.setItem('xiloSt',libSt);const g=$('#lg');if(g)g.innerHTML=libGrid()}
   if(t.dataset.a==='note'){const b=byId(sheet);if(b){S.notes[b.id]=t.value;save()}}
   if(t.dataset.a==='lendto'){const b=byId(sheet);if(!b)return;if(t.value==='_o'){lendOther=b.id;render();return}const f=S.friends.find(x=>x.uid===t.value);if(f){lendTo(b,{uid:f.uid,name:f.name});render()}}
   if(t.dataset.a==='pname'){const n=t.value.trim();if(n&&me&&n!==me.name){Object.assign(me,pdata(n));setDoc(doc(db,'profiles',user.uid),pdata(n),{merge:true}).catch(fail)}}
