@@ -61,3 +61,10 @@ export function checkDuplicates(cand, existing) {
   }
   return { exact, similar: similar.slice(0, 5) };
 }
+
+// O livro b (por exemplo, da biblioteca de um amigo) já está entre os meus?
+// Conta como o mesmo: o mesmo registro do catálogo, o mesmo ISBN ou o mesmo título e autor (normalizados).
+export function findOwned(mine, b) {
+  const isb = validIsbn13(b.isbn), k = tKey(b.title, b.author);
+  return mine.find(x => (b.cid && x.cid === b.cid) || (isb && validIsbn13(x.isbn) === isb) || tKey(x.title, x.author) === k) || null;
+}
