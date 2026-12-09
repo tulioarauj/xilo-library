@@ -33,6 +33,10 @@ Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o dom�
 
 ## Como usar
 - **+ > Buscar livro**: digite o título, o autor ou o ISBN, ou toque em 📷 para escanear o código de barras (a câmera exige o site em HTTPS, como no Firebase Hosting), escolha o resultado e título, autor, páginas e capa são preenchidos.
+- No livro: estrelas (1–5), ♥ favorito, notas e o histórico de leituras com datas de início e fim. Para reler um livro lido, toque em **Reler**: a releitura entra no histórico sem apagar a anterior.
+- Lendo um livro, o app estima quantos dias faltam pelo seu ritmo das últimas 3 semanas.
+- **Listas** mostra, por ano, a retrospectiva: livros lidos x meta do ano, páginas lidas, melhor semana, nota média, autor mais lido e melhor avaliado.
+- **Biblioteca** tem busca por título ou autor e filtro por formato (físico, ebook, audiolivro).
 - O app segue o idioma do sistema (português, inglês ou espanhol) e abre na Biblioteca.
 - Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
 
