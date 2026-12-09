@@ -86,7 +86,7 @@ label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px
 .two{display:flex;gap:8px;margin-top:12px}.two .btn{margin:0;padding:11px;font-size:13px}
 div.row{cursor:default}
 .lnk{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;margin-top:26px;padding:0}
-@media(prefers-reduced-motion:no-preference){.sh>div{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media(prefers-reduced-motion:no-preference){.sh.anim>div{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}
 .btn,.chip,.seg button,.sb,.stars button,.hrt,.fab,nav button,button.row,button.bk{transition:transform .12s ease}
 .btn:active,.chip:active,.seg button:active,.sb:active,.fab:active,nav button:active,.stars button:active{transform:scale(.94)}button.row:active,button.bk:active{transform:scale(.98)}
 .pop{animation:pop .4s ease-out}@keyframes pop{40%{transform:scale(1.45)}}}
@@ -178,7 +178,17 @@ const resHTML=l=>l===undefined?'':l===null?'<p class="ba">'+tr('Buscando…')+'<
 const olq=async(q,extra)=>{for(const f of['title,author_name,number_of_pages_median,cover_i,editions,editions.title,editions.number_of_pages_median,editions.cover_i','title,author_name,number_of_pages_median,cover_i']){try{
   const r=await fetch('https://openlibrary.org/search.json?limit=6&fields='+f+extra+'&q='+encodeURIComponent(q));if(!r.ok)continue;const j=await r.json();
   return(j.docs||[]).map(x=>{const e=((x.editions||{}).docs||[])[0]||{},c=e.cover_i||x.cover_i;return{title:e.title||x.title,author:(x.author_name||[])[0]||'',pages:e.number_of_pages_median||x.number_of_pages_median||0,cover:c?`https://covers.openlibrary.org/b/id/${c}-M.jpg`:''}})}catch(e){}}return[]};
-async function lookup(q){const isb=q.replace(/[\s-]/g,''),isIsbn=/^(\d{9}[\dXx]|\d{13})$/.test(isb),l=await Promise.all(isIsbn?[olq('isbn:'+isb,'')]:[olq(q,'&lang='+({pt:'por',en:'eng',es:'spa'}[LG])),olq(q,'')]),seen=new Set(),out=[];
+// ISBN: junta a edição exata do Open Library, o registro oficial brasileiro (CBL, via BrasilAPI) e a obra do Open Library.
+// Título e páginas vêm da edição (ou da CBL); autor da obra (ou da CBL); capa do Open Library.
+const getJ=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+async function isbnLookup(isb){
+  const[ed,br,w]=await Promise.all([getJ('https://openlibrary.org/isbn/'+isb+'.json'),getJ('https://brasilapi.com.br/api/isbn/v1/'+isb),olq('isbn:'+isb,'')]);
+  const wk=w[0]||{},b=br&&br.title?br:{},e=ed&&ed.title?ed:{};
+  const title=e.title?(e.title+(e.subtitle&&!/:/.test(e.title)?': '+e.subtitle:'')):b.title||wk.title;if(!title)return[];
+  const ec=(e.covers||[]).find(c=>c>0);
+  return[{title,author:wk.author||(b.authors||[])[0]||'',pages:+e.number_of_pages||(+b.page_count>0?+b.page_count:0)||wk.pages||0,
+    cover:ec?`https://covers.openlibrary.org/b/id/${ec}-M.jpg`:b.cover_url||wk.cover||''}]}
+async function lookup(q){const isb=q.replace(/[\s-]/g,'').toUpperCase(),isIsbn=/^(\d{9}[\dX]|\d{13})$/.test(isb);if(isIsbn)return isbnLookup(isb);const l=await Promise.all([olq(q,'&lang='+({pt:'por',en:'eng',es:'spa'}[LG])),olq(q,'')]),seen=new Set(),out=[];
   for(const r of l.flat()){const k=nz(r.title)+'|'+nz(r.author);if(!r.title||seen.has(k))continue;seen.add(k);out.push(r)}return out.slice(0,10)}
 let qt;function search(q){draft.q=q;clearTimeout(qt);const box=$('#res');
   if(q.trim().length<3||(/^[\d\s-]+$/.test(q)&&q.replace(/\D/g,'').length<10)){draft.res=undefined;box.innerHTML='';return}
@@ -379,7 +389,12 @@ function render(){
   ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   if(ringAnim)animateRing();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));renderSheet();syncHist()}
-function renderSheet(){
+// Redesenhar a ficha (ex.: abrir uma seção) não repete a animação de entrada nem volta a rolagem ao topo
+let lastSheet=null;
+function renderSheet(){const el=$('#sheet'),pb=el.querySelector&&el.querySelector('.sh>div'),st=pb?pb.scrollTop:0,same=sheet!=null&&sheet===lastSheet;
+  drawSheet();lastSheet=sheet;const sh=el.querySelector&&el.querySelector('.sh');
+  if(sh){if(!same)sh.classList.add('anim');else if(sh.firstElementChild)sh.firstElementChild.scrollTop=st}}
+function drawSheet(){
   const el=$('#sheet');if(!sheet){el.innerHTML='';return}
   if(sheet==='new'){const d=draft;
     el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Novo livro')}</h2>
@@ -455,7 +470,7 @@ document.addEventListener('click',e=>{
     if(b.lentTo&&b.lentTo.uid)setDoc(loanRef(b),{title:b.title,author:b.author,cover:b.cover||''},{merge:true}).catch(fail);
     sheet=b.id;buzz(12)}
   else if(a==='lday'){logDay=+v}
-  else if(a==='sec'){secOpen[v]=!secOpen[v]}
+  else if(a==='sec'){secOpen[v]=!secOpen[v];renderSheet();return}
   else if(a==='pick'){const r=draft.res[+t.dataset.i];Object.assign(draft,{title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:''});if(r.cover)cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};sheet='new'}
   else if(a==='df')draft.fmts=draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
