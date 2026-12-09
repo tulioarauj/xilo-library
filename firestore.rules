@@ -53,8 +53,19 @@ service cloud.firestore {
     }
 
     // Catálogo compartilhado: um registro por livro. Capa só http(s) ou imagem embutida, até ~300 KB.
+    // Campos opcionais (versões antigas do app gravam sem eles):
+    // kw = palavras de título e autor para a busca; sub, pub, pyear, lang, ed, isbn10, desc = detalhes da edição;
+    // src = fonte de origem { p: provedor, k: tipo, id: id externo } ou { p: 'manual' }.
+    function optStr(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
     function catOk(d) {
-      return d.keys().hasOnly(['title', 'author', 'pages', 'cover', 'isbn', 't', 'by', 'byName', 'at', 'v'])
+      return d.keys().hasOnly(['title', 'author', 'pages', 'cover', 'isbn', 't', 'by', 'byName', 'at', 'v', 'kw',
+                               'sub', 'pub', 'pyear', 'lang', 'ed', 'isbn10', 'desc', 'src'])
+        && (!('kw' in d) || (d.kw is list && d.kw.size() <= 40))
+        && optStr(d, 'sub', 300) && optStr(d, 'pub', 200) && optStr(d, 'lang', 10) && optStr(d, 'ed', 100)
+        && optStr(d, 'isbn10', 13) && optStr(d, 'desc', 5000)
+        && (!('pyear' in d) || (d.pyear is int && d.pyear >= 0 && d.pyear <= 2100))
+        && (!('src' in d) || (d.src is map && d.src.keys().hasOnly(['p', 'k', 'id'])
+              && d.src.p is string && d.src.p.size() <= 40 && d.src.get('k', '') is string && d.src.get('id', '') is string))
         && d.title is string && d.title.size() > 0 && d.title.size() <= 300
         && d.author is string && d.author.size() <= 200
         && d.pages is int && d.pages >= 0 && d.pages <= 20000
@@ -67,12 +78,31 @@ service cloud.firestore {
       // Qualquer pessoa cadastra um livro novo e fica como dona do registro
       allow create: if signedIn() && request.resource.data.by == me()
         && request.resource.data.v == 1 && catOk(request.resource.data);
-      // Só a dona do registro ou um admin altera; a versão sobe de 1 em 1
+      // Só a dona do registro ou um admin altera; a versão sobe de 1 em 1.
+      // Mudar só as palavras de busca (kw) não sobe a versão: não é correção de dados.
       allow update: if (signedIn() && resource.data.by == me() || isAdmin())
-        && request.resource.data.by == resource.data.by
-        && request.resource.data.v == resource.data.v + 1
-        && catOk(request.resource.data);
+        && catOk(request.resource.data)
+        && ((request.resource.data.by == resource.data.by && request.resource.data.v == resource.data.v + 1)
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kw']));
       allow delete: if isAdmin();
+
+      // Rastreabilidade (só inclusão: ninguém altera nem apaga).
+      // imports: o que veio das fontes externas no cadastro, gravado por quem criou o registro, junto com ele.
+      match /imports/{iid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.by == me()
+          && getAfter(/databases/$(database)/documents/catalog/$(cid)).data.by == me()
+          && request.resource.data.keys().hasOnly(['by', 'byName', 'at', 'sources', 'data'])
+          && request.resource.data.sources is list && request.resource.data.data is map;
+      }
+      // history: criação, edições diretas, complementos e correções aprovadas, por quem pode alterar o registro.
+      match /history/{hid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.by == me()
+          && (getAfter(/databases/$(database)/documents/catalog/$(cid)).data.by == me() || isAdmin())
+          && request.resource.data.keys().hasOnly(['kind', 'changes', 'old', 'v', 'by', 'byName', 'from', 'at'])
+          && request.resource.data.kind in ['create', 'edit', 'complement', 'approve'];
+      }
     }
 
     // Sugestões de correção: id = {cid}_{quem sugere}. Vão para a dona do registro (owner) ou um admin aprovar.

@@ -1,0 +1,9 @@
+{
+  "name": "xilo-library",
+  "private": true,
+  "type": "module",
+  "description": "Só para os testes (node --test). O app não usa npm nem build.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

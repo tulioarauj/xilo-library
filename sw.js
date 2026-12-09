@@ -1,11 +1,12 @@
 // Service worker do Xilo Lib: deixa o app abrir sem internet.
-// - Página (index.html): rede primeiro, cópia guardada se estiver offline (assim atualizações chegam na hora).
+// - Página (index.html) e módulos do app (js/): rede primeiro, cópia guardada se estiver offline
+//   (assim atualizações chegam na hora e a página nunca roda com módulos de outra versão).
 // - Ícones e manifest: cache primeiro.
 // - Bibliotecas externas com versão fixa (Firebase SDK, fontes, ZXing, QR): cache primeiro.
 // Os dados não passam por aqui: o Firestore guarda os próprios dados no aparelho.
 // Ao mudar ícones ou a lista abaixo, troque a versão para descartar o cache antigo.
-const V = 'xilo-v4';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'icon.svg'];
+const V = 'xilo-v11';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'icon.svg', 'js/books/isbn.js', 'js/books/text.js', 'js/books/http.js', 'js/books/normalizer.js', 'js/books/search.js', 'js/books/providers/openlibrary.js', 'js/books/providers/brasilapi.js', 'js/books/providers/googlebooks.js', 'js/books/catalog.js', 'js/books/duplicates.js', 'js/books/providers/wikidata.js'];
 const CDN = /^https:\/\/(www\.gstatic\.com\/firebasejs\/|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/|cdn\.jsdelivr\.net\/npm\/)/;
 
 self.addEventListener('install', e => {
@@ -34,6 +35,10 @@ self.addEventListener('fetch', e => {
         fetch(r).then(res => (res.ok ? put('index.html', res) : res))
           .catch(() => caches.match('index.html'))
       );
+      return;
+    }
+    if (u.pathname.startsWith('/js/')) {
+      e.respondWith(fetch(r).then(res => (res.ok ? put(r, res) : res)).catch(() => caches.match(r)));
       return;
     }
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => (res.ok ? put(r, res) : res))));

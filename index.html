@@ -105,9 +105,21 @@ div.row{cursor:default}
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{isb13,isbn13to10}from"./js/books/isbn.js";
+import{nz,slug}from"./js/books/text.js";
+import{createHttp}from"./js/books/http.js";
+import{createBookSearch,DEFAULT_PROVIDERS}from"./js/books/search.js";
+import{createGoogleBooksProvider}from"./js/books/providers/googlebooks.js";
+import{createWikidataProvider}from"./js/books/providers/wikidata.js";
+import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETAIL_FIELDS,catRecord,cleanDetails,cleanDesc,missingInCatalog,realChanges,histEntry}from"./js/books/catalog.js";
+import{importSnapshot,sourceLabel}from"./js/books/normalizer.js";
+import{editionKey,checkDuplicates,validIsbn13}from"./js/books/duplicates.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
 const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomain:"xilo-library.firebaseapp.com",projectId:"xilo-library",storageBucket:"xilo-library.firebasestorage.app",messagingSenderId:"532855880072",appId:"1:532855880072:web:3cce14ae5970884dcce23d"};
+// 2) Chave da Google Books API (opcional). Sem ela a busca no Google funciona com cota baixa.
+//    Google Cloud > APIs e serviços > ativar "Books API" > Credenciais > chave restrita ao site e à Books API.
+const GBOOKS_KEY='AIzaSyBjE7RlZUohN2IrvmkdSMDdM0qAQ21vjPI';
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){console.warn(e);return getFirestore(app)}})();
 const K='leitura.v1',$=s=>document.querySelector(s),NOW=new Date(),CY=NOW.getFullYear();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -133,6 +145,12 @@ Object.assign(DICT.en,{"Editar livro": "Edit book", "Salvar alterações": "Save
 Object.assign(DICT.es,{"Editar livro": "Editar libro", "Salvar alterações": "Guardar cambios", "Remover capa": "Quitar portada", "Hoje": "Hoy", "Ontem": "Ayer", "Recentes": "Recientes", "Nota": "Nota", "Ordenar": "Ordenar", "Sem conexão. Suas mudanças serão enviadas quando voltar.": "Sin conexión. Tus cambios se enviarán al volver."});
 Object.assign(DICT.en,{"Histórico de leitura": "Reading history"});
 Object.assign(DICT.es,{"Histórico de leitura": "Historial de lectura"});
+Object.assign(DICT.en,{'Não é este? Buscar em outras fontes':'Not this one? Search other sources','Atualizar busca do catálogo':'Update catalog search','Busca do catálogo atualizada: {n} livros.':'Catalog search updated: {n} books.'});
+Object.assign(DICT.es,{'Não é este? Buscar em outras fontes':'¿No es este? Buscar en otras fuentes','Atualizar busca do catálogo':'Actualizar búsqueda del catálogo','Busca do catálogo atualizada: {n} livros.':'Búsqueda del catálogo actualizada: {n} libros.'});
+Object.assign(DICT.en,{'Verificando…':'Checking…','Este livro pode já estar no catálogo':'This book may already be in the catalog','Se for a mesma edição, toque nela para usar o registro que já existe.':'If it is the same edition, tap it to use the existing record.','outra edição':'another edition','Não, cadastrar como outra edição':'No, add as another edition','Este livro já estava no catálogo Xilo: o seu foi ligado a ele.':'This book was already in the Xilo catalog: yours was linked to it.'});
+Object.assign(DICT.es,{'Verificando…':'Verificando…','Este livro pode já estar no catálogo':'Este libro puede estar ya en el catálogo','Se for a mesma edição, toque nela para usar o registro que já existe.':'Si es la misma edición, tócala para usar el registro existente.','outra edição':'otra edición','Não, cadastrar como outra edição':'No, añadir como otra edición','Este livro já estava no catálogo Xilo: o seu foi ligado a ele.':'Este libro ya estaba en el catálogo Xilo: el tuyo quedó vinculado.'});
+Object.assign(DICT.en,{"Mais detalhes": "More details", "Subtítulo": "Subtitle", "Editora": "Publisher", "Ano": "Year", "Edição": "Edition", "Idioma": "Language", "Descrição": "Description", "Ex.: 2ª ed., bolso, ebook": "E.g. 2nd ed., paperback, ebook", "ISBN-10 ou ISBN-13": "ISBN-10 or ISBN-13", "Dados de: {s}. Revise e complete antes de adicionar.": "Details from: {s}. Review and complete before adding.", "Sobre o livro": "About this book", "Sem detalhes. Toque em ✎ para completar.": "No details. Tap ✎ to add them.", "Fonte: {s}": "Source: {s}", "cadastro manual": "added manually", "Cadastrado por {n} em {d}": "Added by {n} on {d}", "ISBN inválido: o livro foi salvo sem ISBN.": "Invalid ISBN: the book was saved without it."});
+Object.assign(DICT.es,{"Mais detalhes": "Más detalles", "Subtítulo": "Subtítulo", "Editora": "Editorial", "Ano": "Año", "Edição": "Edición", "Idioma": "Idioma", "Descrição": "Descripción", "Ex.: 2ª ed., bolso, ebook": "Ej.: 2.ª ed., bolsillo, ebook", "ISBN-10 ou ISBN-13": "ISBN-10 o ISBN-13", "Dados de: {s}. Revise e complete antes de adicionar.": "Datos de: {s}. Revisa y completa antes de añadir.", "Sobre o livro": "Sobre el libro", "Sem detalhes. Toque em ✎ para completar.": "Sin detalles. Toca ✎ para completarlos.", "Fonte: {s}": "Fuente: {s}", "cadastro manual": "registro manual", "Cadastrado por {n} em {d}": "Registrado por {n} el {d}", "ISBN inválido: o livro foi salvo sem ISBN.": "ISBN no válido: el libro se guardó sin ISBN."});
 const tr=(k,p)=>{let s=(DICT[LG]||{})[k]||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
 const WD=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(LG,{weekday:'narrow'}));
 document.documentElement.lang=LG;auth.useDeviceLanguage();
@@ -159,7 +177,7 @@ async function loadAll(){
   let mig=false;for(const b of S.books)if('note' in b){if(b.note&&!S.notes[b.id])S.notes[b.id]=b.note;delete b.note;mig=true}if(mig)save();
   try{await ensureProfile()}catch(e){console.error(e)}
   try{isAdmin=(await getDoc(doc(db,'admins',user.uid))).exists()}catch(e){}
-  syncCat();loadEdits()}
+  syncCat();loadEdits();kwOwn()}
 const saveFail=e=>{console.error(e);synced={b:{},s:{},u:'',n:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))};
 function save(){chain=chain.then(async()=>{if(!user)return;try{
   const ops=[],ids=new Set(S.books.map(b=>String(b.id)));
@@ -184,35 +202,58 @@ const loginHTML=`<div style="margin-top:14vh">${LOGO(84)}</div><h1 style="margin
 // Cada pessoa guarda uma cópia dos dados no próprio livro (abre sem internet e os amigos leem direto);
 // b.cid liga a cópia ao catálogo e b.cv diz qual versão do catálogo ela tem.
 // Quem cadastrou (by) ou um admin (admins/{uid}) muda o catálogo direto; os outros mandam uma sugestão (catEdits) para aprovação.
-const CF=['title','author','pages','cover'],FLN={title:'Título',author:'Autor',pages:'Páginas',cover:'Capa'};
+// Campos copiados do catálogo para o livro de cada pessoa (e corrigíveis). A descrição (desc) fica só no catálogo.
+const CF=['title','author','pages','cover',...DETAIL_FIELDS],FLN={title:'Título',author:'Autor',pages:'Páginas',cover:'Capa',sub:'Subtítulo',pub:'Editora',pyear:'Ano',lang:'Idioma',ed:'Edição',desc:'Descrição'};
 // Capas vêm de outras pessoas: só aceita http(s) ou imagem embutida, sem aspas ou sinais que quebrem o HTML
 const safeU=u=>/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u||'')?u:'';
-const isb13=s=>{s=String(s||'').replace(/[\s-]/g,'').toUpperCase();if(/^97[89]\d{10}$/.test(s))return s;if(!/^\d{9}[\dX]$/.test(s))return'';const b='978'+s.slice(0,9);let t=0;for(let i=0;i<12;i++)t+=+b[i]*(i%2?3:1);return b+(10-t%10)%10};
-const slug=s=>nz(s).replace(/ /g,'-').slice(0,60);
-const tKey=(title,author)=>'t'+slug(title)+'_'+slug(author);
-const catDoc=(b,isbn)=>({title:b.title,author:b.author,pages:Math.max(0,Math.round(+b.pages)||0),cover:safeU(b.cover),isbn:isbn||'',t:nz(b.title),by:user.uid,byName:me?me.name:'',at:Date.now(),v:1});
-// Liga um livro ao catálogo: usa o registro que já existe (por ISBN ou título+autor) ou cria um novo com os dados deste livro
-async function linkCat(b,isbn){if(!user||b.cid||!slug(b.title))return;
-  try{const tk=tKey(b.title,b.author),keys=isbn?['i'+isbn,tk]:[tk];let hit=null;
+// Liga um livro ao catálogo: usa o registro que já existe ou cria um novo com os dados deste livro.
+// Com ISBN válido procura só pelo ISBN (outra edição com o mesmo título e autor é outro registro);
+// sem ISBN, pela chave de edição (título + autor e, se houver, editora, ano e edição).
+// Do registro que já existe só completa campos vazios da cópia: nunca troca o que a pessoa preencheu.
+// O que o registro não tem e a cópia tem vira complemento (dona/admin grava; os outros mandam sugestão).
+// Registro novo: grava a fonte (src), o retrato da importação (imports) e a criação no histórico (history), juntos.
+// x: { desc, src: {p,k,id}, imp: {sources, data} }
+const meName=()=>me?me.name:'';
+async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=validIsbn13(isbn);
+  try{const keys=[editionKey({title:b.title,author:b.author,isbn13:isbn,pub:b.pub,year:b.pyear,ed:b.ed})];let hit=null;
     for(const k of keys){const g=await getDoc(doc(db,'catalog',k));if(g.exists()){hit=[k,g.data()];break}}
-    if(hit){const[k,c]=hit;for(const f of CF)if(!b[f]&&c[f])b[f]=f==='cover'?safeU(c[f]):c[f];b.cid=k;b.cv=c.v}
-    else{const k=keys[0];setDoc(doc(db,'catalog',k),catDoc(b,isbn)).catch(console.error);b.cid=k;b.cv=1}
+    if(hit){const[k,c]=hit;for(const f of CF)if(!b[f]&&c[f])b[f]=f==='cover'?safeU(c[f]):c[f];b.cid=k;b.cv=c.v;
+      const add=missingInCatalog(c,{...b,desc:cleanDesc(x.desc)},[...CF,'desc']);if(Object.keys(add).length)proposeCat(b,add,true)}
+    else{const k=keys[0],ref=doc(db,'catalog',k),w=writeBatch(db);
+      w.set(ref,catRecord({...b,cover:safeU(b.cover)},{isbn,isbn10:isbn?isbn13to10(isbn):'',desc:x.desc,src:x.src,uid:user.uid,name:meName()}));
+      if(x.imp)w.set(doc(collection(ref,'imports')),{by:user.uid,byName:meName(),at:Date.now(),sources:x.imp.sources,data:x.imp.data});
+      w.set(doc(collection(ref,'history')),histEntry({kind:'create',v:1,by:user.uid,byName:meName()}));
+      // Se a gravação falhar (sem permissão, por exemplo), a cópia volta a ficar sem ligação e tenta de novo ao abrir o app
+      w.commit().catch(e=>{console.error('[catálogo] não foi possível criar',k,e);if(b.cid===k){delete b.cid;delete b.cv;save()}});b.cid=k;b.cv=1}
     save()}catch(e){console.error(e)}}
 // Ao abrir: liga livros antigos ao catálogo; uma vez por dia, traz as correções aprovadas para as cópias
 async function syncCat(){if(!user)return;
-  for(const b of S.books.filter(b=>!b.cid).slice(0,30))await linkCat(b,'');
+  for(const b of S.books.filter(b=>!b.cid).slice(0,30))await linkCat(b,b.isbn||'');
   const k='xiloCat_'+user.uid;if(Date.now()-(+localStorage.getItem(k)||0)<864e5)return;
   const L=S.books.filter(b=>b.cid);let ch=false;
   try{for(let i=0;i<L.length;i+=30){const ids=[...new Set(L.slice(i,i+30).map(b=>b.cid))],g=await getDocs(query(collection(db,'catalog'),where(documentId(),'in',ids)));
       for(const d of g.docs){const c=d.data();for(const b of L)if(b.cid===d.id&&c.v>(b.cv||0)){applyCat(b,c);b.cv=c.v;ch=true}}}
     localStorage.setItem(k,String(Date.now()));if(ch){save();render()}}catch(e){console.error(e)}}
+// Palavras de busca (kw) nos registros que ainda não têm (criados antes desta versão ou por versões antigas do app).
+// Sem all: só os registros da própria pessoa, uma vez por semana. Com all (admin): o catálogo inteiro.
+// As regras deixam a dona do registro ou um admin mudar só o kw sem subir a versão (não reaplica o catálogo nas cópias).
+async function kwFill(all){const col=collection(db,'catalog');let n=0,last=null;
+  for(;;){const g=await getDocs(all?query(col,orderBy(documentId()),...(last?[startAfter(last)]:[]),limit(300)):query(col,where('by','==',user.uid),limit(300)));
+    const w=writeBatch(db);let k=0;for(const d of g.docs){const c=d.data(),kw=kwOf(c.title,c.author);if(JSON.stringify(c.kw||[])!==JSON.stringify(kw)){w.update(d.ref,{kw});k++}}
+    if(k){if(all)await w.commit();else w.commit().catch(console.error);n+=k}
+    if(!all||g.docs.length<300)break;last=g.docs[g.docs.length-1]}
+  return n}
+function kwOwn(){const k='xiloKw_'+user.uid;if(Date.now()-(+localStorage.getItem(k)||0)<6048e5)return;kwFill(false).then(()=>localStorage.setItem(k,String(Date.now()))).catch(console.error)}
 function applyCat(b,c){for(const f of CF){if(f==='cover')b.cover=safeU(c.cover);else if(c[f])b[f]=c[f]}if(b.page>b.pages||b.status==='read')b.page=b.pages}
 // Edição de um livro ligado ao catálogo: dono/admin muda direto; os outros mandam sugestão
-async function proposeCat(b,ch){try{const ref=doc(db,'catalog',b.cid),g=await getDoc(ref);if(!g.exists())return;const c=g.data(),d={};
-    for(const f in ch)if(ch[f]!==c[f])d[f]=f==='cover'?safeU(ch[f]):ch[f];if(!Object.keys(d).length)return;
-    if(c.by===user.uid||isAdmin){setDoc(ref,{...d,t:nz(d.title||c.title),v:c.v+1},{merge:true}).catch(fail);b.cv=c.v+1;save();msg(tr('Catálogo atualizado para todos.'),1)}
-    else{setDoc(doc(db,'catEdits',b.cid+'_'+user.uid),{cid:b.cid,owner:c.by,by:user.uid,byName:me?me.name:'',title:c.title,changes:d,old:Object.fromEntries(Object.keys(d).map(f=>[f,c[f]??''])),at:Date.now()}).catch(fail);msg(tr('Correção enviada para aprovação.'),1)}
-  }catch(e){console.error(e);msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
+// quiet: complemento automático (sem aviso). Dona/admin: grava direto e registra no histórico.
+async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=await getDoc(ref);if(!g.exists())return;const c=g.data(),d={};
+    for(const[f,v]of Object.entries(realChanges(c,ch)))d[f]=f==='cover'?safeU(v):v;if(!Object.keys(d).length)return;
+    const old=Object.fromEntries(Object.keys(d).map(f=>[f,c[f]??'']));about[b.cid]=undefined;
+    if(c.by===user.uid||isAdmin){const v=c.v+1,w=writeBatch(db);w.set(ref,{...d,t:nz(d.title||c.title),kw:kwOf(d.title||c.title,'author' in d?d.author:c.author),v},{merge:true});
+      w.set(doc(collection(ref,'history')),histEntry({kind:quiet?'complement':'edit',changes:d,old,v,by:user.uid,byName:meName()}));w.commit().catch(fail);b.cv=v;save();if(!quiet)msg(tr('Catálogo atualizado para todos.'),1)}
+    else{setDoc(doc(db,'catEdits',b.cid+'_'+user.uid),{cid:b.cid,owner:c.by,by:user.uid,byName:meName(),title:c.title,changes:d,old,at:Date.now()}).catch(fail);if(!quiet)msg(tr('Correção enviada para aprovação.'),1)}
+  }catch(e){console.error(e);if(!quiet)msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
 async function loadEdits(){if(!user)return;try{const col=collection(db,'catEdits');
     const g=await getDocs(isAdmin?query(col,limit(50)):query(col,where('owner','==',user.uid),limit(50)));
     cedits=g.docs.map(d=>({...d.data(),id:d.id})).filter(e=>e.by!==user.uid).sort((a,b)=>a.at-b.at);
@@ -221,42 +262,66 @@ async function loadEdits(){if(!user)return;try{const col=collection(db,'catEdits
 async function approveEdit(id){const e=cedits.find(x=>x.id===id);if(!e)return;
   try{const ref=doc(db,'catalog',e.cid),g=await getDoc(ref);if(!g.exists()){rejectEdit(id);return}
     const c=g.data(),v=c.v+1,ch={...e.changes};if('cover' in ch)ch.cover=safeU(ch.cover);
-    const w=writeBatch(db);w.set(ref,{...ch,t:nz(ch.title||c.title),v},{merge:true});w.delete(doc(db,'catEdits',id));w.commit().catch(fail);
+    const w=writeBatch(db);w.set(ref,{...ch,t:nz(ch.title||c.title),kw:kwOf(ch.title||c.title,'author' in ch?ch.author:c.author),v},{merge:true});w.delete(doc(db,'catEdits',id));w.set(doc(collection(ref,'history')),histEntry({kind:'approve',changes:ch,old:e.old||{},v,by:user.uid,byName:meName(),from:e.by}));w.commit().catch(fail);about[e.cid]=undefined;
     for(const b of S.books)if(b.cid===e.cid){applyCat(b,{...c,...ch});b.cv=v}save();
     cedits=cedits.filter(x=>x!==e);msg(tr('Correção aprovada.'),1);render()}catch(err){fail(err)}}
 function rejectEdit(id){deleteDoc(doc(db,'catEdits',id)).catch(fail);cedits=cedits.filter(x=>x.id!==id);render()}
+// Seção recolhível (mesmo visual das seções da ficha do livro)
+const secH=(k,title,hint,body)=>`<div class="sec"><button class="sum" data-a="sec" data-v="${k}" aria-expanded="${!!secOpen[k]}"><span>${title}</span><span class="ba">${secOpen[k]?'':hint}</span><i aria-hidden="true">›</i></button>${secOpen[k]?`<div class="secb">${body()}</div>`:''}</div>`;
+// Detalhes da edição: subtítulo, editora, ano, edição, idioma, ISBN e descrição
+const detHint=d=>esc([d.pub,d.pyear||'',d.ed].filter(Boolean).join(' · '));
+const fld=(f,label,v,extra='')=>`<div style="min-width:0;flex:${f==='pyear'||f==='lang'?1:2}"><label>${label}</label><input data-f="${f}" value="${esc(v??'')}" ${extra}></div>`;
+const detHTML=(d,o)=>`<label style="margin-top:6px">${tr('Subtítulo')}</label><input data-f="sub" value="${esc(d.sub||'')}">
+  <div style="display:flex;gap:8px">${fld('pub',tr('Editora'),d.pub)}${fld('pyear',tr('Ano'),d.pyear||'','type="number" inputmode="numeric" min="0" max="2100"')}</div>
+  <div style="display:flex;gap:8px">${fld('ed',tr('Edição'),d.ed,`placeholder="${tr('Ex.: 2ª ed., bolso, ebook')}"`)}${fld('lang',tr('Idioma'),d.lang,'placeholder="pt"')}</div>
+  ${o.isbn?`<label>ISBN</label><input data-f="isbn" inputmode="numeric" placeholder="${tr('ISBN-10 ou ISBN-13')}" value="${esc(d.isbn||'')}">`:d.isbn?`<p class="ba" style="margin-top:12px">ISBN ${esc(d.isbn)}</p>`:''}
+  ${o.desc?`<label>${tr('Descrição')}</label><textarea data-f="desc" maxlength="5000">${esc(d.desc||'')}</textarea>`:''}`;
+// "Sobre o livro" na ficha: detalhes da cópia + descrição, fonte e quem cadastrou (lidos do catálogo quando a seção abre)
+let about={};
+const langName=c=>{if(!c)return'';try{return new Intl.DisplayNames([LG],{type:'language'}).of(c)||c}catch(e){return c}};
+const srcName=s=>!s||!s.p||s.p==='manual'?tr('cadastro manual'):sourceLabel({p:s.p,kind:s.k||''});
+async function loadAbout(cid){about[cid]='l';let a={desc:'',src:null,byName:'',at:0,isbn:''};
+  try{const g=await getDoc(doc(db,'catalog',cid));if(g.exists()){const c=g.data();a={desc:c.desc||'',src:c.src||null,byName:c.byName||'',at:c.at||0,isbn:c.isbn||''}}}catch(e){console.error(e)}
+  about[cid]=a;const b=typeof sheet==='number'&&byId(sheet);if(b&&b.cid===cid)renderSheet()}
+function aboutHTML(b){const a=b.cid?about[b.cid]:null;if(b.cid&&a===undefined)loadAbout(b.cid);
+  const kv=[[tr('Subtítulo'),b.sub],[tr('Editora'),b.pub],[tr('Ano'),b.pyear||''],[tr('Edição'),b.ed],[tr('Idioma'),langName(b.lang)],['ISBN',b.isbn||(a&&a.isbn)]].filter(x=>x[1]);
+  return(kv.length?kv.map(([k,v])=>`<div class="ba" style="margin-top:8px"><b style="color:var(--ink)">${k}</b> · ${esc(v)}</div>`).join(''):`<p class="ba" style="margin-top:6px">${tr('Sem detalhes. Toque em ✎ para completar.')}</p>`)
+    +(a&&a!=='l'?`${a.desc?`<p style="font-size:13px;line-height:1.5;white-space:pre-line;margin:14px 0 0">${esc(a.desc)}</p>`:''}<p class="ba" style="margin-top:14px">${tr('Fonte: {s}',{s:esc(srcName(a.src))})}${a.byName&&a.at?' · '+tr('Cadastrado por {n} em {d}',{n:esc(a.byName),d:new Date(a.at).toLocaleDateString(LG)}):''}</p>`:b.cid?`<p class="ba">${tr('Carregando…')}</p>`:'')}
 const thumb=u=>safeU(u)?`<img src="${safeU(u)}" alt="" referrerpolicy="no-referrer" style="width:44px;height:66px;object-fit:cover;border-radius:6px">`:`<span class="ba">${tr('sem capa')}</span>`;
 function editsHTML(){if(!cedits.length)return'';
-  return`<h3>${tr('Correções no catálogo')} · ${cedits.length}</h3>`+cedits.map(e=>`<div class="card" style="margin-bottom:10px"><div class="bt">${esc(e.title)}</div><div class="ba">${tr('sugerida por {n}',{n:esc(e.byName||'?')})}</div>${Object.keys(e.changes||{}).filter(k=>FLN[k]).map(k=>k==='cover'?`<div class="ba" style="margin-top:10px"><b>${tr('Capa')}</b></div><div style="display:flex;gap:10px;align-items:center;margin-top:4px">${thumb(e.old&&e.old.cover)}<span>→</span>${thumb(e.changes.cover)}</div>`:`<div class="ba" style="margin-top:10px"><b>${tr(FLN[k])}</b>: <s>${esc((e.old||{})[k]??'')}</s> → ${esc(e.changes[k])}</div>`).join('')}<div class="two"><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="crej" data-v="${esc(e.id)}">${tr('Recusar')}</button><button class="btn" data-a="capp" data-v="${esc(e.id)}">${tr('Aprovar')}</button></div></div>`).join('')}
-// Busca no catálogo: ISBN exato ou começo do título
-const catRes=d=>{const c=d.data();return{title:c.title,author:c.author,pages:c.pages,cover:safeU(c.cover),cid:d.id,v:c.v,isbn:c.isbn||''}};
+  return`<h3>${tr('Correções no catálogo')} · ${cedits.length}</h3>`+cedits.map(e=>`<div class="card" style="margin-bottom:10px"><div class="bt">${esc(e.title)}</div><div class="ba">${tr('sugerida por {n}',{n:esc(e.byName||'?')})}</div>${Object.keys(e.changes||{}).filter(k=>FLN[k]).map(k=>k==='cover'?`<div class="ba" style="margin-top:10px"><b>${tr('Capa')}</b></div><div style="display:flex;gap:10px;align-items:center;margin-top:4px">${thumb(e.old&&e.old.cover)}<span>→</span>${thumb(e.changes.cover)}</div>`:`<div class="ba" style="margin-top:10px"><b>${tr(FLN[k])}</b>: <s>${esc(String((e.old||{})[k]??'').slice(0,200))}</s> → ${esc(String(e.changes[k]??'').slice(0,400))}</div>`).join('')}<div class="two"><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="crej" data-v="${esc(e.id)}">${tr('Recusar')}</button><button class="btn" data-a="capp" data-v="${esc(e.id)}">${tr('Aprovar')}</button></div></div>`).join('')}
+// Busca no catálogo: ISBN exato, ou título/autor por palavras
+const catRes=d=>{const c=d.data();return{title:c.title,author:c.author,pages:c.pages,cover:safeU(c.cover),cid:d.id,v:c.v,isbn:c.isbn||'',sub:c.sub||'',pub:c.pub||'',publisher:c.pub||'',year:c.pyear||0,pyear:c.pyear||0,lang:c.lang||'',ed:c.ed||''}};
 async function catSearch(q,isb){try{if(isb){const g=await getDoc(doc(db,'catalog','i'+isb));return g.exists()?[catRes(g)]:[]}
-  const n=nz(q);if(n.length<3)return[];const g=await getDocs(query(collection(db,'catalog'),where('t','>=',n),where('t','<=',n+''),limit(6)));return g.docs.map(catRes)}catch(e){console.error(e);return[]}}
+  const n=nz(q);if(n.length<3)return[];const col=collection(db,'catalog'),toks=queryTokens(q),k=kwQueryToken(toks);
+  // Começo do título (registros antigos, sem kw) + qualquer palavra do título ou do autor (kw); toda palavra digitada precisa bater.
+  // Uma consulta que falhe não esconde o resultado da outra.
+  const gs=(await Promise.allSettled([getDocs(query(col,where('t','>=',n),where('t','<=',n+''),limit(10))),k?getDocs(query(col,where('kw','array-contains',k),limit(30))):null])).map(r=>{if(r.status==='rejected'){console.error('[catálogo]',r.reason);return null}return r.value});
+  const seen=new Set(),out=[];for(const g of gs)if(g)for(const d of g.docs)if(!seen.has(d.id)){seen.add(d.id);const r=catRes(d);if(matchesTokens(r,toks))out.push(r)}return out.slice(0,10)}catch(e){console.error(e);return[]}}
 async function cacheCover(url){try{const r=await fetch(url,{mode:'cors',referrerPolicy:'no-referrer'});if(!r.ok)return url;const b=await r.blob();
   return await new Promise(ok=>{const im=new Image();im.onload=()=>{if(im.width<60){ok(url);return}const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);try{ok(c.toDataURL('image/jpeg',.7))}catch(e){ok(url)}};im.onerror=()=>ok(url);im.src=URL.createObjectURL(b)})}catch(e){return url}}
-const resHTML=l=>l===undefined?'':l===null?'<p class="ba">'+tr('Buscando…')+'</p>':l.length?l.map((r,i)=>`<button class="row" data-a="pick" data-i="${i}">${safeU(r.cover)?`<img src="${safeU(r.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(r.title)}" style="width:34px;height:50px;object-fit:cover;border-radius:3px">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.pages?' · '+tr('{n} págs.',{n:r.pages}):''}${r.cid?' · '+tr('no catálogo Xilo'):''}</div></div></button>`).join(''):'<p class="ba">'+tr('Nada encontrado. Preencha manualmente.')+'</p>';
-const olq=async(q,extra)=>{for(const f of['title,author_name,number_of_pages_median,cover_i,editions,editions.title,editions.number_of_pages_median,editions.cover_i','title,author_name,number_of_pages_median,cover_i']){try{
-  const r=await fetch('https://openlibrary.org/search.json?limit=6&fields='+f+extra+'&q='+encodeURIComponent(q));if(!r.ok)continue;const j=await r.json();
-  return(j.docs||[]).map(x=>{const e=((x.editions||{}).docs||[])[0]||{},c=e.cover_i||x.cover_i;return{title:e.title||x.title,author:(x.author_name||[])[0]||'',pages:e.number_of_pages_median||x.number_of_pages_median||0,cover:c?`https://covers.openlibrary.org/b/id/${c}-M.jpg`:''}})}catch(e){}}return[]};
-// ISBN: junta a edição exata do Open Library, o registro oficial brasileiro (CBL, via BrasilAPI) e a obra do Open Library.
-// Título e páginas vêm da edição (ou da CBL); autor da obra (ou da CBL); capa do Open Library.
-const getJ=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-async function isbnLookup(isb){
-  const[ed,br,w]=await Promise.all([getJ('https://openlibrary.org/isbn/'+isb+'.json'),getJ('https://brasilapi.com.br/api/isbn/v1/'+isb),olq('isbn:'+isb,'')]);
-  const wk=w[0]||{},b=br&&br.title?br:{},e=ed&&ed.title?ed:{};
-  const title=e.title?(e.title+(e.subtitle&&!/:/.test(e.title)?': '+e.subtitle:'')):b.title||wk.title;if(!title)return[];
-  const ec=(e.covers||[]).find(c=>c>0);
-  return[{isbn:isb13(isb),title,author:wk.author||(b.authors||[])[0]||'',pages:+e.number_of_pages||(+b.page_count>0?+b.page_count:0)||wk.pages||0,
-    cover:ec?`https://covers.openlibrary.org/b/id/${ec}-M.jpg`:b.cover_url||wk.cover||''}]}
-async function lookupExt(q){const isb=q.replace(/[\s-]/g,'').toUpperCase(),isIsbn=/^(\d{9}[\dX]|\d{13})$/.test(isb);if(isIsbn)return isbnLookup(isb);const l=await Promise.all([olq(q,'&lang='+({pt:'por',en:'eng',es:'spa'}[LG])),olq(q,'')]),seen=new Set(),out=[];
-  for(const r of l.flat()){const k=nz(r.title)+'|'+nz(r.author);if(!r.title||seen.has(k))continue;seen.add(k);out.push(r)}return out.slice(0,10)}
-async function lookup(q){const isb=isb13(q),[c,x]=await Promise.all([catSearch(q,isb),lookupExt(q)]),seen=new Set(c.map(r=>nz(r.title)+'|'+nz(r.author))),out=[...c];
-  for(const r of x){const k=nz(r.title)+'|'+nz(r.author);if(!seen.has(k)){seen.add(k);out.push(r)}}return out.slice(0,10)}
-let qt;function search(q){draft.q=q;clearTimeout(qt);const box=$('#res');
+// Editora · ano · idioma · fonte (a fonte é a atribuição exigida, por exemplo, pelo Google Books)
+const resMeta=r=>{const m=[r.publisher,r.year||'',(r.lang||'').toUpperCase()].filter(Boolean).map(esc).join(' · ');return m||r.src?`<div class="ba">${m}${m&&r.src?' · ':''}${r.src?`<span style="color:var(--g);font-weight:600">${esc(r.src)}</span>`:''}</div>`:''};
+// Capas do Google ficam como link: não são copiadas para o banco
+const GCOVER=/^https?:\/\/(books\.google\.[a-z.]+|[a-z0-9-]+\.googleusercontent\.com)\//;
+const resList=l=>l===undefined?'':l===null?'<p class="ba">'+tr('Buscando…')+'</p>':l.length?l.map((r,i)=>`<button class="row" data-a="pick" data-i="${i}">${safeU(r.cover)?`<img src="${safeU(r.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(r.title)}" style="width:34px;height:50px;object-fit:cover;border-radius:3px">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.pages?' · '+tr('{n} págs.',{n:r.pages}):''}${r.cid?' · '+tr('no catálogo Xilo'):''}</div>${resMeta(r)}</div></button>`).join(''):'<p class="ba">'+tr('Nada encontrado. Preencha manualmente.')+'</p>';
+// "Buscar em outras fontes" aparece quando o catálogo achou algo (ver js/books/catalog.js)
+const resHTML=l=>resList(l)+(draft&&draft.more&&l&&l.length?`<button class="lnk" style="margin-top:10px" data-a="more">${tr('Não é este? Buscar em outras fontes')}</button>`:'');
+// Fontes externas (js/books): Open Library, BrasilAPI, Wikidata (só ISBN) e Google Books pela camada de provedores, com tempo limite, cache, limite de requisições e log.
+// Google Books: cache só na memória e por 1 h, e a capa fica como link (termos de uso do Google).
+// Para ver o log no console: xiloLog()
+const xhttp=createHttp({storage:(()=>{try{return localStorage}catch(e){return null}})(),limits:{openlibrary:{max:30},brasilapi:{max:20},wikidata:{max:30},googlebooks:{max:20,ttl:36e5,store:false}}});
+const books=createBookSearch({http:xhttp,lang:LG,providers:[...DEFAULT_PROVIDERS,createWikidataProvider({langs:[...new Set([LG,'pt','en','es'])]}),createGoogleBooksProvider({key:GBOOKS_KEY})]});window.xiloLog=xhttp.getLog;
+const lookupExt=q=>books.external(q);
+// Catálogo do Xilo primeiro; fontes externas só se o catálogo não achar nada ou se a pessoa pedir
+const cfs=createCatalogFirstSearch({catalog:catSearch,external:lookupExt});
+async function moreExt(){if(!draft||!draft.res)return;const q=draft.q,cur=draft.res;draft.more=false;const b=$('#res');if(b)b.innerHTML=resHTML(cur)+'<p class="ba">'+tr('Buscando…')+'</p>';
+  const res=await cfs.more(q,cur);if(draft&&draft.q===q&&draft.res===cur){draft.res=res;const b2=$('#res');if(b2)b2.innerHTML=resHTML(res)}}
+let qt;function search(q){draft.q=q;draft.more=false;clearTimeout(qt);const box=$('#res');
   if(q.trim().length<3||(/^[\d\s-]+$/.test(q)&&q.replace(/\D/g,'').length<10)){draft.res=undefined;box.innerHTML='';return}
   draft.res=null;box.innerHTML=resHTML(null);
-  qt=setTimeout(async()=>{const res=await lookup(q);
-    if(draft&&draft.q===q){draft.res=res;const b=$('#res');if(b)b.innerHTML=resHTML(res)}},450)}
+  qt=setTimeout(async()=>{const{res,more}=await cfs.first(q);
+    if(draft&&draft.q===q){draft.res=res;draft.more=more;const b=$('#res');if(b)b.innerHTML=resHTML(res)}},450)}
 const CAM=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
 let stream=null,scanOn=false,zx=null;
 const isIsbnCode=c=>/^97[89]\d{10}$/.test(String(c||'').trim());
@@ -465,15 +530,18 @@ function drawSheet(){
     <label class="cvu" style="margin:0"><span class="cv" style="${d.cover?'':'background:var(--line)'}">${d.cover?`<img src="${d.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title||'?')}">`:'▣'}</span><span><b>${tr('Capa')}</b><br><span class="ba">${tr('Escolher uma foto')}</span></span><input type="file" accept="image/*" data-a="file" hidden></label>
     <label>${tr('Título')}</label><input data-f="title" value="${esc(d.title)}"><label>${tr('Autor')}</label><input data-f="author" value="${esc(d.author)}">
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
+    ${d.srcLabel?`<p class="ba" style="margin-top:10px">${tr('Dados de: {s}. Revise e complete antes de adicionar.',{s:esc(d.srcLabel)})}</p>`:''}${d.cid?`<p class="ba" style="margin-top:10px">${tr('no catálogo Xilo')}</p>`:''}
+    ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!d.cid,desc:!d.cid}))}
     <label>${tr('Formatos que você tem')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
     <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
-    <button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Adicionar à biblioteca')}</button><button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
+    ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0&&!d.busy?'':'disabled'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>`}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='sess'){el.innerHTML=sessHTML();return}
   if(sheet==='edit'){const d=draft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar livro')}</h2>
     <label class="cvu" style="margin:0"><span class="cv" style="${d.cover?'':'background:var(--line)'}">${d.cover?`<img src="${d.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title||'?')}">`:'▣'}</span><span><b>${tr('Capa')}</b><br><span class="ba">${tr('Escolher uma foto')}</span></span><input type="file" accept="image/*" data-a="file" hidden></label>
     ${d.cover?`<button class="lnk" style="margin-top:8px" data-a="ecv">${tr('Remover capa')}</button>`:''}
     <label>${tr('Título')}</label><input data-f="title" value="${esc(d.title)}"><label>${tr('Autor')}</label><input data-f="author" value="${esc(d.author)}">
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
+    ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:false,desc:d.desc!=null}))}
     ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='qr'){el.innerHTML=`<div class="sh" data-a="close"><div style="text-align:center"><h2>${tr('Meu QR code')}</h2><p class="ba">${tr('Mostre este código para um amigo escanear, ou envie o link.')}</p>
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
@@ -487,6 +555,7 @@ function drawSheet(){
   ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${pgDraft??b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>
   <div class="chips" style="margin:8px 0 0">${[0,1].map(i=>`<button class="chip ${logDay===i?'on':''}" data-a="lday" data-v="${i}" aria-pressed="${logDay===i}">${tr(i?'Ontem':'Hoje')}</button>`).join('')}</div>${eta(b)?`<p class="ba" style="margin:6px 0 0">${eta(b)}</p>`:''}`:''}
   ${b.status==='dropped'?`<p class="ba" style="margin:10px 0 0">${tr('Parou na página {a} de {b}',{a:b.page,b:b.pages})}</p>`:''}
+  ${sec('about',tr('Sobre o livro'),detHint(b),()=>aboutHTML(b))}
   ${sec('hist',tr('Histórico de leitura'),tm(timesRead(b)),()=>`${b.reads.length?`<label>${tr('Leituras')}</label>${b.reads.map((r,i)=>`<div class="rd"><span>${tr('Início')}<input type="date" data-a="rd" data-i="${i}" data-k="s" value="${r.s}" max="${today()}"></span><span>${r.x?`${tr('Fim')}<em>${tr('Abandonado em {d}',{d:fd(r.x)})}</em>`:r.f?`${tr('Fim')}${r.f.length===4?' ('+r.f+')':''}<input type="date" data-a="rd" data-i="${i}" data-k="f" value="${r.f.length===10?r.f:''}" max="${today()}">`:`${tr('Fim')}<em>${tr('em andamento')}</em>`}</span></div>`).join('')}`:''}
   <label>${tr('Vezes lido')}</label><div style="display:flex;align-items:center;gap:10px"><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="-" aria-label="−" ${b.prev?'':'disabled'}>−</button><b style="flex:1;text-align:center">${tm(timesRead(b))}</b><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="+" aria-label="+">+</button></div><p class="ba" style="margin:6px 0 0">${tr('Use + para somar leituras de antes do app.')}</p>`)}
   ${sec('note',tr('Notas'),esc((S.notes[b.id]||'').slice(0,40)),()=>`<textarea data-a="note" placeholder="${tr('Suas impressões, citações…')}">${esc(S.notes[b.id]||'')}</textarea>`)}
@@ -496,6 +565,31 @@ function drawSheet(){
     ${lendOther===b.id?`<div style="display:flex;gap:8px;margin-top:8px"><input id="lname" placeholder="${tr('Nome')}" autocomplete="off"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="lendo">${tr('Emprestar')}</button></div>`:''}`}`)}
   ${arm===b.id&&lp?`<p class="ba" style="margin:18px 0 0;text-align:center">${tr('As {n} páginas lidas deste livro sairão das suas estatísticas. Para mantê-las, marque como Abandonado.',{n:lp})}</p>`:''}
   <button class="btn ghost" data-a="del"${arm===b.id?' style="color:#c0392b"':''}>${arm===b.id?(lp?tr('Excluir livro e {n} páginas',{n:lp}):tr('Toque de novo para excluir')):tr('Excluir livro')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+// Antes de cadastrar: a edição já está no catálogo? (js/books/duplicates.js)
+// A mesma edição liga direto ao registro existente; parecidas viram sugestões, sem bloquear. Sem conexão, segue sem checar.
+const within=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),ms))]);
+async function dupCands(d){const out=[],isb=validIsbn13(d.isbn);
+  try{const g=await getDoc(doc(db,'catalog',editionKey({title:d.title,author:d.author,isbn13:isb,pub:d.pub,year:d.pyear,ed:d.ed})));if(g.exists())out.push(catRes(g));
+    out.push(...await catSearch(d.title,''))}catch(e){console.error(e)}return out}
+// Sugestões de duplicata: usar o registro existente ou cadastrar como outra edição
+const dupHTML=d=>`<div class="card" style="margin-top:18px;background:var(--soft);box-shadow:none"><div class="bt">${tr('Este livro pode já estar no catálogo')}</div><p class="ba" style="margin:4px 0 10px">${tr('Se for a mesma edição, toque nela para usar o registro que já existe.')}</p>
+  ${d.dups.map((r,i)=>`<button class="row" data-a="dupuse" data-i="${i}">${safeU(r.cover)?`<img src="${safeU(r.cover)}" alt="" referrerpolicy="no-referrer" style="width:34px;height:50px;object-fit:cover;border-radius:3px">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.otherEdition?' · '+tr('outra edição'):''}</div>${resMeta({...r,src:r.isbn?'ISBN '+r.isbn:''})}</div></button>`).join('')}
+  <button class="btn" data-a="dupnew">${tr('Não, cadastrar como outra edição')}</button></div>`;
+async function addBook(){const d=draft;if(!d||d.busy)return;
+  if(!d.cid&&!d.dupOk&&user){d.busy=true;renderSheet();const ex=await within(dupCands(d),4000,[]);d.busy=false;if(draft!==d||sheet!=='new')return;
+    const{exact,similar}=checkDuplicates({title:d.title,author:d.author,isbn:d.isbn,pub:d.pub,year:d.pyear,ed:d.ed},ex);
+    if(exact)Object.assign(d,{cid:exact.cid,cv:exact.v,dupRec:exact,dupMsg:1});else if(similar.length){d.dups=similar;renderSheet();return}}
+  commitAdd()}
+function commitAdd(){const id=newId(),pg=+draft.pages;const nb={id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0,...cleanDetails(draft),isbn:validIsbn13(draft.isbn)||''};if(draft.cid){nb.cid=draft.cid;nb.cv=draft.cv}if(draft.dupRec)for(const f of CF)if(!nb[f]&&draft.dupRec[f])nb[f]=f==='cover'?safeU(draft.dupRec[f]):draft.dupRec[f];S.books.unshift(nb);save();if(!nb.cid)linkCat(nb,draft.isbn||'',{desc:draft.desc,src:draft.src0,imp:draft.imp});sheet=null;tab='lib';filt='';libQ='';render();if(draft.dupMsg)msg(tr('Este livro já estava no catálogo Xilo: o seu foi ligado a ele.'),1);else if(String(draft.isbn||'').trim()&&!nb.isbn)msg(tr('ISBN inválido: o livro foi salvo sem ISBN.'))}
+// Escolher um resultado: preenche o formulário para revisar e completar (a confirmação acontece em "Adicionar").
+// Resultado externo traz a edição completa (r.edition), as fontes e o retrato para guardar como importação.
+function pickRes(r){const e=r.edition,s0=e?((e.from&&e.from.title)||e.source):null;
+  Object.assign(draft,{title:e?e.title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:'',cid:r.cid||'',cv:r.v||0,isbn:r.isbn||(e&&e.isbn13)||'',
+    sub:e?e.subtitle:r.sub||'',pub:e?e.publisher:r.pub||'',pyear:(e?e.year:r.pyear)||'',lang:e?e.language:r.lang||'',ed:r.ed||'',desc:e?e.description:'',
+    src0:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:null,imp:e?importSnapshot(e):null,srcLabel:r.src||'',dups:null,dupOk:false,dupRec:null});
+  secOpen.det=!!e;if(r.cover&&!r.cover.startsWith('data:')&&!GCOVER.test(r.cover))cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
+// Edição: a descrição vem do catálogo
+function loadDesc(b){if(!b.cid)return;getDoc(doc(db,'catalog',b.cid)).then(g=>{if(draft&&draft.editId===b.id&&draft.desc==null){draft.desc=draft.desc0=(g.exists()&&g.data().desc)||'';if(sheet==='edit')renderSheet()}}).catch(console.error)}
 function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
@@ -507,6 +601,8 @@ document.addEventListener('click',e=>{
   else if(a==='logout'){signOut(auth);return}
   else if(a==='scan'){startScan();return}
   else if(a==='scanclose'){stopScan();return}
+  else if(a==='more'){moreExt();return}
+  else if(a==='kwall'){kwFill(true).then(n=>msg(tr('Busca do catálogo atualizada: {n} livros.',{n}),1)).catch(fail);return}
   else if(a==='tab'){tab=v;fview=null;if(v==='friends')loadSocial()}
   else if(a==='myqr'){showQR();return}
   else if(a==='capp'){approveEdit(v);return}
@@ -526,21 +622,24 @@ document.addEventListener('click',e=>{
   else if(a==='sess'){sheet='sess';arm=null}
   else if(a==='sdel'){const id=t.dataset.id;if(arm===id){S.sessions=S.sessions.filter(x=>x.id!==id);arm=null;save()}else arm=id}
   else if(a==='open'){sheet=+t.dataset.id;arm=null;lendOther=null;logDay=0;pgDraft=null}
-  else if(a==='edit'){const b=byId(sheet);if(!b)return;draft={editId:b.id,title:b.title,author:b.author,pages:String(b.pages),cover:b.cover||''};sheet='edit';arm=null}
+  else if(a==='edit'){const b=byId(sheet);if(!b)return;draft={editId:b.id,title:b.title,author:b.author,pages:String(b.pages),cover:b.cover||'',sub:b.sub||'',pub:b.pub||'',pyear:b.pyear||'',lang:b.lang||'',ed:b.ed||'',isbn:b.isbn||'',desc:null};secOpen.det=false;loadDesc(b);sheet='edit';arm=null}
   else if(a==='ecv')draft.cover='';
   else if(a==='ecancel')sheet=draft.editId;
   else if(a==='esave'){const b=byId(draft.editId);if(!b)return;const pg=Math.max(1,Math.round(+draft.pages)||b.pages);
-    const old=CF.map(k=>b[k]);Object.assign(b,{title:draft.title.trim()||b.title,author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover});const ch={};CF.forEach((k,i)=>{if(b[k]!==old[i])ch[k]=b[k]});if(b.cid&&Object.keys(ch).length)proposeCat(b,ch);
+    const old=Object.fromEntries(CF.map(k=>[k,b[k]]));Object.assign(b,{title:draft.title.trim()||b.title,author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,...cleanDetails(draft)});const ch=realChanges(old,Object.fromEntries(CF.map(k=>[k,b[k]])));
+    if(draft.desc!=null&&cleanDesc(draft.desc)!==cleanDesc(draft.desc0))ch.desc=cleanDesc(draft.desc);if(b.cid&&Object.keys(ch).length)proposeCat(b,ch);
     if(b.page>pg||b.status==='read')b.page=pg;save();
     if(b.lentTo&&b.lentTo.uid)setDoc(loanRef(b),{title:b.title,author:b.author,cover:b.cover||''},{merge:true}).catch(fail);
     sheet=b.id;buzz(12)}
   else if(a==='lday'){logDay=+v}
   else if(a==='sec'){secOpen[v]=!secOpen[v];renderSheet();return}
-  else if(a==='pick'){const r=draft.res[+t.dataset.i];Object.assign(draft,{title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:'',cid:r.cid||'',cv:r.v||0,isbn:r.isbn||''});if(r.cover&&!r.cover.startsWith('data:'))cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
-  else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};sheet='new'}
+  else if(a==='pick'){pickRes(draft.res[+t.dataset.i])}
+  else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new'}
   else if(a==='df')draft.fmts=draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
   else if(a==='ds')draft.status=v;
-  else if(a==='add'){const id=newId(),pg=+draft.pages;const nb={id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0};if(draft.cid){nb.cid=draft.cid;nb.cv=draft.cv}S.books.unshift(nb);save();if(!nb.cid)linkCat(nb,draft.isbn||'');sheet=null;tab='lib';filt='';libQ=''}
+  else if(a==='add'){addBook();return}
+  else if(a==='dupuse'){const r=draft.dups[+t.dataset.i];Object.assign(draft,{cid:r.cid,cv:r.v,dupRec:r,dups:null});commitAdd();return}
+  else if(a==='dupnew'){Object.assign(draft,{dups:null,dupOk:true});commitAdd();return}
   else{const b=byId(sheet);if(!b)return;
     if(a==='st'){const s0=snapGoals(b);setStatus(b,v);arm=null;buzz(12);celebrate(b,s0)}
     else if(a==='rate'){b.rating=b.rating===+v?0:+v;if(b.rating)popUI='r'+v;buzz(10)}
@@ -630,7 +729,7 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div>
   <button class="lnk" style="margin-top:14px" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button></div>
   <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
-  ${editsHTML()}
+  ${editsHTML()}${isAdmin?`<button class="lnk" style="margin-top:14px" data-a="kwall">${tr('Atualizar busca do catálogo')}</button>`:''}
   ${sec(tr('Pedidos recebidos'),social.inc.map(r=>`<div class="row">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div></div><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join(''))}
   ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
   <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?S.friends.map(f=>`<button class="row" data-a="fopen" data-uid="${f.uid}">${av(f.photo,f.name,40)}<div class="m"><div class="bt">${esc(f.name)}</div></div><span class="ba">›</span></button>`).join(''):`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}
@@ -647,7 +746,6 @@ function viewFriend(){const f=fview,B=f.books;
   ${rdY.length?`<h3>${tr('Lidos em {y}',{y:CY})} · ${rdY.length}</h3>${rdY.map(b=>row(b)).join('')}`:''}
   <h3>${tr('Biblioteca')} · ${B.length}</h3>${B.length?`<div class="grid">${B.map(b=>`<div class="bk">${cover(b)}<div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}</div>`).join('')}</div>`:`<p class="empty">${tr('Nada para mostrar.')}</p>`}
   <button class="btn ghost" data-a="unf" data-uid="${f.uid}"${arm==='uf'?' style="color:#c0392b"':''}>${tr(arm==='uf'?'Toque de novo para desfazer':'Desfazer amizade')}</button>`}
-const nz=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 const netUI=()=>{const o=$('#off');o.textContent=tr('Sem conexão. Suas mudanças serão enviadas quando voltar.');o.hidden=navigator.onLine};
 addEventListener('online',netUI);addEventListener('offline',netUI);netUI();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
