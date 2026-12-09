@@ -11,7 +11,7 @@ import{createWikidataProvider}from"./books/providers/wikidata.js";
 import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETAIL_FIELDS,catRecord,cleanDetails,cleanDesc,missingInCatalog,realChanges,histEntry}from"./books/catalog.js";
 import{importSnapshot,sourceLabel}from"./books/normalizer.js";
 import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.js";
-import{GENRES,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
+import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
@@ -208,7 +208,7 @@ const secH=(k,title,hint,body)=>`<div class="sec"><button class="sum" data-a="se
 const gnames=l=>(l||[]).map(k=>genreName(k,LG)).filter(Boolean).join(', ');
 const detHint=d=>esc([d.pub,d.pyear||'',d.ed].filter(Boolean).join(' · '));
 // Gêneros: lista fixa, até 3 por livro
-const genHTML=d=>{const on=d.gen||[];return`<label>${tr('Gêneros')} <span class="ba" style="font-weight:500">· ${tr('até {n}',{n:MAX_GENRES})}</span></label><div class="chips" style="margin:0">${GENRES.map(g=>`<button type="button" class="chip ${on.includes(g.k)?'on':''}" data-a="dg" data-v="${g.k}" aria-pressed="${on.includes(g.k)}">${esc(g[LG]||g.pt)}</button>`).join('')}</div>`};
+const genHTML=d=>{const on=d.gen||[];return`<label>${tr('Gêneros')} <span class="ba" style="font-weight:500">· ${tr('até {n}',{n:MAX_GENRES})}</span></label><div class="chips" style="margin:0">${sortedGenres(LG).map(g=>`<button type="button" class="chip ${on.includes(g.k)?'on':''}" data-a="dg" data-v="${g.k}" aria-pressed="${on.includes(g.k)}">${esc(g[LG]||g.pt)}</button>`).join('')}</div>`};
 const fld=(f,label,v,extra='')=>`<div style="min-width:0;flex:${f==='pyear'||f==='lang'?1:2}"><label>${label}</label><input data-f="${f}" value="${esc(v??'')}" ${extra}></div>`;
 const detHTML=(d,o)=>`<label style="margin-top:6px">${tr('Subtítulo')}</label><input data-f="sub" value="${esc(d.sub||'')}">
   <div style="display:flex;gap:8px">${fld('pub',tr('Editora'),d.pub)}${fld('pyear',tr('Ano'),d.pyear||'','type="number" inputmode="numeric" min="0" max="2100"')}</div>

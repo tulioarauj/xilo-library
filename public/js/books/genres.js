@@ -1,9 +1,11 @@
 // Gêneros do Xilo: lista fixa (montada a partir dos assuntos dos livros mais lidos em português no Open Library)
 // e a tradução dos assuntos das fontes (bagunçados, em várias línguas) para essa lista.
 
-// k = chave guardada no catálogo; f = gênero de ficção (true), não ficção (false) ou ambos (null)
+// k = chave guardada no catálogo; f = gênero de ficção (true), não ficção (false) ou ambos (null).
+// A ordem daqui desempata a sugestão automática (o mais específico primeiro); na tela vale sortedGenres().
 export const GENRES = [
   { k: 'romance', pt: 'Romance', en: 'Romance', es: 'Romance', f: true },
+  { k: 'realismo-magico', pt: 'Realismo mágico', en: 'Magical realism', es: 'Realismo mágico', f: true },
   { k: 'fantasia', pt: 'Fantasia', en: 'Fantasy', es: 'Fantasía', f: true },
   { k: 'ficcao-cientifica', pt: 'Ficção científica', en: 'Science fiction', es: 'Ciencia ficción', f: true },
   { k: 'suspense', pt: 'Suspense e mistério', en: 'Mystery & thriller', es: 'Suspense y misterio', f: true },
@@ -36,12 +38,15 @@ export const GENRES = [
 export const GENRE_KEYS = GENRES.map(g => g.k);
 export const MAX_GENRES = 3;
 export const genreName = (k, lang = 'pt') => { const g = GENRES.find(x => x.k === k); return g ? g[lang] || g.pt : ''; };
+// Gêneros em ordem alfabética do idioma da tela
+export const sortedGenres = (lang = 'pt') => [...GENRES].sort((a, b) => (a[lang] || a.pt).localeCompare(b[lang] || b.pt, lang, { sensitivity: 'base' }));
 export const cleanGenres = l => [...new Set((Array.isArray(l) ? l : []).filter(k => GENRE_KEYS.includes(k)))].slice(0, MAX_GENRES);
 
 // Padrões sobre o assunto normalizado (sem acento, minúsculo). Inglês, português, espanhol e francês, como vêm nas fontes.
 const R = {
   romance: /\b(romance|love stories|love|man-woman relationships|erotica|romans d'amour|novela romantica|contemporary romance|chick lit)\b/,
-  fantasia: /\b(fantasy|fantasia|fantastique|magic|magia|wizards|witches|dragons|mythology|imaginary places|imaginary wars|fairy|faeries|elves)\b/,
+  'realismo-magico': /\b(magic(al)? realism|realismo magico|realisme magique)\b/,
+  fantasia: /\b(fantasy|fantasia|fantastique|magic(?! realism)|magia|wizards|witches|dragons|mythology|imaginary places|imaginary wars|fairy|faeries|elves)\b/,
   'ficcao-cientifica': /\b(science fiction|ficcao cientifica|ciencia ficcion|science-fiction|life on other planets|interplanetary voyages|space warfare|time travel|robots|extraterrestrial|cyberpunk)\b/,
   suspense: /\b(thrillers?|suspense|myster(y|ies)|detective|crime|murder|investigation|policial|misterio|serial killers?|espionage|spy stories)\b/,
   terror: /\b(horror|terror|ghosts?|supernatural|paranormal|vampires|zombies|demonology|haunted)\b/,
