@@ -22,7 +22,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .bk{border:0;background:var(--card);border-radius:16px;padding:8px;box-shadow:var(--sh);text-align:left;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 .cv{aspect-ratio:2/3;border-radius:10px;overflow:hidden;display:grid;place-items:center;font:800 32px Manrope,system-ui,sans-serif;color:#fff;margin-bottom:8px}
-.cv{position:relative}.bdg{position:absolute;left:5px;top:5px;font:700 10px/1 Manrope,system-ui,sans-serif;padding:4px 7px;border-radius:99px;background:rgba(10,14,12,.72);color:#fff;letter-spacing:0}.bdg.lo{top:auto;bottom:5px;background:#e0a526;color:#17211c}
+.cv{position:relative}
+.sec{border-top:1px solid var(--line);margin-top:16px}.sum{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:14px 0 6px;font-weight:800;font-size:14px;text-align:left;min-height:44px}
+.sum .ba{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.sum i{font-style:normal;color:var(--mute);font-size:20px;line-height:1;transition:transform .15s}.sum[aria-expanded="true"] i{transform:rotate(90deg)}
+.secb{padding-bottom:4px}.secb>label:first-child{margin-top:6px}.bdg{position:absolute;left:5px;top:5px;font:700 10px/1 Manrope,system-ui,sans-serif;padding:4px 7px;border-radius:99px;background:rgba(10,14,12,.72);color:#fff;letter-spacing:0}.bdg.lo{top:auto;bottom:5px;background:#e0a526;color:#17211c}
 #off{position:fixed;left:0;right:0;top:0;z-index:25;background:#5b4a14;color:#fff;font-size:12px;text-align:center;padding:calc(6px + env(safe-area-inset-top,0px)) 12px 6px}
 .cv img{width:100%;height:100%;object-fit:cover}
 .bt{font-weight:700;font-size:12px;line-height:1.25}.ba{font-size:11px;color:var(--mute)}
@@ -127,6 +130,8 @@ Object.assign(DICT.en,{"Hoje: {a} de {b} pág.": "Today: {a} of {b} pages", "Met
 Object.assign(DICT.es,{"Hoje: {a} de {b} pág.": "Hoy: {a} de {b} pág.", "Meta de hoje batida!": "¡Meta de hoy cumplida!", "Livro terminado!": "¡Libro terminado!"});
 Object.assign(DICT.en,{"Editar livro": "Edit book", "Salvar alterações": "Save changes", "Remover capa": "Remove cover", "Hoje": "Today", "Ontem": "Yesterday", "Recentes": "Recent", "Nota": "Rating", "Ordenar": "Sort", "Sem conexão. Suas mudanças serão enviadas quando voltar.": "Offline. Your changes will sync when you’re back online."});
 Object.assign(DICT.es,{"Editar livro": "Editar libro", "Salvar alterações": "Guardar cambios", "Remover capa": "Quitar portada", "Hoje": "Hoy", "Ontem": "Ayer", "Recentes": "Recientes", "Nota": "Nota", "Ordenar": "Ordenar", "Sem conexão. Suas mudanças serão enviadas quando voltar.": "Sin conexión. Tus cambios se enviarán al volver."});
+Object.assign(DICT.en,{"Histórico de leitura": "Reading history"});
+Object.assign(DICT.es,{"Histórico de leitura": "Historial de lectura"});
 const tr=(k,p)=>{let s=(DICT[LG]||{})[k]||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
 const WD=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(LG,{weekday:'narrow'}));
 document.documentElement.lang=LG;auth.useDeviceLanguage();
@@ -135,7 +140,8 @@ const IC=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke=
 const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'),tr('Físico')],
   e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
   a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
-let libSort=localStorage.getItem('xiloSort')||'recent',logDay=0,pgDraft=null;
+const tm=n=>n===0?tr('Ainda não lido'):n===1?tr('Lido 1 vez'):tr('Lido {n} vezes',{n});
+let secOpen={},libSort=localStorage.getItem('xiloSort')||'recent',logDay=0,pgDraft=null;
 let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null;
 let synced={b:{},s:{},u:'',n:{}},chain=Promise.resolve();
 const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.style.background=ok?'var(--g)':'#c0392b';m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
@@ -271,7 +277,7 @@ function viewWeek(){
   <div class="bars">${w.map((v,i)=>`<div class="${i===td?'hi':''}">${v||''}<span style="height:${Math.round(v/mx*70)}px"></span>${L[i]}</div>`).join('')}</div>
   <h3>${tr('Lendo agora')}</h3>${rd.length?rd.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('Página {a} de {b}',{a:b.page,b:b.pages})}${eta(b)?' · '+eta(b):''}</div><div class="pb"><i style="width:${pct(b)}%"></i></div></div><b>${pct(b)}%</b></button>`).join(''):'<p class="empty">'+tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')+'</p>'}
   <h3>${tr('Semanas anteriores')}</h3><div class="bars">${past.map((v,i)=>`<div class="${i===5?'hi':''}">${v}<span style="height:${Math.round(v/pm*70)}px"></span></div>`).join('')}</div>
-  <button class="lnk" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button>`}
+`}
 function libGrid(){const q=nz(libQ);
   const L=S.books.filter(b=>(!filt||b.fmts.includes(filt))&&(!q||nz(b.title+' '+b.author).includes(q)));
   const SO={want:1,reading:0,read:2,dropped:3},c=(x,y)=>nz(x).localeCompare(nz(y));
@@ -395,20 +401,21 @@ function renderSheet(){
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
     <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`;return}
   const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
-  const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);setTimeout(()=>{popUI=null});
+  const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);
+  const sec=(k,title,hint,body)=>`<div class="sec"><button class="sum" data-a="sec" data-v="${k}" aria-expanded="${!!secOpen[k]}"><span>${title}</span><span class="ba">${secOpen[k]?'':hint}</span><i aria-hidden="true">›</i></button>${secOpen[k]?`<div class="secb">${body()}</div>`:''}</div>`;setTimeout(()=>{popUI=null});
   el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button><button class="hrt" style="font-size:20px;color:var(--mute)" data-a="edit" aria-label="${tr('Editar livro')}">✎</button></div>
   <label>${tr('Avaliação')}</label><div class="stars">${[1,2,3,4,5].map(i=>`<button data-a="rate" data-v="${i}" class="${i<=b.rating?'y':''}${popUI==='r'+i?' pop':''}" aria-label="${i}/5">★</button>`).join('')}</div>
   <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr(b.status==='read'?'Reler':'Lendo')],['read',tr('Lido')],['dropped',tr('Abandonado')]].map(s=>`<button data-a="st" data-v="${s[0]}" class="${b.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
   ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${pgDraft??b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>
   <div class="chips" style="margin:8px 0 0">${[0,1].map(i=>`<button class="chip ${logDay===i?'on':''}" data-a="lday" data-v="${i}" aria-pressed="${logDay===i}">${tr(i?'Ontem':'Hoje')}</button>`).join('')}</div>${eta(b)?`<p class="ba" style="margin:6px 0 0">${eta(b)}</p>`:''}`:''}
   ${b.status==='dropped'?`<p class="ba" style="margin:10px 0 0">${tr('Parou na página {a} de {b}',{a:b.page,b:b.pages})}</p>`:''}
-  ${b.reads.length?`<label>${tr('Leituras')}</label>${b.reads.map((r,i)=>`<div class="rd"><span>${tr('Início')}<input type="date" data-a="rd" data-i="${i}" data-k="s" value="${r.s}" max="${today()}"></span><span>${r.x?`${tr('Fim')}<em>${tr('Abandonado em {d}',{d:fd(r.x)})}</em>`:r.f?`${tr('Fim')}${r.f.length===4?' ('+r.f+')':''}<input type="date" data-a="rd" data-i="${i}" data-k="f" value="${r.f.length===10?r.f:''}" max="${today()}">`:`${tr('Fim')}<em>${tr('em andamento')}</em>`}</span></div>`).join('')}`:''}
-  <label>${tr('Vezes lido')}</label><div style="display:flex;align-items:center;gap:10px"><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="-" aria-label="−" ${b.prev?'':'disabled'}>−</button><b style="flex:1;text-align:center">${(n=>n===0?tr('Ainda não lido'):n===1?tr('Lido 1 vez'):tr('Lido {n} vezes',{n}))(timesRead(b))}</b><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="+" aria-label="+">+</button></div><p class="ba" style="margin:6px 0 0">${tr('Use + para somar leituras de antes do app.')}</p>
-  <label>${tr('Notas')}</label><textarea data-a="note" placeholder="${tr('Suas impressões, citações…')}">${esc(S.notes[b.id]||'')}</textarea>
-  <label>${tr('Formatos')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="bf" data-v="${k}" class="${b.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
-  <label>${tr('Empréstimo')}</label>${b.lent?`<div class="row" style="background:var(--soft);box-shadow:none;margin:0"><div class="m"><div class="bt">${tr('Emprestado para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}</div>${b.lentAt?`<div class="ba">${tr('desde {d}',{d:fd(b.lentAt)})}</div>`:''}</div><button class="sb pr" data-a="ret">${tr('Devolvido')}</button></div>`
+  ${sec('hist',tr('Histórico de leitura'),tm(timesRead(b)),()=>`${b.reads.length?`<label>${tr('Leituras')}</label>${b.reads.map((r,i)=>`<div class="rd"><span>${tr('Início')}<input type="date" data-a="rd" data-i="${i}" data-k="s" value="${r.s}" max="${today()}"></span><span>${r.x?`${tr('Fim')}<em>${tr('Abandonado em {d}',{d:fd(r.x)})}</em>`:r.f?`${tr('Fim')}${r.f.length===4?' ('+r.f+')':''}<input type="date" data-a="rd" data-i="${i}" data-k="f" value="${r.f.length===10?r.f:''}" max="${today()}">`:`${tr('Fim')}<em>${tr('em andamento')}</em>`}</span></div>`).join('')}`:''}
+  <label>${tr('Vezes lido')}</label><div style="display:flex;align-items:center;gap:10px"><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="-" aria-label="−" ${b.prev?'':'disabled'}>−</button><b style="flex:1;text-align:center">${tm(timesRead(b))}</b><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="+" aria-label="+">+</button></div><p class="ba" style="margin:6px 0 0">${tr('Use + para somar leituras de antes do app.')}</p>`)}
+  ${sec('note',tr('Notas'),esc((S.notes[b.id]||'').slice(0,40)),()=>`<textarea data-a="note" placeholder="${tr('Suas impressões, citações…')}">${esc(S.notes[b.id]||'')}</textarea>`)}
+  ${sec('fmt',tr('Formatos'),b.fmts.map(k=>FM[k][1]).join(', '),()=>`<div class="seg">${Object.keys(FM).map(k=>`<button data-a="bf" data-v="${k}" class="${b.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>`)}
+  ${sec('lend',tr('Empréstimo'),b.lent?tr('Emprestado para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))}):'',()=>`${b.lent?`<div class="row" style="background:var(--soft);box-shadow:none;margin:0"><div class="m"><div class="bt">${tr('Emprestado para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}</div>${b.lentAt?`<div class="ba">${tr('desde {d}',{d:fd(b.lentAt)})}</div>`:''}</div><button class="sb pr" data-a="ret">${tr('Devolvido')}</button></div>`
     :`<select data-a="lendto"><option value="">${tr('Emprestar para…')}</option>${S.friends.map(f=>`<option value="${f.uid}">${esc(f.name)}</option>`).join('')}<option value="_o"${lendOther===b.id?' selected':''}>${tr('Outra pessoa…')}</option></select>
-    ${lendOther===b.id?`<div style="display:flex;gap:8px;margin-top:8px"><input id="lname" placeholder="${tr('Nome')}" autocomplete="off"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="lendo">${tr('Emprestar')}</button></div>`:''}`}
+    ${lendOther===b.id?`<div style="display:flex;gap:8px;margin-top:8px"><input id="lname" placeholder="${tr('Nome')}" autocomplete="off"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="lendo">${tr('Emprestar')}</button></div>`:''}`}`)}
   ${arm===b.id&&lp?`<p class="ba" style="margin:18px 0 0;text-align:center">${tr('As {n} páginas lidas deste livro sairão das suas estatísticas. Para mantê-las, marque como Abandonado.',{n:lp})}</p>`:''}
   <button class="btn ghost" data-a="del"${arm===b.id?' style="color:#c0392b"':''}>${arm===b.id?(lp?tr('Excluir livro e {n} páginas',{n:lp}):tr('Toque de novo para excluir')):tr('Excluir livro')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
 function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
@@ -448,6 +455,7 @@ document.addEventListener('click',e=>{
     if(b.lentTo&&b.lentTo.uid)setDoc(loanRef(b),{title:b.title,author:b.author,cover:b.cover||''},{merge:true}).catch(fail);
     sheet=b.id;buzz(12)}
   else if(a==='lday'){logDay=+v}
+  else if(a==='sec'){secOpen[v]=!secOpen[v]}
   else if(a==='pick'){const r=draft.res[+t.dataset.i];Object.assign(draft,{title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:''});if(r.cover)cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};sheet='new'}
   else if(a==='df')draft.fmts=draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
@@ -539,7 +547,8 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   const lentOut=S.books.filter(b=>b.lent);
   return`<h1>${tr('Amigos')}</h1>
   <div class="card"><div class="prof">${av(me&&me.photo,me&&me.name,52)}<input data-a="pname" value="${esc(me?me.name:'')}" aria-label="${tr('Seu nome')}" placeholder="${tr('Seu nome')}"></div>
-  <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div></div>
+  <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div>
+  <button class="lnk" style="margin-top:14px" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button></div>
   <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
   ${sec(tr('Pedidos recebidos'),social.inc.map(r=>`<div class="row">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div></div><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join(''))}
   ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
