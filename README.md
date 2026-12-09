@@ -128,6 +128,8 @@ Registros antigos do catálogo não têm as palavras de busca (busca por autor o
 O script `tools/seed.mjs` traz edições brasileiras populares do Open Library (dados em domínio público, CC0). Só entram edições com título, autor, editora, ano, ISBN brasileiro (978-85 ou 978-65) e capa.
 1. `npm install` (instala o `firebase-admin`, usado só pelo script).
 2. `node tools/seed.mjs buscar --alvo 1500`: gera `tools/out/seed.json` e `tools/out/revisao.html` para revisar. Para tirar um livro, ponha o ISBN em `tools/out/pular.txt`.
+   - Outra fonte: `node tools/seed.mjs buscar --fonte em-alta:monthly --obras 1000` pega as obras em alta no Open Library no período (`daily`, `weekly`, `monthly`, `yearly` ou `forever`; o ranking é mundial) e fica com a edição brasileira de cada uma, quando existe.
+   - Cada busca nova guarda o `seed.json` anterior como `tools/out/seed-AAAA-MM-DD-HHMM.json`.
 3. `node tools/seed.mjs gravar`: mostra quantos são novos. `node tools/seed.mjs gravar --confirmar` grava (com `--lote 500`, no máximo 500 por vez; rode de novo para o próximo lote). Dá para gravar enquanto a busca ainda roda. Nada é sobrescrito: mesmo ISBN é pulado, e o mesmo livro cadastrado à mão sem ISBN é pulado e listado em `tools/out/conflitos.json`.
 
 4. `node tools/seed.mjs generos --confirmar`: completa o gênero dos registros importados que ainda não têm (publique antes as regras, que aceitam o campo `gen`).

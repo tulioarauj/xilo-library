@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, latinName, fromSearch, enrich, missing, rejectReason, pickIsbn, isBrazilian, toCatalogDocs, SEED_NAME } from '../tools/seedlib.mjs';
+import { classify, latinName, fromSearch, enrich, missing, rejectReason, pickIsbn, isBrazilian, toCatalogDocs, SEED_NAME, worksQuery } from '../tools/seedlib.mjs';
 
 const doc = (e = {}, x = {}) => ({
   key: '/works/OL1W', title: 'Atomic Habits', author_name: ['James Clear'], ...x,
@@ -83,4 +83,9 @@ test('fromSearch e toCatalogDocs: gênero a partir dos assuntos da obra', () => 
   assert.deepEqual(e.genres, ['autoajuda']);
   assert.deepEqual(toCatalogDocs(e, 1).rec.gen, ['autoajuda']);
   assert.equal('gen' in toCatalogDocs(fromSearch(doc()), 1).rec, false);
+});
+
+test('worksQuery: edições brasileiras das obras pedidas', () => {
+  assert.equal(worksQuery(['/works/OL1W', 'OL2W']), 'language:por AND (isbn:97885* OR isbn:97865*) AND key:(/works/OL1W OR /works/OL2W)');
+  assert.equal(worksQuery(['OL1W'], { brazilOnly: false }), 'language:por AND key:(/works/OL1W)');
 });
