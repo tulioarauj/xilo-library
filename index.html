@@ -8,7 +8,7 @@
 <meta property="og:url" content="https://xilo-library.web.app/"><meta property="og:image" content="https://xilo-library.web.app/og-image.png">
 <meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Logo do Xilo Lib">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#eef3f0">
+<link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Xilo Lib"><meta name="theme-color" content="#eef3f0">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Literata:opsz,wght@7..72,600;7..72,700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef3f0;--card:#fff;--ink:#17211c;--mute:#68736d;--line:#e4e8e5;--soft:#eef3f0;--g:#1e6a4b;--on:#fff;--bar:#cfd5d1;--sh:0 1px 2px rgba(16,24,40,.04),0 6px 18px rgba(16,24,40,.07);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -98,6 +98,10 @@ div.row{cursor:default}
 .btn:active,.chip:active,.seg button:active,.sb:active,.fab:active,nav button:active,.stars button:active{transform:scale(.94)}button.row:active,button.bk:active{transform:scale(.98)}
 .pop{animation:pop .4s ease-out}@keyframes pop{40%{transform:scale(1.45)}}}
 .today{margin-top:10px;font-size:13px}.today .pb{height:6px;margin-top:5px}
+#inst{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:460px;margin:0 auto;z-index:15;background:var(--card);border-radius:18px;box-shadow:0 10px 40px rgba(16,24,40,.25);padding:14px;display:flex;gap:12px;align-items:flex-start}
+#inst img{width:48px;height:48px;border-radius:12px;flex:none}#inst .m{flex:1;min-width:0;font-size:13px;line-height:1.45}#inst b{font-size:15px}
+#inst .x{border:0;background:none;font-size:22px;line-height:1;color:var(--mute);padding:0 2px}#inst .go{margin-top:10px;border:0;border-radius:12px;background:var(--g);color:#fff;font-weight:700;padding:9px 16px}
+#inst svg{vertical-align:-3px}
 #msg{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;padding:8px 14px;border-radius:12px;font-size:13px;z-index:20}
 .sc{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:env(safe-area-inset-bottom,0px)}
 .sc[hidden]{display:none}.sc video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -181,6 +185,8 @@ Object.assign(DICT.en,{'Adicionar livro':'Add book','Corrigir dados':'Fix detail
 Object.assign(DICT.es,{'Adicionar livro':'Añadir libro','Corrigir dados':'Corregir datos','Escolher outro livro':'Elegir otro libro','No catálogo Xilo':'En el catálogo Xilo','Nada no catálogo Xilo com essa busca.':'Nada en el catálogo Xilo con esta búsqueda.','Buscar em outras fontes ou cadastrar':'Buscar en otras fuentes o registrar','Dados de: {s}':'Datos de: {s}'});
 Object.assign(DICT.en,{'Não tenho':'Don’t own','Quando terminou?':'When did you finish?','Não lembro':'Don’t remember','Mais anos':'More years','Menos anos':'Fewer years','Ou cole o link de uma imagem':'Or paste an image link','Cole um link que comece com http:// ou https://.':'Paste a link starting with http:// or https://.','Não consegui abrir essa imagem.':'Couldn’t open this image.'});
 Object.assign(DICT.es,{'Não tenho':'No lo tengo','Quando terminou?':'¿Cuándo lo terminaste?','Não lembro':'No recuerdo','Mais anos':'Más años','Menos anos':'Menos años','Ou cole o link de uma imagem':'O pega el enlace de una imagen','Cole um link que comece com http:// ou https://.':'Pega un enlace que empiece por http:// o https://.','Não consegui abrir essa imagem.':'No pude abrir esta imagen.'});
+Object.assign(DICT.en,{'Instalar o Xilo Lib':'Install Xilo Lib','Instalar':'Install','Agora não':'Not now','Compartilhar':'Share','Tenha o app na tela inicial, em tela cheia e funcionando sem internet.':'Get the app on your home screen, full screen and working offline.','Toque em {i} Compartilhar e depois em “Adicionar à Tela de Início”.':'Tap {i} Share, then “Add to Home Screen”.','Abra este link no Safari: toque em ••• e escolha “Abrir no navegador”.':'Open this link in Safari: tap ••• and choose “Open in browser”.','Abra este link no Chrome: toque em ⋮ e escolha “Abrir no navegador”.':'Open this link in Chrome: tap ⋮ and choose “Open in browser”.','Toque em ⋮ no menu do navegador e depois em “Instalar app” ou “Adicionar à tela inicial”.':'Tap ⋮ in the browser menu, then “Install app” or “Add to Home screen”.'});
+Object.assign(DICT.es,{'Instalar o Xilo Lib':'Instalar Xilo Lib','Instalar':'Instalar','Agora não':'Ahora no','Compartilhar':'Compartir','Tenha o app na tela inicial, em tela cheia e funcionando sem internet.':'Ten la app en la pantalla de inicio, a pantalla completa y sin conexión.','Toque em {i} Compartilhar e depois em “Adicionar à Tela de Início”.':'Toca {i} Compartir y luego “Agregar a inicio”.','Abra este link no Safari: toque em ••• e escolha “Abrir no navegador”.':'Abre este enlace en Safari: toca ••• y elige “Abrir en el navegador”.','Abra este link no Chrome: toque em ⋮ e escolha “Abrir no navegador”.':'Abre este enlace en Chrome: toca ⋮ y elige “Abrir en el navegador”.','Toque em ⋮ no menu do navegador e depois em “Instalar app” ou “Adicionar à tela inicial”.':'Toca ⋮ en el menú del navegador y luego “Instalar app” o “Agregar a la pantalla principal”.'});
 let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false,lview=null,lform=null,lpq='',deleting=false,delBusy=false,delStep='',dconf='';
 let synced={b:{},s:{},u:'',n:{},l:{}},chain=Promise.resolve();
 const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.style.background=ok?'var(--g)':'#c0392b';m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
@@ -945,6 +951,25 @@ function viewFriend(){const f=fview,B=f.books;
 const netUI=()=>{const o=$('#off');o.textContent=tr('Sem conexão. Suas mudanças serão enviadas quando voltar.');o.hidden=navigator.onLine};
 addEventListener('online',netUI);addEventListener('offline',netUI);netUI();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
+// Convite para instalar o app no celular, ao abrir o link no navegador.
+// Android (Chrome, Edge, Samsung): botão que abre o pedido de instalação do sistema. iPhone/iPad: não existe esse pedido, então mostra o passo a passo do Safari.
+// Não aparece se já estiver instalado; "agora não" esconde por 7 dias.
+{const UA=navigator.userAgent,IOS=/iPhone|iPad|iPod/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1),AND=/Android/.test(UA),
+  INAPP=/FBAN|FBAV|Instagram|Line\/|TikTok|musical_ly|Twitter/i.test(UA),
+  STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+  KEY='xiloInst',later=()=>{try{return Date.now()-(+localStorage.getItem(KEY)||0)<7*864e5}catch(e){return false}};
+  let bip=null,shown=false;
+  const SHARE=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="${tr('Compartilhar')}"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/></svg>`;
+  const hide=snooze=>{const e=$('#inst');if(e)e.remove();if(snooze)try{localStorage.setItem(KEY,Date.now())}catch(x){}};
+  const show=body=>{if(shown||STANDALONE)return;shown=true;const d=document.createElement('div');d.id='inst';d.setAttribute('role','dialog');d.setAttribute('aria-label',tr('Instalar o Xilo Lib'));
+    d.innerHTML=`<img src="icon-192.png" alt=""><div class="m"><b>${tr('Instalar o Xilo Lib')}</b><div>${body}</div></div><button class="x" aria-label="${tr('Agora não')}">×</button>`;
+    d.querySelector('.x').onclick=()=>hide(1);const go=d.querySelector('.go');if(go)go.onclick=async()=>{if(!bip)return;bip.prompt();const r=await bip.userChoice.catch(()=>null);bip=null;hide(!r||r.outcome!=='accepted')};
+    document.body.appendChild(d)};
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;if(!later())show(`${tr('Tenha o app na tela inicial, em tela cheia e funcionando sem internet.')}<br><button class="go">${tr('Instalar')}</button>`)});
+  addEventListener('appinstalled',()=>hide(0));
+  if(!STANDALONE&&!later()){
+    if(IOS)setTimeout(()=>show(INAPP?tr('Abra este link no Safari: toque em ••• e escolha “Abrir no navegador”.'):tr('Toque em {i} Compartilhar e depois em “Adicionar à Tela de Início”.',{i:SHARE})),1500);
+    else if(AND)setTimeout(()=>{if(!bip)show(INAPP?tr('Abra este link no Chrome: toque em ⋮ e escolha “Abrir no navegador”.'):tr('Toque em ⋮ no menu do navegador e depois em “Instalar app” ou “Adicionar à tela inicial”.'))},4000)}}
 render();
 // Link de convite (?add=uid): guardado até o login
 {const id=new URLSearchParams(location.search).get('add');if(id){sessionStorage.setItem('xiloAdd',id);history.replaceState(null,'',location.pathname)}}
