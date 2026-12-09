@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Xilo Lib</title>
+<meta name="claude:search" content="Aplicativo de controle de leitura pessoal com três abas: semana com meta de páginas e gráfico, biblioteca com capas e filtros por formato, e listas de leitura por ano. Dá para cadastrar livros com capa, registrar páginas lidas e marcar empréstimos. Parecido com Goodreads ou StoryGraph, mas privado e salvo no aparelho.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#eef3f0">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f0;--card:#fff;--ink:#17211c;--mute:#68736d;--line:#e4e8e5;--soft:#eef3f0;--g:#1e6a4b;--on:#fff;--bar:#cfd5d1;--sh:0 1px 2px rgba(16,24,40,.04),0 6px 18px rgba(16,24,40,.07);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121715;--card:#1b2420;--ink:#eaf0ec;--mute:#93a099;--line:#27302c;--soft:#232d28;--g:#4fbf8b;--on:#0c1411;--bar:#37413c;--sh:0 0 0 1px #27302c}}
+:root[data-theme="dark"]{--bg:#121715;--card:#1b2420;--ink:#eaf0ec;--mute:#93a099;--line:#27302c;--soft:#232d28;--g:#4fbf8b;--on:#0c1411;--bar:#37413c;--sh:0 0 0 1px #27302c}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Manrope,system-ui,sans-serif}
+#app{max-width:480px;margin:0 auto;padding:22px 18px 104px}
+h1{font:800 28px/1.1 Manrope,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 18px}
+h2{font:800 20px/1.2 Manrope,system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 14px}
+h3{font-size:15px;font-weight:800;margin:24px 0 10px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.chip{border:1px solid var(--line);background:var(--card);padding:8px 15px;border-radius:99px;font-size:13px;font-weight:600}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.bk{border:0;background:var(--card);border-radius:16px;padding:8px;box-shadow:var(--sh);text-align:left;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.cv{aspect-ratio:2/3;border-radius:10px;overflow:hidden;display:grid;place-items:center;font:800 32px Manrope,system-ui,sans-serif;color:#fff;margin-bottom:8px}
+.cv img{width:100%;height:100%;object-fit:cover}
+.bt{font-weight:700;font-size:12px;line-height:1.25}.ba{font-size:11px;color:var(--mute)}
+.bk .bt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bk .ba{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm{display:flex;gap:7px;margin-top:6px}.fm i{font-style:normal;opacity:.28;line-height:0}.fm i.y{opacity:1}.fm svg{width:14px;height:14px}.seg svg{width:16px;height:16px;flex:none}
+.fab{position:fixed;right:max(18px,calc(50% - 222px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:var(--g);color:var(--on);font-size:30px;line-height:1;box-shadow:0 10px 24px rgba(30,106,75,.38)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(16,24,40,.08);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav div{max-width:480px;margin:0 auto;display:flex}
+nav button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:11px;color:var(--mute);font-weight:600}
+nav button.on{color:var(--g)}nav b{display:grid;place-items:center;height:26px;margin-bottom:2px}nav svg{width:22px;height:22px}
+.ring{display:flex;align-items:center;gap:18px;background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--sh)}
+.ring svg{flex:none}.ring p{margin:0 0 6px}
+.num{font:800 34px Manrope,system-ui,sans-serif}
+.bars{display:flex;align-items:flex-end;gap:8px;height:128px;margin-top:12px;background:var(--card);border-radius:22px;padding:16px 16px 12px;box-shadow:var(--sh)}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;font-weight:600;color:var(--mute)}
+.bars span{display:block;width:100%;background:var(--bar);border-radius:6px;min-height:4px;margin-top:3px}
+.bars .hi span{background:var(--g)}
+.row{display:flex;gap:12px;align-items:center;width:100%;border:0;background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:10px 12px;margin-bottom:8px;text-align:left}
+.row .cv{width:40px;font-size:16px;margin:0;border-radius:8px;flex:none}
+.row .m{flex:1;min-width:0}.row .bt{font-size:14px}
+.sh .row{box-shadow:none;background:var(--soft)}
+.pb{height:5px;background:var(--soft);border-radius:5px;margin-top:6px;overflow:hidden}.pb i{display:block;height:100%;background:var(--g);border-radius:5px}
+.pill{background:var(--g);color:var(--on);font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px}
+.goal{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;margin-top:6px}
+input,select{font:inherit;color:inherit;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:12px 14px;width:100%}
+input:focus,select:focus{border-color:var(--g)}
+.goal input{width:70px;padding:5px 8px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px 0 6px}
+.seg{display:flex;gap:8px}.seg button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 4px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{width:100%;border:0;background:var(--g);color:var(--on);border-radius:99px;padding:14px;font-weight:700;margin-top:18px}
+.btn:disabled{opacity:.4}.btn.ghost{background:none;color:var(--mute);margin-top:6px;font-weight:600}
+.sh{position:fixed;inset:0;background:rgba(10,14,25,.5);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sh>div{background:var(--card);width:100%;max-width:480px;max-height:92%;overflow:auto;border-radius:26px 26px 0 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom,0px))}
+.cvu{display:flex;gap:12px;align-items:center;width:100%;border:1px dashed var(--line);background:var(--soft);border-radius:14px;padding:10px;text-align:left}
+.cvu .cv{width:44px;margin:0;font-size:16px}
+.empty{color:var(--mute);padding:24px 0;text-align:center}
+.lnk{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;margin-top:26px;padding:0}
+@media(prefers-reduced-motion:no-preference){.sh>div{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}}
+#msg{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;padding:8px 14px;border-radius:12px;font-size:13px;z-index:20}
+.sc{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:env(safe-area-inset-bottom,0px)}
+.sc[hidden]{display:none}.sc video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sc .fr{position:absolute;left:10%;right:10%;top:50%;height:20%;transform:translateY(-70%);border:2px solid #fff;border-radius:16px;box-shadow:0 0 0 100vmax rgba(0,0,0,.4)}
+.sc p{position:relative;color:#fff;margin:0 24px 16px;text-align:center}
+.sc .btn{position:relative;width:auto;margin:0 0 28px;padding:12px 32px}
+</style></head><body>
+<div id="app"></div><div id="sheet"></div><div id="msg" role="alert" hidden></div>
+<div id="scanner" class="sc" hidden><video playsinline muted></video><div class="fr"></div><p></p><button class="btn" data-a="scanclose"></button></div>
+<nav><div><button data-a="tab" data-v="week"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></b>Semana</button><button data-a="tab" data-v="lib"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></b>Biblioteca</button><button data-a="tab" data-v="lists"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></b>Listas</button></div></nav>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import{getFirestore,collection,doc,getDoc,getDocs,writeBatch}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+// 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
+const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomain:"xilo-library.firebaseapp.com",projectId:"xilo-library",storageBucket:"xilo-library.firebasestorage.app",messagingSenderId:"532855880072",appId:"1:532855880072:web:3cce14ae5970884dcce23d"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const K='leitura.v1',$=s=>document.querySelector(s),NOW=new Date(),CY=NOW.getFullYear();
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const LG=(l=>['pt','en','es'].includes(l)?l:'en')(((navigator.languages||[navigator.language])[0]||'pt').slice(0,2).toLowerCase());
+const DICT={"en": {"Semana": "Week", "Biblioteca": "Library", "Listas": "Lists", "Físico": "Physical", "Ebook": "Ebook", "Audiolivro": "Audiobook", "Todos": "All", "Emprestado": "Lent out", "Não foi possível salvar. Verifique a conexão.": "Could not save. Check your connection.", "Não foi possível entrar. Tente de novo.": "Could not sign in. Try again.", "Não foi possível carregar seus dados.": "Could not load your data.", "Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.": "Sign in to keep your books and reading progress in your account and open them on any device.", "Entrar com Google": "Sign in with Google", "Buscando…": "Searching…", "{n} págs.": "{n} pages", "Nada encontrado. Preencha manualmente.": "Nothing found. Fill it in manually.", "Esta semana": "This week", "Faltam {n} páginas até domingo.": "{n} pages to go by Sunday.", "Meta da semana batida!": "Weekly goal reached!", "Meta": "Goal", "pág.": "pages", "Meta semanal de páginas": "Weekly page goal", "Lendo agora": "Reading now", "Página {a} de {b}": "Page {a} of {b}", "Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.": "No books in progress. Open one in the library and tap Reading.", "Semanas anteriores": "Past weeks", "Sair": "Sign out", "de {g} páginas": "of {g} pages", "Nenhum livro aqui ainda. Toque em + para adicionar.": "No books here yet. Tap + to add one.", "Adicionar livro": "Add book", "Listas de leitura": "Reading lists", "{a} de {b} lidos em {y}": "{a} of {b} read in {y}", "{a} lidos em {y}": "{a} read in {y}", "Lendo": "Reading", "Quero ler": "Want to read", "Lidos": "Read", "Lido": "Read", "Nada por aqui neste ano.": "Nothing here for this year.", "Carregando…": "Loading…", "Novo livro": "New book", "Buscar por título, autor ou ISBN": "Search by title, author or ISBN", "Título, autor ou ISBN": "Title, author or ISBN", "Ou preencha manualmente": "Or fill in manually", "Capa": "Cover", "Escolher uma foto": "Choose a photo", "Título": "Title", "Autor": "Author", "Páginas": "Pages", "Formatos que você tem": "Formats you own", "Status": "Status", "Adicionar à biblioteca": "Add to library", "Cancelar": "Cancel", "{n} páginas": "{n} pages", "Registrar leitura: estou na página": "Log progress: I’m on page", "Salvar": "Save", "Formatos": "Formats", "Empréstimo": "Lending", "Emprestado agora": "Lent out now", "Marcar como emprestado": "Mark as lent out", "Toque de novo para excluir": "Tap again to delete", "Excluir livro": "Delete book", "Fechar": "Close", "Autor desconhecido": "Unknown author"}, "es": {"Semana": "Semana", "Biblioteca": "Biblioteca", "Listas": "Listas", "Físico": "Físico", "Ebook": "Ebook", "Audiolivro": "Audiolibro", "Todos": "Todos", "Emprestado": "Prestado", "Não foi possível salvar. Verifique a conexão.": "No se pudo guardar. Revisa tu conexión.", "Não foi possível entrar. Tente de novo.": "No se pudo iniciar sesión. Inténtalo de nuevo.", "Não foi possível carregar seus dados.": "No se pudieron cargar tus datos.", "Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.": "Inicia sesión para guardar tus libros y lecturas en tu cuenta y abrirlos en cualquier dispositivo.", "Entrar com Google": "Iniciar sesión con Google", "Buscando…": "Buscando…", "{n} págs.": "{n} págs.", "Nada encontrado. Preencha manualmente.": "No se encontró nada. Complétalo a mano.", "Esta semana": "Esta semana", "Faltam {n} páginas até domingo.": "Faltan {n} páginas hasta el domingo.", "Meta da semana batida!": "¡Meta semanal cumplida!", "Meta": "Meta", "pág.": "pág.", "Meta semanal de páginas": "Meta semanal de páginas", "Lendo agora": "Leyendo ahora", "Página {a} de {b}": "Página {a} de {b}", "Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.": "Ningún libro en lectura. Abre uno en la biblioteca y toca Leyendo.", "Semanas anteriores": "Semanas anteriores", "Sair": "Salir", "de {g} páginas": "de {g} páginas", "Nenhum livro aqui ainda. Toque em + para adicionar.": "Aún no hay libros. Toca + para añadir uno.", "Adicionar livro": "Añadir libro", "Listas de leitura": "Listas de lectura", "{a} de {b} lidos em {y}": "{a} de {b} leídos en {y}", "{a} lidos em {y}": "{a} leídos en {y}", "Lendo": "Leyendo", "Quero ler": "Quiero leer", "Lidos": "Leídos", "Lido": "Leído", "Nada por aqui neste ano.": "Nada por aquí este año.", "Carregando…": "Cargando…", "Novo livro": "Nuevo libro", "Buscar por título, autor ou ISBN": "Buscar por título, autor o ISBN", "Título, autor ou ISBN": "Título, autor o ISBN", "Ou preencha manualmente": "O rellénalo a mano", "Capa": "Portada", "Escolher uma foto": "Elegir una foto", "Título": "Título", "Autor": "Autor", "Páginas": "Páginas", "Formatos que você tem": "Formatos que tienes", "Status": "Estado", "Adicionar à biblioteca": "Añadir a la biblioteca", "Cancelar": "Cancelar", "{n} páginas": "{n} páginas", "Registrar leitura: estou na página": "Registrar lectura: estoy en la página", "Salvar": "Guardar", "Formatos": "Formatos", "Empréstimo": "Préstamo", "Emprestado agora": "Prestado ahora", "Marcar como emprestado": "Marcar como prestado", "Toque de novo para excluir": "Toca de nuevo para eliminar", "Excluir livro": "Eliminar libro", "Fechar": "Cerrar", "Autor desconhecido": "Autor desconocido"}};
+Object.assign(DICT.en,{'Escanear código de barras':'Scan barcode','Aponte a câmera para o código de barras do livro.':'Point the camera at the book’s barcode.','Permita o acesso à câmera para escanear.':'Allow camera access to scan.','Não foi possível abrir a câmera.':'Could not open the camera.'});
+Object.assign(DICT.es,{'Escanear código de barras':'Escanear código de barras','Aponte a câmera para o código de barras do livro.':'Apunta la cámara al código de barras del libro.','Permita o acesso à câmera para escanear.':'Permite el acceso a la cámara para escanear.','Não foi possível abrir a câmera.':'No se pudo abrir la cámara.'});
+const tr=(k,p)=>{let s=(DICT[LG]||{})[k]||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
+const WD=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(LG,{weekday:'narrow'}));
+document.documentElement.lang=LG;auth.useDeviceLanguage();
+document.querySelectorAll('nav button').forEach(b=>{b.lastChild.textContent=tr({week:'Semana',lib:'Biblioteca',lists:'Listas'}[b.dataset.v])});
+const IC=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'),tr('Físico')],
+  e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
+  a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
+let S={books:[],sessions:[],goal:350,nid:100},user=null,ready=false,tab='lib',filt='all',year=CY,sheet=null,draft=null,arm=null;
+let synced={b:{},s:{},g:350},chain=Promise.resolve();
+const msg=t=>{const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
+const uref=(...p)=>p.length?doc(db,'users',user.uid,...p):doc(db,'users',user.uid);
+async function loadAll(){
+  const[gb,gs,gd]=await Promise.all([getDocs(collection(db,'users',user.uid,'books')),getDocs(collection(db,'users',user.uid,'sessions')),getDoc(uref())]);
+  S.books=gb.docs.map(d=>d.data()).sort((a,b)=>b.id-a.id);S.sessions=gs.docs.map(d=>d.data());
+  S.goal=(gd.exists()&&gd.data().goal)||350;S.nid=Math.max(100,...S.books.map(b=>b.id));
+  synced={b:Object.fromEntries(S.books.map(b=>[b.id,JSON.stringify(b)])),s:Object.fromEntries(S.sessions.map(x=>[x.id,1])),g:S.goal}}
+function save(){chain=chain.then(async()=>{if(!user)return;try{
+  const ops=[],ids=new Set(S.books.map(b=>String(b.id)));
+  for(const b of S.books){const j=JSON.stringify(b);if(synced.b[b.id]!==j){ops.push(w=>w.set(uref('books',String(b.id)),b));synced.b[b.id]=j}}
+  for(const id in synced.b)if(!ids.has(id)){ops.push(w=>w.delete(uref('books',id)));delete synced.b[id]}
+  for(const x of S.sessions)if(x.id&&!synced.s[x.id]){ops.push(w=>w.set(uref('sessions',x.id),x));synced.s[x.id]=1}
+  if(S.goal!==synced.g){ops.push(w=>w.set(uref(),{goal:S.goal},{merge:true}));synced.g=S.goal}
+  for(let i=0;i<ops.length;i+=400){const w=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(w));await w.commit()}
+}catch(e){console.error(e);synced={b:{},s:{},g:null};msg(tr('Não foi possível salvar. Verifique a conexão.'))}})}
+async function login(){const p=new GoogleAuthProvider();try{await signInWithPopup(auth,p)}catch(e){
+  if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return signInWithRedirect(auth,p);
+  if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))msg(tr('Não foi possível entrar. Tente de novo.'))}}
+const loginHTML=`<h1 style="margin-top:16vh">Xilo Lib</h1><p style="color:var(--mute);margin:0 0 22px">${tr('Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.')}</p><button class="btn" data-a="login">${tr('Entrar com Google')}</button>${firebaseConfig.apiKey.startsWith('COLE')?'<p class="empty">Falta colar a configuração do Firebase no index.html (veja o LEIA-ME).</p>':''}`;
+async function cacheCover(url){try{const r=await fetch(url,{mode:'cors',referrerPolicy:'no-referrer'});if(!r.ok)return url;const b=await r.blob();
+  return await new Promise(ok=>{const im=new Image();im.onload=()=>{if(im.width<60){ok(url);return}const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);try{ok(c.toDataURL('image/jpeg',.7))}catch(e){ok(url)}};im.onerror=()=>ok(url);im.src=URL.createObjectURL(b)})}catch(e){return url}}
+const resHTML=l=>l===undefined?'':l===null?'<p class="ba">'+tr('Buscando…')+'</p>':l.length?l.map((r,i)=>`<button class="row" data-a="pick" data-i="${i}">${r.cover?`<img src="${r.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(r.title)}" style="width:34px;height:50px;object-fit:cover;border-radius:3px">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.pages?' · '+tr('{n} págs.',{n:r.pages}):''}</div></div></button>`).join(''):'<p class="ba">'+tr('Nada encontrado. Preencha manualmente.')+'</p>';
+const olq=async(q,extra)=>{for(const f of['title,author_name,number_of_pages_median,cover_i,editions,editions.title,editions.number_of_pages_median,editions.cover_i','title,author_name,number_of_pages_median,cover_i']){try{
+  const r=await fetch('https://openlibrary.org/search.json?limit=6&fields='+f+extra+'&q='+encodeURIComponent(q));if(!r.ok)continue;const j=await r.json();
+  return(j.docs||[]).map(x=>{const e=((x.editions||{}).docs||[])[0]||{},c=e.cover_i||x.cover_i;return{title:e.title||x.title,author:(x.author_name||[])[0]||'',pages:e.number_of_pages_median||x.number_of_pages_median||0,cover:c?`https://covers.openlibrary.org/b/id/${c}-M.jpg`:''}})}catch(e){}}return[]};
+async function lookup(q){const isb=q.replace(/[\s-]/g,''),isIsbn=/^(\d{9}[\dXx]|\d{13})$/.test(isb),l=await Promise.all(isIsbn?[olq('isbn:'+isb,'')]:[olq(q,'&lang='+({pt:'por',en:'eng',es:'spa'}[LG])),olq(q,'')]),seen=new Set(),out=[];
+  for(const r of l.flat()){const k=nz(r.title)+'|'+nz(r.author);if(!r.title||seen.has(k))continue;seen.add(k);out.push(r)}return out.slice(0,10)}
+let qt;function search(q){draft.q=q;clearTimeout(qt);const box=$('#res');
+  if(q.trim().length<3||(/^[\d\s-]+$/.test(q)&&q.replace(/\D/g,'').length<10)){draft.res=undefined;box.innerHTML='';return}
+  draft.res=null;box.innerHTML=resHTML(null);
+  qt=setTimeout(async()=>{const res=await lookup(q);
+    if(draft&&draft.q===q){draft.res=res;const b=$('#res');if(b)b.innerHTML=resHTML(res)}},450)}
+const CAM=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+let stream=null,scanOn=false,zx=null;
+const isIsbnCode=c=>/^97[89]\d{10}$/.test(String(c||'').trim());
+const loadZX=()=>window.ZXing?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+function stopScan(){scanOn=false;$('#scanner').hidden=true;if(stream){stream.getTracks().forEach(x=>x.stop());stream=null}if(zx){try{zx.reset()}catch(e){}zx=null}$('#scanner video').srcObject=null}
+async function startScan(){
+  const box=$('#scanner'),v=box.querySelector('video');box.hidden=false;scanOn=true;
+  const done=c=>{if(!scanOn||!isIsbnCode(c))return;const code=String(c).trim();stopScan();draft.q=code;render();search(code)};
+  try{let det=null;try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:['ean_13']})}catch(e){}
+    if(det){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});v.srcObject=stream;await v.play();
+      const loop=async()=>{if(!scanOn)return;try{const r=await det.detect(v);if(r[0])done(r[0].rawValue)}catch(e){}if(scanOn)setTimeout(loop,200)};loop()}
+    else{await loadZX();zx=new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13]]]));
+      zx.decodeFromVideoDevice(undefined,v,r=>{if(r)done(r.getText())})}
+  }catch(e){stopScan();msg(tr(e&&e.name==='NotAllowedError'?'Permita o acesso à câmera para escanear.':'Não foi possível abrir a câmera.'))}}
+$('#scanner p').textContent=tr('Aponte a câmera para o código de barras do livro.');$('#scanner .btn').textContent=tr('Cancelar');
+const byId=id=>S.books.find(b=>b.id==id);
+const ph=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return{bg:`linear-gradient(150deg,hsl(${h} 45% 38%),hsl(${(h+50)%360} 50% 24%))`,ch:(t[0]||'?').toUpperCase()}};
+function cover(b){if(b.cover)return`<div class="cv"><img src="${b.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(b.title)}"></div>`;
+  const p=ph(b.title);return`<div class="cv" style="background:${p.bg}">${esc(p.ch)}</div>`}
+document.addEventListener('error',e=>{const i=e.target;if(!i||i.tagName!=='IMG'||!i.dataset.t)return;const p=i.parentElement;if(p.classList.contains('cv')){const q=ph(i.dataset.t);p.style.background=q.bg;p.textContent=q.ch}else i.style.visibility='hidden'},true);
+const fmts=b=>`<div class="fm">${Object.keys(FM).map(k=>`<i class="${b.fmts.includes(k)?'y':''}" title="${FM[k][1]}">${FM[k][0]}</i>`).join(' ')}</div>`;
+const pct=b=>b.pages?Math.round(100*b.page/b.pages):0;
+function weekSums(off){const m=monday(NOW);m.setDate(m.getDate()-7*off);const a=[0,0,0,0,0,0,0];
+  S.sessions.forEach(s=>{const i=Math.round((new Date(s.d+'T00:00:00')-m)/864e5);if(i>=0&&i<7)a[i]+=s.p});return a}
+function viewWeek(){
+  const w=weekSums(0),tot=w.reduce((a,b)=>a+b,0),g=S.goal,C=2*Math.PI*52,rem=g-tot,td=(NOW.getDay()+6)%7;
+  const mx=Math.max(g/7*1.5,...w),L=WD;
+  const past=[5,4,3,2,1,0].map(o=>weekSums(o).reduce((a,b)=>a+b,0)),pm=Math.max(g,...past);
+  const rd=S.books.filter(b=>b.status==='reading');
+  return`<h1>${tr('Esta semana')}</h1>
+  <div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(1,tot/g))}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="700" font-size="30" fill="currentColor">${tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--mute)">${tr('de {g} páginas',{g})}</text></svg>
+  <div><p><b>${rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!')}</b></p><div class="goal">${tr('Meta')} <input type="number" min="10" step="10" value="${g}" data-a="goal" aria-label="${tr('Meta semanal de páginas')}"> ${tr('pág.')}</div></div></div>
+  <div class="bars">${w.map((v,i)=>`<div class="${i===td?'hi':''}">${v||''}<span style="height:${Math.round(v/mx*70)}px"></span>${L[i]}</div>`).join('')}</div>
+  <h3>${tr('Lendo agora')}</h3>${rd.length?rd.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('Página {a} de {b}',{a:b.page,b:b.pages})}</div><div class="pb"><i style="width:${pct(b)}%"></i></div></div><b>${pct(b)}%</b></button>`).join(''):'<p class="empty">'+tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')+'</p>'}
+  <h3>${tr('Semanas anteriores')}</h3><div class="bars">${past.map((v,i)=>`<div class="${i===5?'hi':''}">${v}<span style="height:${Math.round(v/pm*70)}px"></span></div>`).join('')}</div>
+  <button class="lnk" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button>`}
+function viewLib(){
+  const F=[['all',tr('Todos')],['p',FM.p[1]],['e',FM.e[1]],['a',FM.a[1]],['lent',tr('Emprestado')]];
+  const L=S.books.filter(b=>filt==='all'||(filt==='lent'?b.lent:b.fmts.includes(filt)));
+  return`<h1>${tr('Biblioteca')}</h1><div class="chips">${F.map(f=>`<button class="chip ${filt===f[0]?'on':''}" data-a="filt" data-v="${f[0]}">${f[1]}</button>`).join('')}</div>
+  ${L.length?`<div class="grid">${L.map(b=>`<button class="bk" data-a="open" data-id="${b.id}">${cover(b)}<div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}</button>`).join('')}</div>`:'<p class="empty">'+tr('Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>'}
+  <button class="fab" data-a="new" aria-label="${tr('Adicionar livro')}">+</button>`}
+function viewLists(){
+  const ys=[...new Set([CY-1,CY,CY+1,...S.books.filter(b=>b.status==='read').map(b=>b.year)])].sort();
+  const cur=year===CY,read=S.books.filter(b=>b.status==='read'&&b.year===year),rd=cur?S.books.filter(b=>b.status==='reading'):[],wt=cur?S.books.filter(b=>b.status==='want'):[];
+  const sec=(t,l,r)=>l.length?`<h3>${t}</h3>${l.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${r(b)}</button>`).join('')}`:'';
+  return`<h1>${tr('Listas de leitura')}</h1><div class="chips">${ys.map(y=>`<button class="chip ${y===year?'on':''}" data-a="year" data-v="${y}">${y}</button>`).join('')}</div>
+  <h2>${cur?tr('{a} de {b} lidos em {y}',{a:read.length,b:read.length+rd.length+wt.length,y:year}):tr('{a} lidos em {y}',{a:read.length,y:year})}</h2>
+  ${sec(tr('Lendo'),rd,b=>`<span class="pill">${b.page}/${b.pages}</span>`)}${sec(tr('Quero ler'),wt,()=>'')}${sec(tr('Lidos'),read,()=>'')}
+  ${read.length+rd.length+wt.length?'':'<p class="empty">'+tr('Nada por aqui neste ano.')+'</p>'}`}
+function render(){
+  $('nav').hidden=!user;
+  if(!ready){$('#app').innerHTML='<p class="empty">'+tr('Carregando…')+'</p>';return}
+  if(!user){$('#sheet').innerHTML='';$('#app').innerHTML=loginHTML;return}
+  $('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():viewLists();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));renderSheet()}
+function renderSheet(){
+  const el=$('#sheet');if(!sheet){el.innerHTML='';return}
+  if(sheet==='new'){const d=draft;
+    el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Novo livro')}</h2>
+    <label style="margin-top:0">${tr('Buscar por título, autor ou ISBN')}</label><div style="display:flex;gap:8px"><input data-a="q" placeholder="${tr('Título, autor ou ISBN')}" value="${esc(d.q||'')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scan" aria-label="${tr('Escanear código de barras')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg></button>`:''}</div><div id="res">${resHTML(d.res)}</div><label>${tr('Ou preencha manualmente')}</label>
+    <label class="cvu" style="margin:0"><span class="cv" style="${d.cover?'':'background:var(--line)'}">${d.cover?`<img src="${d.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title||'?')}">`:'▣'}</span><span><b>${tr('Capa')}</b><br><span class="ba">${tr('Escolher uma foto')}</span></span><input type="file" accept="image/*" data-a="file" hidden></label>
+    <label>${tr('Título')}</label><input data-f="title" value="${esc(d.title)}"><label>${tr('Autor')}</label><input data-f="author" value="${esc(d.author)}">
+    <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
+    <label>${tr('Formatos que você tem')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
+    <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
+    <button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Adicionar à biblioteca')}</button><button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
+  const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
+  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div></div>
+  <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')],['read',tr('Lido')]].map(s=>`<button data-a="st" data-v="${s[0]}" class="${b.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
+  ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>`:''}
+  <label>${tr('Formatos')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="bf" data-v="${k}" class="${b.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
+  <label>${tr('Empréstimo')}</label><div class="seg"><button data-a="lent" class="${b.lent?'on':''}">${b.lent?tr('Emprestado agora'):tr('Marcar como emprestado')}</button></div>
+  <button class="btn ghost" data-a="del">${arm===b.id?tr('Toque de novo para excluir'):tr('Excluir livro')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
+  if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
+  else if(a==='close2'){sheet=null;arm=null}
+  else if(a==='file'||a==='goal')return;
+  else if(e.target.tagName==='INPUT')return;
+  else if(a==='login'){login();return}
+  else if(a==='logout'){signOut(auth);return}
+  else if(a==='scan'){startScan();return}
+  else if(a==='scanclose'){stopScan();return}
+  else if(a==='tab')tab=v;
+  else if(a==='filt')filt=v;
+  else if(a==='year')year=+v;
+  else if(a==='open'){sheet=+t.dataset.id;arm=null}
+  else if(a==='pick'){const r=draft.res[+t.dataset.i];Object.assign(draft,{title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:''});if(r.cover)cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
+  else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};sheet='new'}
+  else if(a==='df')draft.fmts=draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
+  else if(a==='ds')draft.status=v;
+  else if(a==='add'){const id=++S.nid,pg=+draft.pages;S.books.unshift({id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0});save();sheet=null;tab='lib';filt='all'}
+  else{const b=byId(sheet);if(!b)return;
+    if(a==='st'){b.status=v;if(v==='read'){b.page=b.pages;b.year=CY}else{b.year=0;if(v==='want')b.page=0}arm=null}
+    else if(a==='log'){const n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:'s'+Date.now(),d:dk(NOW),p:d,b:b.id});b.page=n;if(n>=b.pages){b.status='read';b.year=CY}}
+    else if(a==='bf')b.fmts=b.fmts.includes(v)?b.fmts.filter(x=>x!==v):[...b.fmts,v];
+    else if(a==='lent')b.lent=!b.lent;
+    else if(a==='del'){if(arm===b.id){S.books=S.books.filter(x=>x!==b);sheet=null;arm=null}else arm=b.id}
+    save()}
+  render()});
+document.addEventListener('input',e=>{if(e.target.dataset.a==='q'){search(e.target.value);return}
+  const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
+  if(t.dataset.a==='goal'){S.goal=Math.max(10,+t.value||350);save();render()}});
+const nz=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+render();
+onAuthStateChanged(auth,async u=>{user=u;if(u){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else S={books:[],sessions:[],goal:350,nid:100};ready=true;tab='lib';sheet=null;render()});
+</script></body></html>

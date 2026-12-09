@@ -1,0 +1,42 @@
+# Xilo Lib (Firebase + Google)
+
+Arquivos: `index.html` (o app), `firestore.rules` (segurança do banco) e `firebase.json` (hospedagem). Mantenha os três na mesma pasta. O plano gratuito (Spark) do Firebase é suficiente.
+
+## 1. Criar o projeto
+1. Acesse https://console.firebase.google.com e clique em **Adicionar projeto**. Pode desativar o Google Analytics.
+
+## 2. Ativar o login com Google
+1. **Build > Authentication > Vamos começar**.
+2. Aba **Sign-in method > Google > Ativar**. Escolha seu e-mail como e-mail de suporte e salve.
+
+## 3. Criar o banco de dados
+1. **Build > Firestore Database > Criar banco de dados**.
+2. Escolha uma região (por exemplo `southamerica-east1`, São Paulo) e o **modo de produção**.
+3. Aba **Regras**: apague o conteúdo, cole o de `firestore.rules` e clique em **Publicar**. Sem isso ninguém consegue salvar. Com isso, cada pessoa só enxerga os próprios dados.
+
+## 3b. Colar a configuração no app
+1. **Configurações do projeto (engrenagem) > Seus apps > ícone web `</>`**. Dê um nome e registre o app (sem Hosting por enquanto).
+2. Copie os valores de `firebaseConfig` e substitua a linha `const firebaseConfig={...}` no início do script do `index.html` (`apiKey`, `authDomain`, `projectId`, `appId`). Essa chave pode ficar no código. A segurança vem das regras do passo 3.
+
+## 4. Publicar (Firebase Hosting)
+No computador, com Node.js instalado, dentro da pasta dos arquivos:
+
+```
+npm install -g firebase-tools
+firebase login
+firebase use --add      # escolha o seu projeto
+firebase deploy
+```
+
+O endereço será `https://SEU-PROJETO.web.app`. Esse domínio já vem autorizado para o login Google.
+Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o domínio em **Authentication > Settings > Domínios autorizados**.
+
+## Como usar
+- **+ > Buscar livro**: digite o título, o autor ou o ISBN, ou toque em 📷 para escanear o código de barras (a câmera exige o site em HTTPS, como no Firebase Hosting), escolha o resultado e título, autor, páginas e capa são preenchidos.
+- O app segue o idioma do sistema (português, inglês ou espanhol) e abre na Biblioteca.
+- Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
+
+## Observações
+- A busca usa Google Livros (em português) e Open Library, ambos sem chave, mas nem todo livro em português tem páginas ou capa. Dá para editar à mão.
+- Capas enviadas por foto são reduzidas e guardadas no próprio banco. Capas do Open Library são só um link.
+- Os dados são carregados ao entrar. Se editar em dois aparelhos ao mesmo tempo, recarregue a página para ver as mudanças.
