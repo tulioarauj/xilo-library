@@ -44,6 +44,47 @@ service cloud.firestore {
       allow delete: if signedIn() && (me() == resource.data.from || me() == resource.data.to);
     }
 
+    // Admins: documento admins/{uid} criado à mão no console do Firebase (o app não consegue gravar aqui)
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(me()));
+    }
+    match /admins/{uid} {
+      allow get: if signedIn() && me() == uid;
+    }
+
+    // Catálogo compartilhado: um registro por livro. Capa só http(s) ou imagem embutida, até ~300 KB.
+    function catOk(d) {
+      return d.keys().hasOnly(['title', 'author', 'pages', 'cover', 'isbn', 't', 'by', 'byName', 'at', 'v'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 300
+        && d.author is string && d.author.size() <= 200
+        && d.pages is int && d.pages >= 0 && d.pages <= 20000
+        && d.cover is string && d.cover.size() <= 300000
+        && (d.cover == '' || d.cover.matches('^(https?://|data:image/)[^"\'<> ]*$'))
+        && d.t is string && d.v is int;
+    }
+    match /catalog/{cid} {
+      allow read: if signedIn();
+      // Qualquer pessoa cadastra um livro novo e fica como dona do registro
+      allow create: if signedIn() && request.resource.data.by == me()
+        && request.resource.data.v == 1 && catOk(request.resource.data);
+      // Só a dona do registro ou um admin altera; a versão sobe de 1 em 1
+      allow update: if (signedIn() && resource.data.by == me() || isAdmin())
+        && request.resource.data.by == resource.data.by
+        && request.resource.data.v == resource.data.v + 1
+        && catOk(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Sugestões de correção: id = {cid}_{quem sugere}. Vão para a dona do registro (owner) ou um admin aprovar.
+    match /catEdits/{eid} {
+      allow read: if signedIn() && (resource.data.by == me() || resource.data.owner == me() || isAdmin());
+      allow create, update: if signedIn()
+        && request.resource.data.by == me()
+        && eid == request.resource.data.cid + '_' + me()
+        && request.resource.data.owner == get(/databases/$(database)/documents/catalog/$(request.resource.data.cid)).data.by;
+      allow delete: if signedIn() && (resource.data.by == me() || resource.data.owner == me() || isAdmin());
+    }
+
     // Empréstimos para amigos: só o dono registra; o amigo só lê. id = {dono}_{livro}
     match /loans/{lid} {
       allow read: if signedIn() && (me() == resource.data.owner || me() == resource.data.borrower);

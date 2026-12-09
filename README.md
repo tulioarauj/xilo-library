@@ -41,13 +41,22 @@ Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o dom�
 - **Biblioteca** tem busca por título ou autor e filtro por formato (físico, ebook, audiolivro).
 - **Amigos**: adicione por nome, e-mail (busca exata) ou QR code / link de convite. O pedido precisa ser aceito. Amigos veem sua biblioteca, o que você está lendo, o que leu e suas estrelas. Notas pessoais, sessões e metas continuam privadas.
 - **Empréstimo**: na ficha do livro, escolha um amigo (ou "Outra pessoa…" e digite o nome). O amigo vê o livro em "Emprestados para mim". Toque em **Devolvido** quando voltar.
-- Para corrigir título, autor, páginas ou capa, toque em ✎ na ficha do livro.
+- **Catálogo compartilhado**: cada livro é cadastrado uma vez e fica disponível para todos. A busca mostra primeiro os livros do catálogo ("no catálogo Xilo"), depois os do Open Library. Quem cadastra um livro vira dono do registro. Cada pessoa guarda uma cópia dos dados no próprio livro, para abrir sem internet.
+- Para corrigir título, autor, páginas ou capa, toque em ✎ na ficha do livro. A mudança vale na hora para você. Se você é dono do registro (ou admin), vale para todos; se não, vira uma sugestão que o dono ou um admin aprova em **Amigos > Correções no catálogo**. As correções aprovadas chegam aos outros aparelhos em até um dia.
 - Esqueceu de registrar? Ao salvar a página, escolha **Ontem** em vez de **Hoje**.
 - Funciona sem internet depois do primeiro acesso: as mudanças ficam no aparelho e são enviadas quando a conexão volta.
 - O app segue o idioma do sistema (português, inglês ou espanhol) e abre na Biblioteca.
 - Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
 
+## Admin do catálogo
+Admins aprovam ou alteram qualquer registro do catálogo. Para virar admin:
+1. No console do Firebase, abra **Authentication > Users** e copie o seu **User UID**.
+2. Em **Firestore Database > Data**, crie a coleção `admins` com um documento cujo ID é esse UID (pode ficar sem campos).
+3. Feche e abra o app.
+
+O app não consegue criar nem apagar admins: só o console faz isso.
+
 ## Observações
 - A busca usa o Open Library (sem chave), priorizando edições no idioma do sistema, mas nem todo livro em português tem páginas ou capa. Dá para editar à mão.
-- Capas enviadas por foto são reduzidas e guardadas no próprio banco. Capas do Open Library são só um link.
+- Capas enviadas por foto são reduzidas e guardadas no próprio banco, e também vão para o catálogo compartilhado (ficam visíveis para todos). Capas do Open Library são só um link.
 - Os dados são carregados ao entrar. Se editar em dois aparelhos ao mesmo tempo, recarregue a página para ver as mudanças.
