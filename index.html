@@ -81,7 +81,11 @@ label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px
 .two{display:flex;gap:8px;margin-top:12px}.two .btn{margin:0;padding:11px;font-size:13px}
 div.row{cursor:default}
 .lnk{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;margin-top:26px;padding:0}
-@media(prefers-reduced-motion:no-preference){.sh>div{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}}
+@media(prefers-reduced-motion:no-preference){.sh>div{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}
+.btn,.chip,.seg button,.sb,.stars button,.hrt,.fab,nav button,button.row,button.bk{transition:transform .12s ease}
+.btn:active,.chip:active,.seg button:active,.sb:active,.fab:active,nav button:active,.stars button:active{transform:scale(.94)}button.row:active,button.bk:active{transform:scale(.98)}
+.pop{animation:pop .4s ease-out}@keyframes pop{40%{transform:scale(1.45)}}}
+.today{margin-top:10px;font-size:13px}.today .pb{height:6px;margin-top:5px}
 #msg{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;padding:8px 14px;border-radius:12px;font-size:13px;z-index:20}
 .sc{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:env(safe-area-inset-bottom,0px)}
 .sc[hidden]{display:none}.sc video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -117,6 +121,8 @@ Object.assign(DICT.en,{"Estatísticas": "Stats", "Tudo": "All time", "Calendári
 Object.assign(DICT.es,{"Estatísticas": "Estadísticas", "Tudo": "Todo", "Calendário de leitura": "Calendario de lectura", "{n} dias seguidos": "{n} días seguidos", "1 dia seguido": "1 día seguido", "Recorde: {n} dias": "Récord: {n} días", "Dias com leitura: {n}": "Días con lectura: {n}", "Páginas por mês": "Páginas por mes", "Ritmo da meta": "Ritmo de la meta", "No ritmo da meta": "Al ritmo de la meta", "Adiantado em 1 livro": "1 libro adelantado", "Adiantado em {n} livros": "{n} libros adelantado", "Atrasado em 1 livro": "1 libro atrasado", "Atrasado em {n} livros": "{n} libros atrasado", "Defina uma meta de livros para ver o ritmo.": "Define una meta de libros para ver tu ritmo.", "Ideal": "Ideal", "Você": "Tú", "Sessões de leitura": "Sesiones de lectura", "Editar sessões muda só as estatísticas, não a página do livro.": "Editar sesiones solo cambia tus estadísticas, no la página del libro.", "Nenhuma sessão registrada.": "No hay sesiones registradas.", "Toque de novo": "Toca de nuevo", "Excluir": "Eliminar", "Todos os tempos": "Todos los tiempos", "Livros lidos": "Libros leídos", "Leituras terminadas": "Lecturas terminadas", "Autores": "Autores", "Páginas por ano": "Páginas por año", "Maior sequência": "Racha más larga", "{n} dias": "{n} días", "Ver sessões de leitura": "Ver sesiones de lectura", "Menos": "Menos", "Mais": "Más"});
 Object.assign(DICT.en,{"Amigos": "Friends", "Seu nome": "Your name", "Meu QR code": "My QR code", "Compartilhar convite": "Share invite", "Adicionar amigo": "Add friend", "Nome ou e-mail": "Name or email", "Escanear QR code": "Scan QR code", "Aponte a câmera para o QR code do amigo.": "Point the camera at your friend’s QR code.", "Ninguém encontrado.": "No one found.", "Adicionar": "Add", "Pedido enviado": "Request sent", "Aceitar": "Accept", "Recusar": "Decline", "Já são amigos": "Friends", "Pedidos recebidos": "Friend requests", "Pedidos enviados": "Sent requests", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "You have no friends yet. Send your QR code or invite link.", "Emprestados para mim": "Borrowed by me", "Emprestei": "Lent out", "de {n}": "from {n}", "para {n}": "to {n}", "desde {d}": "since {d}", "Voltar": "Back", "Desfazer amizade": "Remove friend", "Toque de novo para desfazer": "Tap again to remove", "Emprestados para você": "Lent to you", "Lidos em {y}": "Read in {y}", "Nada para mostrar.": "Nothing to show.", "Emprestar para…": "Lend to…", "Outra pessoa…": "Someone else…", "Nome": "Name", "Emprestar": "Lend", "Emprestado para {n}": "Lent to {n}", "alguém": "someone", "Devolvido": "Returned", "Link copiado.": "Link copied.", "Vamos ser amigos no Xilo Lib!": "Let’s be friends on Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Show this code for a friend to scan, or send the link.", "Não foi possível concluir. Tente de novo.": "Could not complete that. Try again.", "Amigo adicionado!": "Friend added!", "Cancelar pedido": "Cancel request"});
 Object.assign(DICT.es,{"Amigos": "Amigos", "Seu nome": "Tu nombre", "Meu QR code": "Mi código QR", "Compartilhar convite": "Compartir invitación", "Adicionar amigo": "Añadir amigo", "Nome ou e-mail": "Nombre o correo", "Escanear QR code": "Escanear código QR", "Aponte a câmera para o QR code do amigo.": "Apunta la cámara al código QR de tu amigo.", "Ninguém encontrado.": "No se encontró a nadie.", "Adicionar": "Añadir", "Pedido enviado": "Solicitud enviada", "Aceitar": "Aceptar", "Recusar": "Rechazar", "Já são amigos": "Ya son amigos", "Pedidos recebidos": "Solicitudes recibidas", "Pedidos enviados": "Solicitudes enviadas", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "Aún no tienes amigos. Envía tu código QR o el enlace de invitación.", "Emprestados para mim": "Prestados a mí", "Emprestei": "Presté", "de {n}": "de {n}", "para {n}": "a {n}", "desde {d}": "desde {d}", "Voltar": "Volver", "Desfazer amizade": "Eliminar amistad", "Toque de novo para desfazer": "Toca de nuevo para eliminar", "Emprestados para você": "Prestados a ti", "Lidos em {y}": "Leídos en {y}", "Nada para mostrar.": "Nada que mostrar.", "Emprestar para…": "Prestar a…", "Outra pessoa…": "Otra persona…", "Nome": "Nombre", "Emprestar": "Prestar", "Emprestado para {n}": "Prestado a {n}", "alguém": "alguien", "Devolvido": "Devuelto", "Link copiado.": "Enlace copiado.", "Vamos ser amigos no Xilo Lib!": "¡Seamos amigos en Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Muestra este código para que un amigo lo escanee o envía el enlace.", "Não foi possível concluir. Tente de novo.": "No se pudo completar. Inténtalo de nuevo.", "Amigo adicionado!": "¡Amigo añadido!", "Cancelar pedido": "Cancelar solicitud"});
+Object.assign(DICT.en,{"Hoje: {a} de {b} pág.": "Today: {a} of {b} pages", "Meta de hoje batida!": "Today’s goal done!", "Livro terminado!": "Book finished!"});
+Object.assign(DICT.es,{"Hoje: {a} de {b} pág.": "Hoy: {a} de {b} pág.", "Meta de hoje batida!": "¡Meta de hoy cumplida!", "Livro terminado!": "¡Libro terminado!"});
 const tr=(k,p)=>{let s=(DICT[LG]||{})[k]||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
 const WD=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(LG,{weekday:'narrow'}));
 document.documentElement.lang=LG;auth.useDeviceLanguage();
@@ -220,14 +226,40 @@ const fmts=b=>`<div class="fm">${Object.keys(FM).map(k=>`<i class="${b.fmts.incl
 const pct=b=>b.pages?Math.round(100*b.page/b.pages):0;
 function weekSums(off){const m=monday(NOW);m.setDate(m.getDate()-7*off);const a=[0,0,0,0,0,0,0];
   S.sessions.forEach(s=>{const i=Math.round((new Date(s.d+'T00:00:00')-m)/864e5);if(i>=0&&i<7)a[i]+=s.p});return a}
+// ---------- Microinterações ----------
+const RM=matchMedia('(prefers-reduced-motion: reduce)');
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+// Anel da semana: anima do último valor visto até o atual (fica parado enquanto uma ficha está aberta)
+let ringShown=null,ringAnim=null,popUI=null;
+function animateRing(){const a=ringAnim;ringAnim=null;const c=$('#rg'),t=$('#rgn');if(!a||!c||!t)return;
+  if(RM.matches){c.style.strokeDashoffset=a.to.off;t.textContent=a.to.tot;return}
+  c.style.transition='stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)';requestAnimationFrame(()=>requestAnimationFrame(()=>{c.style.strokeDashoffset=a.to.off}));
+  const t0=performance.now(),f=a.from.tot,d=a.to.tot-f;const step=now=>{const k=Math.min(1,(now-t0)/900),e=1-Math.pow(1-k,3);t.textContent=Math.round(f+d*e);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+function confetti(){if(RM.matches)return;const c=document.createElement('canvas'),r=devicePixelRatio||1,W=innerWidth,H=innerHeight;
+  c.width=W*r;c.height=H*r;c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40';document.body.appendChild(c);
+  const x=c.getContext('2d');x.scale(r,r);const col=['#1e6a4b','#4fbf8b','#e0a526','#d64545','#3b82f6','#a855f7'];
+  const P=Array.from({length:110},()=>({x:W/2,y:H*.35,vx:(Math.random()-.5)*12,vy:-Math.random()*11-4,s:5+Math.random()*5,a:Math.random()*6,va:(Math.random()-.5)*.4,c:col[Math.random()*col.length|0]}));
+  const t0=performance.now();const f=now=>{const k=(now-t0)/1800;x.clearRect(0,0,W,H);
+    for(const p of P){p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.globalAlpha=Math.max(0,1-k);x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}
+    if(k<1)requestAnimationFrame(f);else c.remove()};requestAnimationFrame(f)}
+const weekTot=()=>weekSums(0).reduce((a,b)=>a+b,0);
+// Compara antes/depois de registrar: livro terminado, meta do ano ou da semana batida
+const snapGoals=b=>({w:weekTot(),y:readIn(CY).length,reading:b.status==='reading'});
+function celebrate(b,s0){const yg=S.yg[CY]||0,y1=readIn(CY).length,w1=weekTot(),fin=s0.reading&&b.status==='read';
+  const t=fin&&yg&&s0.y<yg&&y1>=yg?tr('Meta do ano batida!'):fin?tr('Livro terminado!'):s0.w<S.goal&&w1>=S.goal?tr('Meta da semana batida!'):'';
+  if(t){msg(t,1);buzz([30,40,30]);confetti()}}
 function viewWeek(){
   const w=weekSums(0),tot=w.reduce((a,b)=>a+b,0),g=S.goal,C=2*Math.PI*52,rem=g-tot,td=(NOW.getDay()+6)%7;
   const mx=Math.max(g/7*1.5,...w),L=WD;
   const past=[5,4,3,2,1,0].map(o=>weekSums(o).reduce((a,b)=>a+b,0)),pm=Math.max(g,...past);
   const rd=S.books.filter(b=>b.status==='reading');
+  const to={off:C*(1-Math.min(1,tot/g)),tot},from=ringShown||{off:C,tot:0},rs=sheet?(ringShown||to):from;
+  if(!sheet){ringAnim=from.off!==to.off||from.tot!==to.tot?{from,to}:null;ringShown=to}
+  // Meta de hoje: o que falta na semana dividido pelos dias que restam (hoje incluído)
+  const before=w.slice(0,td).reduce((a,b)=>a+b,0),left=g-before,dT=left>0?Math.ceil(left/(7-td)):0,tdy=w[td];
   return`<h1>${tr('Esta semana')}</h1>
-  <div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(1,tot/g))}" transform="rotate(-90 60 60)"/><text x="60" y="64" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="700" font-size="30" fill="currentColor">${tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--mute)">${tr('de {g} páginas',{g})}</text></svg>
-  <div><p><b>${rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!')}</b></p>${streakNow()?`<p style="margin:0 0 6px;font-size:13px">🔥 ${nDays(streakNow())}</p>`:''}<div class="goal">${tr('Meta')} <input type="number" min="10" step="10" value="${g}" data-a="goal" aria-label="${tr('Meta semanal de páginas')}"> ${tr('pág.')}</div></div></div>
+  <div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" id="rg" style="stroke-dashoffset:${rs.off}" transform="rotate(-90 60 60)"/><text id="rgn" x="60" y="64" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="700" font-size="30" fill="currentColor">${rs.tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--mute)">${tr('de {g} páginas',{g})}</text></svg>
+  <div><p><b>${rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!')}</b></p>${streakNow()?`<p style="margin:0 0 6px;font-size:13px">🔥 ${nDays(streakNow())}</p>`:''}${dT?`<div class="today">${tdy>=dT?`<b>✓ ${tr('Meta de hoje batida!')}</b>`:tr('Hoje: {a} de {b} pág.',{a:tdy,b:dT})}<div class="pb"><i style="width:${Math.min(100,Math.round(100*tdy/dT))}%"></i></div></div>`:''}<div class="goal">${tr('Meta')} <input type="number" min="10" step="10" value="${g}" data-a="goal" aria-label="${tr('Meta semanal de páginas')}"> ${tr('pág.')}</div></div></div>
   <div class="bars">${w.map((v,i)=>`<div class="${i===td?'hi':''}">${v||''}<span style="height:${Math.round(v/mx*70)}px"></span>${L[i]}</div>`).join('')}</div>
   <h3>${tr('Lendo agora')}</h3>${rd.length?rd.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('Página {a} de {b}',{a:b.page,b:b.pages})}${eta(b)?' · '+eta(b):''}</div><div class="pb"><i style="width:${pct(b)}%"></i></div></div><b>${pct(b)}%</b></button>`).join(''):'<p class="empty">'+tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')+'</p>'}
   <h3>${tr('Semanas anteriores')}</h3><div class="bars">${past.map((v,i)=>`<div class="${i===5?'hi':''}">${v}<span style="height:${Math.round(v/pm*70)}px"></span></div>`).join('')}</div>
@@ -318,7 +350,8 @@ function render(){
   $('nav').hidden=!user;
   if(!ready){$('#app').innerHTML='<p class="empty">'+tr('Carregando…')+'</p>';return}
   if(!user){$('#sheet').innerHTML='';$('#app').innerHTML=loginHTML;return}
-  $('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
+  ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
+  if(ringAnim)animateRing();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));renderSheet()}
 function renderSheet(){
   const el=$('#sheet');if(!sheet){el.innerHTML='';return}
@@ -336,9 +369,9 @@ function renderSheet(){
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
     <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`;return}
   const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
-  const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);
-  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button></div>
-  <label>${tr('Avaliação')}</label><div class="stars">${[1,2,3,4,5].map(i=>`<button data-a="rate" data-v="${i}" class="${i<=b.rating?'y':''}" aria-label="${i}/5">★</button>`).join('')}</div>
+  const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);setTimeout(()=>{popUI=null});
+  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button></div>
+  <label>${tr('Avaliação')}</label><div class="stars">${[1,2,3,4,5].map(i=>`<button data-a="rate" data-v="${i}" class="${i<=b.rating?'y':''}${popUI==='r'+i?' pop':''}" aria-label="${i}/5">★</button>`).join('')}</div>
   <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr(b.status==='read'?'Reler':'Lendo')],['read',tr('Lido')],['dropped',tr('Abandonado')]].map(s=>`<button data-a="st" data-v="${s[0]}" class="${b.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
   ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>${eta(b)?`<p class="ba" style="margin:6px 0 0">${eta(b)}</p>`:''}`:''}
   ${b.status==='dropped'?`<p class="ba" style="margin:10px 0 0">${tr('Parou na página {a} de {b}',{a:b.page,b:b.pages})}</p>`:''}
@@ -385,11 +418,11 @@ document.addEventListener('click',e=>{
   else if(a==='ds')draft.status=v;
   else if(a==='add'){const id=newId(),pg=+draft.pages;S.books.unshift({id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0});save();sheet=null;tab='lib';filt='';libQ=''}
   else{const b=byId(sheet);if(!b)return;
-    if(a==='st'){setStatus(b,v);arm=null}
-    else if(a==='rate')b.rating=b.rating===+v?0:+v;
-    else if(a==='fav')b.fav=!b.fav;
+    if(a==='st'){const s0=snapGoals(b);setStatus(b,v);arm=null;buzz(12);celebrate(b,s0)}
+    else if(a==='rate'){b.rating=b.rating===+v?0:+v;if(b.rating)popUI='r'+v;buzz(10)}
+    else if(a==='fav'){b.fav=!b.fav;if(b.fav)popUI='fav';buzz(10)}
     else if(a==='rc')b.prev=Math.max(0,(b.prev||0)+(v==='+'?1:-1));
-    else if(a==='log'){const n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:sid(),d:today(),p:d,b:b.id});else if(d<0)undo(b.id,-d);b.page=n;if(n>=b.pages)finish(b)}
+    else if(a==='log'){const s0=snapGoals(b),n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:sid(),d:today(),p:d,b:b.id});else if(d<0)undo(b.id,-d);b.page=n;if(n>=b.pages)finish(b);buzz(15);celebrate(b,s0)}
     else if(a==='bf')b.fmts=b.fmts.includes(v)?b.fmts.filter(x=>x!==v):[...b.fmts,v];
     else if(a==='ret')giveBack(b);
     else if(a==='lendo'){const n=($('#lname').value||'').trim();if(!n)return;lendTo(b,{name:n})}
