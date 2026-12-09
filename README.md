@@ -9,6 +9,8 @@ Arquivos: `index.html` (o app), `firestore.rules` (segurança do banco) e `fireb
 1. **Build > Authentication > Vamos começar**.
 2. Aba **Sign-in method > Google > Ativar**. Escolha seu e-mail como e-mail de suporte e salve.
 
+- Para entrar com e-mail e senha: em **Authentication > Sign-in method**, ative **E-mail/senha** e deixe a opção de vincular contas com o mesmo e-mail ligada (padrão). Quem cria conta por e-mail só entra depois de confirmar o e-mail pelo link; as regras do Firestore exigem e-mail confirmado.
+
 ## 3. Criar o banco de dados
 1. **Build > Firestore Database > Criar banco de dados**.
 2. Escolha uma região (por exemplo `southamerica-east1`, São Paulo) e o **modo de produção**.

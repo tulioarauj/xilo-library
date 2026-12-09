@@ -1,7 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // Logado e com e-mail confirmado (contas Google já vêm confirmadas; contas por e-mail e senha confirmam pelo link)
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function me() { return request.auth.uid; }
     // "uid" me adicionou como amigo (a amizade é gravada nos dois lados ao aceitar o pedido)
     function friendOf(uid) {

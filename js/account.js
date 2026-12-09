@@ -38,3 +38,32 @@ export function exportData({ user, profile, goal, yg, books, sessions, notes, li
 
 export const CONFIRM_WORD = 'EXCLUIR';
 export const confirmOk = s => String(s || '').trim().toUpperCase() === CONFIRM_WORD;
+
+// ---------- Entrar com e-mail e senha ----------
+export const PW_MIN = 6;
+export const emailOk = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim());
+
+// Confere o formulário antes de chamar o Firebase; devolve a mensagem (texto em português, traduzido no app) ou ''
+export function checkAuthForm(mode, { name = '', email = '', pw = '' } = {}) {
+  if (!emailOk(email)) return 'E-mail inválido.';
+  if (mode === 'reset') return '';
+  if (mode === 'up' && !String(name).trim()) return 'Digite seu nome.';
+  if (String(pw).length < PW_MIN) return mode === 'up' ? 'A senha precisa de pelo menos 6 caracteres.' : 'Digite sua senha.';
+  return '';
+}
+
+// Erro do Firebase Auth -> mensagem para a pessoa
+export function authMsg(code) {
+  switch (code) {
+    case 'auth/invalid-credential': case 'auth/wrong-password': case 'auth/user-not-found': case 'auth/invalid-login-credentials':
+      return 'E-mail ou senha incorretos.';
+    case 'auth/email-already-in-use': return 'Já existe uma conta com esse e-mail. Entre, ou use "Esqueci a senha".';
+    case 'auth/weak-password': return 'A senha precisa de pelo menos 6 caracteres.';
+    case 'auth/invalid-email': return 'E-mail inválido.';
+    case 'auth/too-many-requests': return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+    case 'auth/network-request-failed': return 'Sem conexão. Verifique a internet.';
+    case 'auth/user-disabled': return 'Esta conta foi desativada.';
+    case 'auth/operation-not-allowed': return 'Entrar com e-mail não está ativado.';
+    default: return 'Não foi possível entrar. Tente de novo.';
+  }
+}
