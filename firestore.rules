@@ -1,9 +1,58 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cada pessoa lê e escreve somente nos próprios dados
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    // "uid" me adicionou como amigo (a amizade é gravada nos dois lados ao aceitar o pedido)
+    function friendOf(uid) {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(uid)/friends/$(me()));
+    }
+
+    // Cada pessoa lê e escreve tudo nos próprios dados
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // Amigos leem a biblioteca (livros, status, notas em estrelas).
+    // Notas pessoais (users/{uid}/notes), sessões e metas continuam só do dono.
+    match /users/{uid}/books/{bookId} {
+      allow read: if friendOf(uid);
+    }
+
+    // Aceitar um pedido: quem recebeu grava a amizade também na lista de quem pediu.
+    // Desfazer: qualquer um dos dois apaga.
+    match /users/{uid}/friends/{fid} {
+      allow create: if signedIn() && me() == fid
+        && exists(/databases/$(database)/documents/requests/$(uid + '_' + fid));
+      allow delete: if signedIn() && me() == fid;
+    }
+
+    // Perfil público: nome, foto e hash do e-mail (busca exata, sem expor o e-mail)
+    match /profiles/{uid} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 10;
+      allow write: if signedIn() && me() == uid;
+    }
+
+    // Pedidos de amizade: id = {de}_{para}
+    match /requests/{rid} {
+      allow read: if signedIn() && (me() == resource.data.from || me() == resource.data.to);
+      allow create: if signedIn()
+        && request.resource.data.from == me()
+        && request.resource.data.to != me()
+        && rid == me() + '_' + request.resource.data.to;
+      allow delete: if signedIn() && (me() == resource.data.from || me() == resource.data.to);
+    }
+
+    // Empréstimos para amigos: só o dono registra; o amigo só lê. id = {dono}_{livro}
+    match /loans/{lid} {
+      allow read: if signedIn() && (me() == resource.data.owner || me() == resource.data.borrower);
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && lid.matches(me() + '_.*')
+        && exists(/databases/$(database)/documents/users/$(me())/friends/$(request.resource.data.borrower));
+      allow update: if signedIn() && resource.data.owner == me() && request.resource.data.owner == me();
+      allow delete: if signedIn() && resource.data.owner == me();
     }
   }
 }

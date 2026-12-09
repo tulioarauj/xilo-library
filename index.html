@@ -75,6 +75,11 @@ label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px
 .card+.card{margin-top:12px}.card h3{margin:0}
 .ss{display:flex;gap:8px;align-items:center;margin-bottom:8px}.ss input{padding:8px 8px}.ss input[type=date]{width:136px;flex:none}.ss input[type=number]{width:64px;flex:none}.ss .m{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ss button{flex:none;border:0;background:var(--soft);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700}.ss button.arm{background:#c0392b;color:#fff}
+.av{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--g)}
+.sb{flex:none;border:0;border-radius:99px;padding:7px 12px;font-size:12px;font-weight:700;background:var(--soft)}.sb.pr{background:var(--g);color:var(--on)}
+.prof{display:flex;gap:12px;align-items:center}.prof input{font-weight:700}
+.two{display:flex;gap:8px;margin-top:12px}.two .btn{margin:0;padding:11px;font-size:13px}
+div.row{cursor:default}
 .lnk{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;margin-top:26px;padding:0}
 @media(prefers-reduced-motion:no-preference){.sh>div{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}}
 #msg{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;padding:8px 14px;border-radius:12px;font-size:13px;z-index:20}
@@ -86,11 +91,11 @@ label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin:14px
 </style></head><body>
 <div id="app"></div><div id="sheet"></div><div id="msg" role="alert" hidden></div>
 <div id="scanner" class="sc" hidden><video playsinline muted></video><div class="fr"></div><p></p><button class="btn" data-a="scanclose"></button></div>
-<nav><div><button data-a="tab" data-v="week"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></b>Semana</button><button data-a="tab" data-v="lib"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></b>Biblioteca</button><button data-a="tab" data-v="lists"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></b>Listas</button><button data-a="tab" data-v="stats"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-8"/></svg></b>Estatísticas</button></div></nav>
+<nav><div><button data-a="tab" data-v="week"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></b>Semana</button><button data-a="tab" data-v="lib"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></b>Biblioteca</button><button data-a="tab" data-v="lists"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></b>Listas</button><button data-a="tab" data-v="stats"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5"/><path d="M13 17V8"/><path d="M18 17v-8"/></svg></b>Estatísticas</button><button data-a="tab" data-v="friends"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></b>Amigos</button></div></nav>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,collection,doc,getDoc,getDocs,writeBatch}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getFirestore,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
 const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomain:"xilo-library.firebaseapp.com",projectId:"xilo-library",storageBucket:"xilo-library.firebasestorage.app",messagingSenderId:"532855880072",appId:"1:532855880072:web:3cce14ae5970884dcce23d"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
@@ -110,23 +115,29 @@ Object.assign(DICT.en,{"Vezes lido": "Times read", "Lido 1 vez": "Read once", "L
 Object.assign(DICT.es,{"Vezes lido": "Veces leído", "Lido 1 vez": "Leído 1 vez", "Lido {n} vezes": "Leído {n} veces", "Ainda não lido": "Aún no leído", "Use + para somar leituras de antes do app.": "Usa + para sumar lecturas de antes de la app."});
 Object.assign(DICT.en,{"Estatísticas": "Stats", "Tudo": "All time", "Calendário de leitura": "Reading calendar", "{n} dias seguidos": "{n}-day streak", "1 dia seguido": "1-day streak", "Recorde: {n} dias": "Best: {n} days", "Dias com leitura: {n}": "Reading days: {n}", "Páginas por mês": "Pages per month", "Ritmo da meta": "Goal pace", "No ritmo da meta": "On pace", "Adiantado em 1 livro": "1 book ahead", "Adiantado em {n} livros": "{n} books ahead", "Atrasado em 1 livro": "1 book behind", "Atrasado em {n} livros": "{n} books behind", "Defina uma meta de livros para ver o ritmo.": "Set a book goal to see your pace.", "Ideal": "Target", "Você": "You", "Sessões de leitura": "Reading sessions", "Editar sessões muda só as estatísticas, não a página do livro.": "Editing sessions changes only your stats, not the book’s current page.", "Nenhuma sessão registrada.": "No sessions logged.", "Toque de novo": "Tap again", "Excluir": "Delete", "Todos os tempos": "All time", "Livros lidos": "Books read", "Leituras terminadas": "Finished reads", "Autores": "Authors", "Páginas por ano": "Pages per year", "Maior sequência": "Longest streak", "{n} dias": "{n} days", "Ver sessões de leitura": "View reading sessions", "Menos": "Less", "Mais": "More"});
 Object.assign(DICT.es,{"Estatísticas": "Estadísticas", "Tudo": "Todo", "Calendário de leitura": "Calendario de lectura", "{n} dias seguidos": "{n} días seguidos", "1 dia seguido": "1 día seguido", "Recorde: {n} dias": "Récord: {n} días", "Dias com leitura: {n}": "Días con lectura: {n}", "Páginas por mês": "Páginas por mes", "Ritmo da meta": "Ritmo de la meta", "No ritmo da meta": "Al ritmo de la meta", "Adiantado em 1 livro": "1 libro adelantado", "Adiantado em {n} livros": "{n} libros adelantado", "Atrasado em 1 livro": "1 libro atrasado", "Atrasado em {n} livros": "{n} libros atrasado", "Defina uma meta de livros para ver o ritmo.": "Define una meta de libros para ver tu ritmo.", "Ideal": "Ideal", "Você": "Tú", "Sessões de leitura": "Sesiones de lectura", "Editar sessões muda só as estatísticas, não a página do livro.": "Editar sesiones solo cambia tus estadísticas, no la página del libro.", "Nenhuma sessão registrada.": "No hay sesiones registradas.", "Toque de novo": "Toca de nuevo", "Excluir": "Eliminar", "Todos os tempos": "Todos los tiempos", "Livros lidos": "Libros leídos", "Leituras terminadas": "Lecturas terminadas", "Autores": "Autores", "Páginas por ano": "Páginas por año", "Maior sequência": "Racha más larga", "{n} dias": "{n} días", "Ver sessões de leitura": "Ver sesiones de lectura", "Menos": "Menos", "Mais": "Más"});
+Object.assign(DICT.en,{"Amigos": "Friends", "Seu nome": "Your name", "Meu QR code": "My QR code", "Compartilhar convite": "Share invite", "Adicionar amigo": "Add friend", "Nome ou e-mail": "Name or email", "Escanear QR code": "Scan QR code", "Aponte a câmera para o QR code do amigo.": "Point the camera at your friend’s QR code.", "Ninguém encontrado.": "No one found.", "Adicionar": "Add", "Pedido enviado": "Request sent", "Aceitar": "Accept", "Recusar": "Decline", "Já são amigos": "Friends", "Pedidos recebidos": "Friend requests", "Pedidos enviados": "Sent requests", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "You have no friends yet. Send your QR code or invite link.", "Emprestados para mim": "Borrowed by me", "Emprestei": "Lent out", "de {n}": "from {n}", "para {n}": "to {n}", "desde {d}": "since {d}", "Voltar": "Back", "Desfazer amizade": "Remove friend", "Toque de novo para desfazer": "Tap again to remove", "Emprestados para você": "Lent to you", "Lidos em {y}": "Read in {y}", "Nada para mostrar.": "Nothing to show.", "Emprestar para…": "Lend to…", "Outra pessoa…": "Someone else…", "Nome": "Name", "Emprestar": "Lend", "Emprestado para {n}": "Lent to {n}", "alguém": "someone", "Devolvido": "Returned", "Link copiado.": "Link copied.", "Vamos ser amigos no Xilo Lib!": "Let’s be friends on Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Show this code for a friend to scan, or send the link.", "Não foi possível concluir. Tente de novo.": "Could not complete that. Try again.", "Amigo adicionado!": "Friend added!", "Cancelar pedido": "Cancel request"});
+Object.assign(DICT.es,{"Amigos": "Amigos", "Seu nome": "Tu nombre", "Meu QR code": "Mi código QR", "Compartilhar convite": "Compartir invitación", "Adicionar amigo": "Añadir amigo", "Nome ou e-mail": "Nombre o correo", "Escanear QR code": "Escanear código QR", "Aponte a câmera para o QR code do amigo.": "Apunta la cámara al código QR de tu amigo.", "Ninguém encontrado.": "No se encontró a nadie.", "Adicionar": "Añadir", "Pedido enviado": "Solicitud enviada", "Aceitar": "Aceptar", "Recusar": "Rechazar", "Já são amigos": "Ya son amigos", "Pedidos recebidos": "Solicitudes recibidas", "Pedidos enviados": "Solicitudes enviadas", "Você ainda não tem amigos. Mande seu QR code ou o link de convite.": "Aún no tienes amigos. Envía tu código QR o el enlace de invitación.", "Emprestados para mim": "Prestados a mí", "Emprestei": "Presté", "de {n}": "de {n}", "para {n}": "a {n}", "desde {d}": "desde {d}", "Voltar": "Volver", "Desfazer amizade": "Eliminar amistad", "Toque de novo para desfazer": "Toca de nuevo para eliminar", "Emprestados para você": "Prestados a ti", "Lidos em {y}": "Leídos en {y}", "Nada para mostrar.": "Nada que mostrar.", "Emprestar para…": "Prestar a…", "Outra pessoa…": "Otra persona…", "Nome": "Nombre", "Emprestar": "Prestar", "Emprestado para {n}": "Prestado a {n}", "alguém": "alguien", "Devolvido": "Devuelto", "Link copiado.": "Enlace copiado.", "Vamos ser amigos no Xilo Lib!": "¡Seamos amigos en Xilo Lib!", "Mostre este código para um amigo escanear, ou envie o link.": "Muestra este código para que un amigo lo escanee o envía el enlace.", "Não foi possível concluir. Tente de novo.": "No se pudo completar. Inténtalo de nuevo.", "Amigo adicionado!": "¡Amigo añadido!", "Cancelar pedido": "Cancelar solicitud"});
 const tr=(k,p)=>{let s=(DICT[LG]||{})[k]||k;if(p)for(const x in p)s=s.replace('{'+x+'}',p[x]);return s};
 const WD=Array.from({length:7},(_,i)=>new Date(2024,0,1+i).toLocaleDateString(LG,{weekday:'narrow'}));
 document.documentElement.lang=LG;auth.useDeviceLanguage();
-document.querySelectorAll('nav button').forEach(b=>{b.lastChild.textContent=tr({week:'Semana',lib:'Biblioteca',lists:'Listas',stats:'Estatísticas'}[b.dataset.v])});
+document.querySelectorAll('nav button').forEach(b=>{b.lastChild.textContent=tr({week:'Semana',lib:'Biblioteca',lists:'Listas',stats:'Estatísticas',friends:'Amigos'}[b.dataset.v])});
 const IC=d=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'),tr('Físico')],
   e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
   a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
-let S={books:[],sessions:[],goal:350,yg:{}},user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null;
-let synced={b:{},s:{},u:''},chain=Promise.resolve();
-const msg=t=>{const m=$('#msg');m.textContent=t;m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
+let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='lib',filt='',libQ='',year=CY,syear=CY,sheet=null,draft=null,arm=null;
+let synced={b:{},s:{},u:'',n:{}},chain=Promise.resolve();
+const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.style.background=ok?'var(--g)':'#c0392b';m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
 const uref=(...p)=>p.length?doc(db,'users',user.uid,...p):doc(db,'users',user.uid);
 async function loadAll(){
-  const[gb,gs,gd]=await Promise.all([getDocs(collection(db,'users',user.uid,'books')),getDocs(collection(db,'users',user.uid,'sessions')),getDoc(uref())]);
+  const[gb,gs,gd,gn,gf]=await Promise.all([getDocs(collection(db,'users',user.uid,'books')),getDocs(collection(db,'users',user.uid,'sessions')),getDoc(uref()),getDocs(collection(db,'users',user.uid,'notes')),getDocs(collection(db,'users',user.uid,'friends'))]);
+  S.notes=Object.fromEntries(gn.docs.map(d=>[d.id,d.data().t||'']));S.friends=gf.docs.map(d=>({...d.data(),uid:d.id}));
   S.books=gb.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);S.sessions=gs.docs.map(d=>d.data());
   const ud=gd.exists()?gd.data():{};S.goal=ud.goal||350;S.yg=ud.yg||{};
-  synced={b:Object.fromEntries(S.books.map(b=>[b.id,JSON.stringify(b)])),s:Object.fromEntries(S.sessions.map(x=>[x.id,JSON.stringify(x)])),u:JSON.stringify([S.goal,S.yg])}}
+  synced={b:Object.fromEntries(S.books.map(b=>[b.id,JSON.stringify(b)])),s:Object.fromEntries(S.sessions.map(x=>[x.id,JSON.stringify(x)])),u:JSON.stringify([S.goal,S.yg]),n:{...S.notes}};
+  // Notas saem do documento do livro (que amigos podem ler) e vão para users/{uid}/notes, só do dono
+  let mig=false;for(const b of S.books)if('note' in b){if(b.note&&!S.notes[b.id])S.notes[b.id]=b.note;delete b.note;mig=true}if(mig)save();
+  try{await ensureProfile()}catch(e){console.error(e)}}
 function save(){chain=chain.then(async()=>{if(!user)return;try{
   const ops=[],ids=new Set(S.books.map(b=>String(b.id)));
   for(const b of S.books){const j=JSON.stringify(b);if(synced.b[b.id]!==j){ops.push(w=>w.set(uref('books',String(b.id)),b));synced.b[b.id]=j}}
@@ -134,9 +145,10 @@ function save(){chain=chain.then(async()=>{if(!user)return;try{
   const sids=new Set(S.sessions.map(x=>x.id));
   for(const x of S.sessions){const j=JSON.stringify(x);if(x.id&&synced.s[x.id]!==j){ops.push(w=>w.set(uref('sessions',x.id),x));synced.s[x.id]=j}}
   for(const id in synced.s)if(!sids.has(id)){ops.push(w=>w.delete(uref('sessions',id)));delete synced.s[id]}
+  for(const id of new Set([...Object.keys(S.notes),...Object.keys(synced.n)])){const v=S.notes[id]||'';if(v!==(synced.n[id]||'')){ops.push(v?w=>w.set(uref('notes',id),{t:v}):w=>w.delete(uref('notes',id)));if(v)synced.n[id]=v;else delete synced.n[id]}}
   const uj=JSON.stringify([S.goal,S.yg]);if(uj!==synced.u){const v={goal:S.goal,yg:S.yg};ops.push(w=>w.set(uref(),v,{merge:true}));synced.u=uj}
   for(let i=0;i<ops.length;i+=400){const w=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(w));await w.commit()}
-}catch(e){console.error(e);synced={b:{},s:{},u:''};msg(tr('Não foi possível salvar. Verifique a conexão.'))}})}
+}catch(e){console.error(e);synced={b:{},s:{},u:'',n:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))}})}
 async function login(){const p=new GoogleAuthProvider();try{await signInWithPopup(auth,p)}catch(e){
   if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return signInWithRedirect(auth,p);
   if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))msg(tr('Não foi possível entrar. Tente de novo.'))}}
@@ -159,13 +171,13 @@ let stream=null,scanOn=false,zx=null;
 const isIsbnCode=c=>/^97[89]\d{10}$/.test(String(c||'').trim());
 const loadZX=()=>window.ZXing?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 function stopScan(){scanOn=false;$('#scanner').hidden=true;if(stream){stream.getTracks().forEach(x=>x.stop());stream=null}if(zx){try{zx.reset()}catch(e){}zx=null}$('#scanner video').srcObject=null}
-async function startScan(){
+async function startScan(mode='isbn'){$('#scanner p').textContent=tr(mode==='qr'?'Aponte a câmera para o QR code do amigo.':'Aponte a câmera para o código de barras do livro.');
   const box=$('#scanner'),v=box.querySelector('video');box.hidden=false;scanOn=true;
-  const done=c=>{if(!scanOn||!isIsbnCode(c))return;const code=String(c).trim();stopScan();draft.q=code;render();search(code)};
-  try{let det=null;try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:['ean_13']})}catch(e){}
+  const done=c=>{if(!scanOn)return;if(mode==='qr'){let id=null;try{id=new URL(String(c)).searchParams.get('add')}catch(e){}if(id){stopScan();openInvite(id)}return}if(!isIsbnCode(c))return;const code=String(c).trim();stopScan();draft.q=code;render();search(code)};
+  try{let det=null;try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:[mode==='qr'?'qr_code':'ean_13']})}catch(e){}
     if(det){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});v.srcObject=stream;await v.play();
       const loop=async()=>{if(!scanOn)return;try{const r=await det.detect(v);if(r[0])done(r[0].rawValue)}catch(e){}if(scanOn)setTimeout(loop,200)};loop()}
-    else{await loadZX();zx=new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13]]]));
+    else{await loadZX();zx=new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[mode==='qr'?ZXing.BarcodeFormat.QR_CODE:ZXing.BarcodeFormat.EAN_13]]]));
       zx.decodeFromVideoDevice(undefined,v,r=>{if(r)done(r.getText())})}
   }catch(e){stopScan();msg(tr(e&&e.name==='NotAllowedError'?'Permita o acesso à câmera para escanear.':'Não foi possível abrir a câmera.'))}}
 $('#scanner p').textContent=tr('Aponte a câmera para o código de barras do livro.');$('#scanner .btn').textContent=tr('Cancelar');
@@ -179,7 +191,7 @@ function undo(bid,n){const l=S.sessions.filter(x=>x.b===bid).sort((x,y)=>x.d<y.d
 const today=()=>dk(new Date()),ry=r=>r.f?+r.f.slice(0,4):0,isRe=b=>b.reads.some(r=>r.f);
 const fd=d=>d&&d.length===10?new Date(d+'T00:00:00').toLocaleDateString(LG,{day:'numeric',month:'short',year:'numeric'}):d||'';
 const norm=b=>{if(!Array.isArray(b.reads))b.reads=b.status==='read'&&b.year?[{s:'',f:String(b.year)}]:b.status==='reading'?[{s:'',f:''}]:b.status==='dropped'?[{s:'',f:'',x:String(b.year||CY)}]:[];
-  b.rating=b.rating||0;b.prev=b.prev||0;b.note=b.note||'';b.fav=!!b.fav;return b};
+  b.rating=b.rating||0;b.prev=b.prev||0;b.fav=!!b.fav;return b};
 // Vezes lido = leituras terminadas no histórico + leituras anteriores ao app (b.prev)
 const timesRead=b=>b.reads.filter(r=>r.f).length+(b.prev||0);
 const openRead=b=>{const r=b.reads[b.reads.length-1];return r&&!r.f?r:null};
@@ -306,7 +318,7 @@ function render(){
   $('nav').hidden=!user;
   if(!ready){$('#app').innerHTML='<p class="empty">'+tr('Carregando…')+'</p>';return}
   if(!user){$('#sheet').innerHTML='';$('#app').innerHTML=loginHTML;return}
-  $('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():viewLists();
+  $('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));renderSheet()}
 function renderSheet(){
   const el=$('#sheet');if(!sheet){el.innerHTML='';return}
@@ -320,6 +332,9 @@ function renderSheet(){
     <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     <button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Adicionar à biblioteca')}</button><button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='sess'){el.innerHTML=sessHTML();return}
+  if(sheet==='qr'){el.innerHTML=`<div class="sh" data-a="close"><div style="text-align:center"><h2>${tr('Meu QR code')}</h2><p class="ba">${tr('Mostre este código para um amigo escanear, ou envie o link.')}</p>
+    <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
+    <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`;return}
   const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
   const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);
   el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button></div>
@@ -329,9 +344,11 @@ function renderSheet(){
   ${b.status==='dropped'?`<p class="ba" style="margin:10px 0 0">${tr('Parou na página {a} de {b}',{a:b.page,b:b.pages})}</p>`:''}
   ${b.reads.length?`<label>${tr('Leituras')}</label>${b.reads.map((r,i)=>`<div class="rd"><span>${tr('Início')}<input type="date" data-a="rd" data-i="${i}" data-k="s" value="${r.s}" max="${today()}"></span><span>${r.x?`${tr('Fim')}<em>${tr('Abandonado em {d}',{d:fd(r.x)})}</em>`:r.f?`${tr('Fim')}${r.f.length===4?' ('+r.f+')':''}<input type="date" data-a="rd" data-i="${i}" data-k="f" value="${r.f.length===10?r.f:''}" max="${today()}">`:`${tr('Fim')}<em>${tr('em andamento')}</em>`}</span></div>`).join('')}`:''}
   <label>${tr('Vezes lido')}</label><div style="display:flex;align-items:center;gap:10px"><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="-" aria-label="−" ${b.prev?'':'disabled'}>−</button><b style="flex:1;text-align:center">${(n=>n===0?tr('Ainda não lido'):n===1?tr('Lido 1 vez'):tr('Lido {n} vezes',{n}))(timesRead(b))}</b><button class="chip" style="margin:0;width:40px;padding:8px 0" data-a="rc" data-v="+" aria-label="+">+</button></div><p class="ba" style="margin:6px 0 0">${tr('Use + para somar leituras de antes do app.')}</p>
-  <label>${tr('Notas')}</label><textarea data-a="note" placeholder="${tr('Suas impressões, citações…')}">${esc(b.note)}</textarea>
+  <label>${tr('Notas')}</label><textarea data-a="note" placeholder="${tr('Suas impressões, citações…')}">${esc(S.notes[b.id]||'')}</textarea>
   <label>${tr('Formatos')}</label><div class="seg">${Object.keys(FM).map(k=>`<button data-a="bf" data-v="${k}" class="${b.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}</div>
-  <label>${tr('Empréstimo')}</label><div class="seg"><button data-a="lent" class="${b.lent?'on':''}">${b.lent?tr('Emprestado agora'):tr('Marcar como emprestado')}</button></div>
+  <label>${tr('Empréstimo')}</label>${b.lent?`<div class="row" style="background:var(--soft);box-shadow:none;margin:0"><div class="m"><div class="bt">${tr('Emprestado para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}</div>${b.lentAt?`<div class="ba">${tr('desde {d}',{d:fd(b.lentAt)})}</div>`:''}</div><button class="sb pr" data-a="ret">${tr('Devolvido')}</button></div>`
+    :`<select data-a="lendto"><option value="">${tr('Emprestar para…')}</option>${S.friends.map(f=>`<option value="${f.uid}">${esc(f.name)}</option>`).join('')}<option value="_o"${lendOther===b.id?' selected':''}>${tr('Outra pessoa…')}</option></select>
+    ${lendOther===b.id?`<div style="display:flex;gap:8px;margin-top:8px"><input id="lname" placeholder="${tr('Nome')}" autocomplete="off"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="lendo">${tr('Emprestar')}</button></div>`:''}`}
   ${arm===b.id&&lp?`<p class="ba" style="margin:18px 0 0;text-align:center">${tr('As {n} páginas lidas deste livro sairão das suas estatísticas. Para mantê-las, marque como Abandonado.',{n:lp})}</p>`:''}
   <button class="btn ghost" data-a="del"${arm===b.id?' style="color:#c0392b"':''}>${arm===b.id?(lp?tr('Excluir livro e {n} páginas',{n:lp}):tr('Toque de novo para excluir')):tr('Excluir livro')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
 function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
@@ -339,24 +356,34 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
-  else if(['file','goal','ygoal','ls','note','rd','sp','sd'].includes(a))return;
+  else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','pname','ps'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){signOut(auth);return}
   else if(a==='scan'){startScan();return}
   else if(a==='scanclose'){stopScan();return}
-  else if(a==='tab')tab=v;
+  else if(a==='tab'){tab=v;fview=null;if(v==='friends')loadSocial()}
+  else if(a==='myqr'){showQR();return}
+  else if(a==='share'){shareInvite();return}
+  else if(a==='scanqr'){startScan('qr');return}
+  else if(a==='freq'){sendReq(t.dataset.uid);return}
+  else if(a==='facc'){acceptReq(t.dataset.uid);return}
+  else if(a==='fdec'){dropReq(t.dataset.id,1);return}
+  else if(a==='fcan'){dropReq(t.dataset.id,0);return}
+  else if(a==='fopen'){openFriend(t.dataset.uid);return}
+  else if(a==='fback'){fview=null;arm=null}
+  else if(a==='unf'){if(arm==='uf'){arm=null;unfriend(t.dataset.uid);return}arm='uf'}
   else if(a==='filt')filt=filt===v?'':v;
   else if(a==='year')year=+v;
   else if(a==='syear')syear=+v;
   else if(a==='sess'){sheet='sess';arm=null}
   else if(a==='sdel'){const id=t.dataset.id;if(arm===id){S.sessions=S.sessions.filter(x=>x.id!==id);arm=null;save()}else arm=id}
-  else if(a==='open'){sheet=+t.dataset.id;arm=null}
+  else if(a==='open'){sheet=+t.dataset.id;arm=null;lendOther=null}
   else if(a==='pick'){const r=draft.res[+t.dataset.i];Object.assign(draft,{title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:''});if(r.cover)cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};sheet='new'}
   else if(a==='df')draft.fmts=draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
   else if(a==='ds')draft.status=v;
-  else if(a==='add'){const id=newId(),pg=+draft.pages;S.books.unshift({id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,note:'',fav:false,prev:0});save();sheet=null;tab='lib';filt='';libQ=''}
+  else if(a==='add'){const id=newId(),pg=+draft.pages;S.books.unshift({id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0});save();sheet=null;tab='lib';filt='';libQ=''}
   else{const b=byId(sheet);if(!b)return;
     if(a==='st'){setStatus(b,v);arm=null}
     else if(a==='rate')b.rating=b.rating===+v?0:+v;
@@ -364,24 +391,106 @@ document.addEventListener('click',e=>{
     else if(a==='rc')b.prev=Math.max(0,(b.prev||0)+(v==='+'?1:-1));
     else if(a==='log'){const n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:sid(),d:today(),p:d,b:b.id});else if(d<0)undo(b.id,-d);b.page=n;if(n>=b.pages)finish(b)}
     else if(a==='bf')b.fmts=b.fmts.includes(v)?b.fmts.filter(x=>x!==v):[...b.fmts,v];
-    else if(a==='lent')b.lent=!b.lent;
-    else if(a==='del'){if(arm===b.id){S.books=S.books.filter(x=>x!==b);S.sessions=S.sessions.filter(x=>x.b!==b.id);sheet=null;arm=null}else arm=b.id}
+    else if(a==='ret')giveBack(b);
+    else if(a==='lendo'){const n=($('#lname').value||'').trim();if(!n)return;lendTo(b,{name:n})}
+    else if(a==='del'){if(arm===b.id){if(b.lent)giveBack(b);delete S.notes[b.id];S.books=S.books.filter(x=>x!==b);S.sessions=S.sessions.filter(x=>x.b!==b.id);sheet=null;arm=null}else arm=b.id}
     save()}
   render()});
 document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){search(e.target.value);return}
   if(ia==='ls'){libQ=e.target.value;const g=$('#lg');if(g)g.innerHTML=libGrid();return}
-  if(ia==='note'){const b=byId(sheet);if(b)b.note=e.target.value;return}
+  if(ia==='note'){const b=byId(sheet);if(b)S.notes[b.id]=e.target.value;return}
+  if(ia==='ps'){searchPeople(e.target.value);return}
   const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
-  if(t.dataset.a==='note'){const b=byId(sheet);if(b){b.note=t.value;save()}}
+  if(t.dataset.a==='note'){const b=byId(sheet);if(b){S.notes[b.id]=t.value;save()}}
+  if(t.dataset.a==='lendto'){const b=byId(sheet);if(!b)return;if(t.value==='_o'){lendOther=b.id;render();return}const f=S.friends.find(x=>x.uid===t.value);if(f){lendTo(b,{uid:f.uid,name:f.name});render()}}
+  if(t.dataset.a==='pname'){const n=t.value.trim();if(n&&me&&n!==me.name){Object.assign(me,pdata(n));setDoc(doc(db,'profiles',user.uid),pdata(n),{merge:true}).catch(fail)}}
   if(t.dataset.a==='sp'||t.dataset.a==='sd'){const x=S.sessions.find(z=>z.id===t.dataset.id);if(!x)return;
     if(t.dataset.a==='sp'){x.p=Math.max(0,Math.round(+t.value)||0);if(!x.p)S.sessions=S.sessions.filter(z=>z!==x)}else if(t.value)x.d=t.value;save();render()}
   if(t.dataset.a==='ygoal'){S.yg={...S.yg,[+t.dataset.y]:Math.max(0,Math.round(+t.value)||0)};save();render()}
   if(t.dataset.a==='rd'){const b=byId(sheet),r=b&&b.reads[+t.dataset.i],k=t.dataset.k;if(!r)return;
     if(!(k==='f'&&!t.value)){r[k]=t.value;if(k==='f'&&b.status==='read'&&r===b.reads[b.reads.length-1])b.year=ry(r);save()}render()}
   if(t.dataset.a==='goal'){S.goal=Math.max(10,+t.value||350);save();render()}});
+// ---------- Amigos ----------
+// profiles/{uid}: nome, foto e hash do e-mail (para busca exata sem expor e-mails)
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const pdata=name=>({name,nameLower:nz(name),nw:nz(name).split(' ').filter(Boolean)});
+async function ensureProfile(){const r=doc(db,'profiles',user.uid),g=await getDoc(r),eh=await sha((user.email||'').trim().toLowerCase());
+  const cur=g.exists()?g.data():null,name=(cur&&cur.name)||user.displayName||(user.email||'').split('@')[0]||'Leitor';
+  me={uid:user.uid,photo:user.photoURL||'',eh,...pdata(name)};
+  if(!cur||cur.photo!==me.photo||cur.eh!==eh||cur.uid!==user.uid)await setDoc(r,me,{merge:true})}
+const av=(p,n,sz=44)=>p?`<img class="av" src="${esc(p)}" alt="" referrerpolicy="no-referrer" style="width:${sz}px;height:${sz}px">`:`<span class="av" style="width:${sz}px;height:${sz}px;background:${ph(n||'?').bg}">${esc((n||'?')[0].toUpperCase())}</span>`;
+const inviteURL=()=>location.origin+location.pathname+'?add='+user.uid;
+const fail=e=>{console.error(e);msg(tr('Não foi possível concluir. Tente de novo.'))};
+async function loadSocial(){if(!user)return;const u=user.uid;try{
+  const[a,b,c,f]=await Promise.all([getDocs(query(collection(db,'requests'),where('to','==',u))),getDocs(query(collection(db,'requests'),where('from','==',u))),getDocs(query(collection(db,'loans'),where('borrower','==',u))),getDocs(collection(db,'users',u,'friends'))]);
+  social.inc=a.docs.map(d=>d.data());social.out=b.docs.map(d=>d.data());social.loans=c.docs.map(d=>d.data());S.friends=f.docs.map(d=>({...d.data(),uid:d.id}));
+  const pr=await Promise.all(S.friends.map(x=>getDoc(doc(db,'profiles',x.uid)).catch(()=>null)));pr.forEach((g,i)=>{if(g&&g.exists())Object.assign(S.friends[i],{name:g.data().name,photo:g.data().photo||''})});
+  S.friends.sort((x,y)=>x.name.localeCompare(y.name));if(tab==='friends')render()}catch(e){console.error(e)}}
+let pq;function searchPeople(q){clearTimeout(pq);q=q.trim();const box=$('#pres');if(q.length<2){social.res=undefined;if(box)box.innerHTML='';return}
+  social.res=null;if(box)box.innerHTML=peopleHTML();
+  pq=setTimeout(async()=>{try{const col=collection(db,'profiles');let docs;
+    if(q.includes('@'))docs=(await getDocs(query(col,where('eh','==',await sha(q.toLowerCase())),limit(10)))).docs;
+    else{const n=nz(q),[x,y]=await Promise.all([getDocs(query(col,where('nameLower','>=',n),where('nameLower','<=',n+'\uf8ff'),limit(10))),getDocs(query(col,where('nw','array-contains',n),limit(10)))]);docs=[...x.docs,...y.docs]}
+    const seen=new Set();social.res=docs.map(d=>d.data()).filter(p=>p.uid&&!seen.has(p.uid)&&seen.add(p.uid))}catch(e){console.error(e);social.res=[]}
+    const b=$('#pres');if(b)b.innerHTML=peopleHTML()},400)}
+function peopleHTML(){const l=social.res;if(l===undefined)return'';if(l===null)return`<p class="ba">${tr('Buscando…')}</p>`;if(!l.length)return`<p class="ba">${tr('Ninguém encontrado.')}</p>`;
+  return l.map(p=>{const fr=S.friends.some(f=>f.uid===p.uid),o=social.out.some(r=>r.to===p.uid),i=social.inc.some(r=>r.from===p.uid);
+    const act=p.uid===user.uid?`<span class="ba">${tr('Você')}</span>`:fr?`<span class="ba">${tr('Já são amigos')}</span>`:o?`<span class="ba">${tr('Pedido enviado')}</span>`:`<button class="sb pr" data-a="${i?'facc':'freq'}" data-uid="${p.uid}">${tr(i?'Aceitar':'Adicionar')}</button>`;
+    return`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name)}</div></div>${act}</div>`}).join('')}
+async function openInvite(id){if(!user){sessionStorage.setItem('xiloAdd',id);return}if(id===user.uid)return;
+  try{const g=await getDoc(doc(db,'profiles',id));if(g.exists()){social.res=[g.data()];tab='friends';sheet=null;fview=null;await loadSocial();render()}}catch(e){fail(e)}}
+async function sendReq(uid){const p=(social.res||[]).find(x=>x.uid===uid);if(!p)return;
+  if(social.inc.some(r=>r.from===uid))return acceptReq(uid);
+  const r={from:user.uid,to:uid,fromName:me.name,fromPhoto:me.photo,toName:p.name,toPhoto:p.photo||'',at:Date.now()};
+  try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out.push(r);render()}catch(e){fail(e)}}
+async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r)return;try{const w=writeBatch(db),at=Date.now();
+  w.set(doc(db,'users',user.uid,'friends',uid),{name:r.fromName,photo:r.fromPhoto||'',at});
+  w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at});
+  w.delete(doc(db,'requests',uid+'_'+user.uid));await w.commit();
+  social.inc=social.inc.filter(x=>x!==r);S.friends.push({uid,name:r.fromName,photo:r.fromPhoto||'',at});msg(tr('Amigo adicionado!'),1);render()}catch(e){fail(e)}}
+async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(inc)social.inc=social.inc.filter(x=>x.from+'_'+x.to!==id);else social.out=social.out.filter(x=>x.from+'_'+x.to!==id);render()}catch(e){fail(e)}}
+async function unfriend(uid){try{const w=writeBatch(db);w.delete(doc(db,'users',user.uid,'friends',uid));w.delete(doc(db,'users',uid,'friends',user.uid));await w.commit();
+  S.friends=S.friends.filter(f=>f.uid!==uid);fview=null;render()}catch(e){fail(e)}}
+async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)return;fview={...f,books:null};arm=null;render();
+  try{const g=await getDocs(collection(db,'users',uid,'books'));if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);render()}}catch(e){fail(e);if(fview)fview.books=[];render()}}
+// Empréstimo: o dono registra; para amigos grava também loans/{dono}_{livro}, que o amigo consegue ler
+const loanRef=b=>doc(db,'loans',user.uid+'_'+b.id);
+function lendTo(b,who){b.lent=true;b.lentTo=who;b.lentAt=today();lendOther=null;save();
+  if(who.uid)setDoc(loanRef(b),{owner:user.uid,ownerName:me?me.name:'',borrower:who.uid,borrowerName:who.name,bookId:b.id,title:b.title,author:b.author,cover:b.cover||'',at:b.lentAt}).catch(fail)}
+function giveBack(b){if(b.lentTo&&b.lentTo.uid)deleteDoc(loanRef(b)).catch(fail);b.lent=false;delete b.lentTo;delete b.lentAt}
+function shareInvite(){const url=inviteURL();if(navigator.share)navigator.share({title:'Xilo Lib',text:tr('Vamos ser amigos no Xilo Lib!'),url}).catch(()=>{});
+  else navigator.clipboard.writeText(url).then(()=>msg(tr('Link copiado.'),1),()=>msg(url,1))}
+const loadQR=()=>window.qrcode?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+async function showQR(){sheet='qr';render();try{await loadQR();const q=qrcode(0,'M');q.addData(inviteURL());q.make();qrImg=q.createDataURL(8,2);if(sheet==='qr')render()}catch(e){fail(e)}}
+function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}</h3>${h}`:'';
+  const lentOut=S.books.filter(b=>b.lent);
+  return`<h1>${tr('Amigos')}</h1>
+  <div class="card"><div class="prof">${av(me&&me.photo,me&&me.name,52)}<input data-a="pname" value="${esc(me?me.name:'')}" aria-label="${tr('Seu nome')}" placeholder="${tr('Seu nome')}"></div>
+  <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div></div>
+  <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
+  ${sec(tr('Pedidos recebidos'),social.inc.map(r=>`<div class="row">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div></div><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join(''))}
+  ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
+  <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?S.friends.map(f=>`<button class="row" data-a="fopen" data-uid="${f.uid}">${av(f.photo,f.name,40)}<div class="m"><div class="bt">${esc(f.name)}</div></div><span class="ba">›</span></button>`).join(''):`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}
+  ${sec(tr('Emprestados para mim'),social.loans.map(l=>`<div class="row">${cover({title:l.title,cover:l.cover})}<div class="m"><div class="bt">${esc(l.title)}</div><div class="ba">${tr('de {n}',{n:esc(l.ownerName)})} · ${tr('desde {d}',{d:fd(l.at)})}</div></div></div>`).join(''))}
+  ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}`}
+function viewFriend(){const f=fview,B=f.books;
+  const head=`<button class="lnk" style="margin:0 0 14px" data-a="fback">‹ ${tr('Voltar')}</button><div class="prof" style="margin-bottom:6px">${av(f.photo,f.name,56)}<h1 style="margin:0">${esc(f.name)}</h1></div>`;
+  if(!B)return head+`<p class="empty">${tr('Carregando…')}</p>`;
+  const row=(b,r)=>`<div class="row">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${r||''}</div>${stars(b.rating)}</div>`;
+  const rd=B.filter(b=>b.status==='reading'),rdY=B.filter(b=>b.reads.some(r=>ry(r)===CY)),mine=B.filter(b=>b.lentTo&&b.lentTo.uid===user.uid);
+  return`${head}
+  ${mine.length?`<h3>${tr('Emprestados para você')}</h3>${mine.map(b=>row(b)).join('')}`:''}
+  ${rd.length?`<h3>${tr('Lendo agora')}</h3>${rd.map(b=>row(b,`<div class="pb"><i style="width:${pct(b)}%"></i></div>`)).join('')}`:''}
+  ${rdY.length?`<h3>${tr('Lidos em {y}',{y:CY})} · ${rdY.length}</h3>${rdY.map(b=>row(b)).join('')}`:''}
+  <h3>${tr('Biblioteca')} · ${B.length}</h3>${B.length?`<div class="grid">${B.map(b=>`<div class="bk">${cover(b)}<div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}</div>`).join('')}</div>`:`<p class="empty">${tr('Nada para mostrar.')}</p>`}
+  <button class="btn ghost" data-a="unf" data-uid="${f.uid}"${arm==='uf'?' style="color:#c0392b"':''}>${tr(arm==='uf'?'Toque de novo para desfazer':'Desfazer amizade')}</button>`}
 const nz=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 render();
-onAuthStateChanged(auth,async u=>{user=u;if(u){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else S={books:[],sessions:[],goal:350,yg:{}};ready=true;tab='lib';sheet=null;render()});
+// Link de convite (?add=uid): guardado até o login
+{const id=new URLSearchParams(location.search).get('add');if(id){sessionStorage.setItem('xiloAdd',id);history.replaceState(null,'',location.pathname)}}
+onAuthStateChanged(auth,async u=>{user=u;if(u){try{await loadAll()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg=''}
+  ready=true;tab='lib';sheet=null;render();
+  const inv=u&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}});
 </script></body></html>

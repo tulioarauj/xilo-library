@@ -28,6 +28,8 @@ firebase use --add      # escolha o seu projeto
 firebase deploy
 ```
 
+O `firebase deploy` publica o site **e** as regras do `firestore.rules`. Sempre que as regras mudarem, publique de novo (ou cole o arquivo em **Firestore > Regras**). Sem as regras atualizadas, a parte de amigos dá erro de permissão.
+
 O endereço será `https://SEU-PROJETO.web.app`. Esse domínio já vem autorizado para o login Google.
 Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o domínio em **Authentication > Settings > Domínios autorizados**.
 
@@ -37,6 +39,8 @@ Se hospedar em outro lugar (Netlify, Vercel, domínio próprio), adicione o dom�
 - Lendo um livro, o app estima quantos dias faltam pelo seu ritmo das últimas 3 semanas.
 - **Listas** mostra, por ano, a retrospectiva: livros lidos x meta do ano, páginas lidas, melhor semana, nota média, autor mais lido e melhor avaliado.
 - **Biblioteca** tem busca por título ou autor e filtro por formato (físico, ebook, audiolivro).
+- **Amigos**: adicione por nome, e-mail (busca exata) ou QR code / link de convite. O pedido precisa ser aceito. Amigos veem sua biblioteca, o que você está lendo, o que leu e suas estrelas. Notas pessoais, sessões e metas continuam privadas.
+- **Empréstimo**: na ficha do livro, escolha um amigo (ou "Outra pessoa…" e digite o nome). O amigo vê o livro em "Emprestados para mim". Toque em **Devolvido** quando voltar.
 - O app segue o idioma do sistema (português, inglês ou espanhol) e abre na Biblioteca.
 - Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
 
