@@ -67,3 +67,15 @@ test('similarity', () => {
   assert.ok(similarity('Dom Casmurro', 'Quincas Borba') < 0.3);
   assert.equal(similarity('', 'x'), 0);
 });
+
+test('findOwned: acha meu exemplar por catálogo, ISBN ou título e autor', async () => {
+  const { findOwned } = await import('../js/books/duplicates.js');
+  const mine = [
+    { id: 1, title: 'A Hora da Estrela', author: 'Clarice Lispector', cid: 'c1' },
+    { id: 2, title: 'Outro', author: 'X', isbn: '9788535910667' },
+  ];
+  assert.equal(findOwned(mine, { title: 'Qualquer', author: 'Y', cid: 'c1' }).id, 1);
+  assert.equal(findOwned(mine, { title: 'Diferente', author: 'Z', isbn: '8535910662' }).id, 2);
+  assert.equal(findOwned(mine, { title: 'a hora da estrela', author: 'CLARICE LISPECTOR' }).id, 1);
+  assert.equal(findOwned(mine, { title: 'Flores para Algernon', author: 'Daniel Keyes' }), null);
+});
