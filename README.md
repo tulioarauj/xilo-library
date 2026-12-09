@@ -9,6 +9,8 @@ Arquivos: `index.html` (o app), `firestore.rules` (segurança do banco) e `fireb
 1. **Build > Authentication > Vamos começar**.
 2. Aba **Sign-in method > Google > Ativar**. Escolha seu e-mail como e-mail de suporte e salve.
 
+- Para entrar com e-mail e senha: em **Authentication > Sign-in method**, ative **E-mail/senha** e deixe a opção de vincular contas com o mesmo e-mail ligada (padrão). Quem cria conta por e-mail só entra depois de confirmar o e-mail pelo link; as regras do Firestore exigem e-mail confirmado.
+
 ## 3. Criar o banco de dados
 1. **Build > Firestore Database > Criar banco de dados**.
 2. Escolha uma região (por exemplo `southamerica-east1`, São Paulo) e o **modo de produção**.
@@ -61,6 +63,18 @@ Admins aprovam ou alteram qualquer registro do catálogo. Para virar admin:
 O app não consegue criar nem apagar admins: só o console faz isso.
 
 Registros antigos do catálogo não têm as palavras de busca (busca por autor ou por palavra do meio do título). Cada pessoa preenche as dos registros que criou ao abrir o app; para preencher todas de uma vez, um admin toca em **Amigos > Atualizar busca do catálogo**.
+
+## Povoar o catálogo (admin)
+O script `tools/seed.mjs` traz edições brasileiras populares do Open Library (dados em domínio público, CC0). Só entram edições com título, autor, editora, ano, ISBN brasileiro (978-85 ou 978-65) e capa.
+1. `npm install` (instala o `firebase-admin`, usado só pelo script).
+2. `node tools/seed.mjs buscar --alvo 1500`: gera `tools/out/seed.json` e `tools/out/revisao.html` para revisar. Para tirar um livro, ponha o ISBN em `tools/out/pular.txt`.
+3. `node tools/seed.mjs gravar`: mostra quantos são novos. `node tools/seed.mjs gravar --confirmar` grava (com `--lote 500`, no máximo 500 por vez; rode de novo para o próximo lote). Dá para gravar enquanto a busca ainda roda. Nada é sobrescrito: mesmo ISBN é pulado, e o mesmo livro cadastrado à mão sem ISBN é pulado e listado em `tools/out/conflitos.json`.
+
+4. `node tools/seed.mjs generos --confirmar`: completa o gênero dos registros importados que ainda não têm (publique antes as regras, que aceitam o campo `gen`).
+
+Os gêneros são uma lista fixa (`js/books/genres.js`), montada a partir dos assuntos dos 1.500 livros mais lidos em português no Open Library; cada livro tem até 3, e dá para corrigir pelo ✎ em **Mais detalhes**.
+
+A gravação usa uma chave de conta de serviço (Configurações do projeto > Contas de serviço > Gerar nova chave), salva na pasta do projeto como `*-firebase-adminsdk-*.json`. Essa chave dá acesso total ao banco: o `.gitignore` e o `firebase.json` impedem que ela vá para o GitHub ou para o site. Os registros importados ficam sem dono (cuidados pelos admins), com a fonte e o histórico como qualquer cadastro.
 
 ## Observações
 - A busca externa usa o Open Library (sem chave), a BrasilAPI, o Wikidata (dados em domínio público) e o Google Books (chave `GBOOKS_KEY` no `index.html`, restrita ao site e à Books API). Nem todo livro tem páginas ou capa; dá para editar à mão. O código fica em `js/books/` e os testes rodam com `npm test` (Node 18+, sem dependências).

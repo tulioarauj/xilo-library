@@ -1,7 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // Logado e com e-mail confirmado (contas Google já vêm confirmadas; contas por e-mail e senha confirmam pelo link)
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function me() { return request.auth.uid; }
     // "uid" me adicionou como amigo (a amizade é gravada nos dois lados ao aceitar o pedido)
     function friendOf(uid) {
@@ -61,12 +62,13 @@ service cloud.firestore {
     // Catálogo compartilhado: um registro por livro. Capa só http(s) ou imagem embutida, até ~300 KB.
     // Campos opcionais (versões antigas do app gravam sem eles):
     // kw = palavras de título e autor para a busca; sub, pub, pyear, lang, ed, isbn10, desc = detalhes da edição;
-    // src = fonte de origem { p: provedor, k: tipo, id: id externo } ou { p: 'manual' }.
+    // src = fonte de origem { p: provedor, k: tipo, id: id externo } ou { p: 'manual' }; gen = até 3 gêneros (chaves da lista fixa).
     function optStr(d, k, n) { return !(k in d) || (d[k] is string && d[k].size() <= n); }
     function catOk(d) {
       return d.keys().hasOnly(['title', 'author', 'pages', 'cover', 'isbn', 't', 'by', 'byName', 'at', 'v', 'kw',
-                               'sub', 'pub', 'pyear', 'lang', 'ed', 'isbn10', 'desc', 'src'])
+                               'sub', 'pub', 'pyear', 'lang', 'ed', 'isbn10', 'desc', 'src', 'gen'])
         && (!('kw' in d) || (d.kw is list && d.kw.size() <= 40))
+        && (!('gen' in d) || (d.gen is list && d.gen.size() <= 3))
         && optStr(d, 'sub', 300) && optStr(d, 'pub', 200) && optStr(d, 'lang', 10) && optStr(d, 'ed', 100)
         && optStr(d, 'isbn10', 13) && optStr(d, 'desc', 5000)
         && (!('pyear' in d) || (d.pyear is int && d.pyear >= 0 && d.pyear <= 2100))

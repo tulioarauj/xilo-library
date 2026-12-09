@@ -32,3 +32,20 @@ test('confirmOk: exige a palavra EXCLUIR', () => {
   assert.equal(confirmOk(' excluir '), true);
   assert.equal(confirmOk('exclui'), false);
 });
+
+test('checkAuthForm: valida e-mail, nome e senha', async () => {
+  const { checkAuthForm } = await import('../js/account.js');
+  assert.equal(checkAuthForm('in', { email: 'x', pw: '123456' }), 'E-mail inválido.');
+  assert.equal(checkAuthForm('in', { email: 'a@b.co', pw: '' }), 'Digite sua senha.');
+  assert.equal(checkAuthForm('up', { email: 'a@b.co', pw: '123456' }), 'Digite seu nome.');
+  assert.equal(checkAuthForm('up', { name: 'Ana', email: 'a@b.co', pw: '123' }), 'A senha precisa de pelo menos 6 caracteres.');
+  assert.equal(checkAuthForm('up', { name: 'Ana', email: 'a@b.co', pw: '123456' }), '');
+  assert.equal(checkAuthForm('reset', { email: 'a@b.co' }), '');
+});
+
+test('authMsg: traduz os códigos do Firebase', async () => {
+  const { authMsg } = await import('../js/account.js');
+  assert.equal(authMsg('auth/invalid-credential'), 'E-mail ou senha incorretos.');
+  assert.match(authMsg('auth/email-already-in-use'), /Já existe uma conta/);
+  assert.equal(authMsg('auth/qualquer'), 'Não foi possível entrar. Tente de novo.');
+});

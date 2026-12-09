@@ -18,7 +18,11 @@
       ".git/**",
       "**/.*",
       "**/.*/**",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "*-firebase-adminsdk-*.json",
+      "serviceAccount*.json",
+      "tools/**",
+      "package-lock.json"
     ],
     "headers": [
       {

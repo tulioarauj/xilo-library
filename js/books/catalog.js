@@ -3,6 +3,7 @@
 // - Título/autor com resultados no catálogo: mostra só o catálogo e oferece "Buscar em outras fontes" (more).
 // - Nada no catálogo: consulta as fontes externas na hora.
 // Funções puras e sem Firestore: o index.html entrega a consulta ao catálogo (catalog) e às fontes externas (external).
+import { cleanGenres } from './genres.js';
 import { nz } from './text.js';
 import { isb13 } from './isbn.js';
 import { looksLikeIsbn } from './search.js';
@@ -80,6 +81,7 @@ export function catRecord(b, { isbn = '', isbn10 = '', desc = '', src = null, ui
   const d = cleanDetails(b);
   for (const k of DETAIL_FIELDS) if (d[k]) r[k] = d[k];
   if (isbn10) r.isbn10 = isbn10;
+  const g = cleanGenres(b.gen); if (g.length) r.gen = g;
   const ds = cleanDesc(desc); if (ds) r.desc = ds;
   r.src = src && src.p ? { p: str(src.p, 40), k: str(src.k, 40), id: str(src.id, 200) } : { p: 'manual', k: '', id: '' };
   return r;
@@ -88,7 +90,7 @@ export function catRecord(b, { isbn = '', isbn10 = '', desc = '', src = null, ui
 // Campos do catálogo que estão vazios e que a cópia tem: complemento (não substitui nada que já existe)
 export function missingInCatalog(c, b, fields) {
   const ch = {};
-  for (const f of fields) { const has = v => v !== undefined && v !== null && v !== '' && v !== 0; if (!has(c[f]) && has(b[f])) ch[f] = b[f]; }
+  for (const f of fields) { const has = v => v !== undefined && v !== null && v !== '' && v !== 0 && !(Array.isArray(v) && !v.length); if (!has(c[f]) && has(b[f])) ch[f] = b[f]; }
   return ch;
 }
 

@@ -5,5 +5,8 @@
   "description": "Só para os testes (node --test). O app não usa npm nem build.",
   "scripts": {
     "test": "node --test"
+  },
+  "devDependencies": {
+    "firebase-admin": "^13.10.0"
   }
 }
