@@ -16,6 +16,7 @@ No ar em **https://xilo-library.web.app**.
 - [Admin do catálogo](#admin-do-catálogo)
 - [Povoar o catálogo (admin)](#povoar-o-catálogo-admin)
 - [Observações técnicas](#observações-técnicas)
+- [Licença](#licença)
 
 ## Recursos
 
@@ -41,7 +42,10 @@ No ar em **https://xilo-library.web.app**.
 ## Estrutura do repositório
 ```
 public/                 Site publicado no Firebase Hosting (só o que está aqui vai para o ar)
-  index.html            O app: telas, estilos e lógica de interface
+  index.html            Página do app (estrutura e metadados)
+  css/app.css           Estilos
+  js/app.js             Telas, estado e sincronização com o Firebase (configuração no início)
+  js/i18n.js            Traduções para inglês e espanhol (a chave é o texto em português)
   privacidade.html      Política de privacidade
   sw.js                 Service worker (funcionamento offline)
   manifest.webmanifest  Manifesto do PWA
@@ -72,7 +76,7 @@ Os testes também rodam no GitHub Actions a cada push em `main` e `dev` e em cad
 
 **Fluxo de trabalho:** desenvolva na branch `dev`, abra um pull request para `main` e publique depois do merge.
 
-**Cache:** `index.html` e `public/js/` vêm sempre da rede quando há conexão. Ícones e o manifesto ficam em cache: ao trocá-los, mude a versão `V` em `public/sw.js`.
+**Cache:** `index.html`, `public/css/` e `public/js/` vêm sempre da rede quando há conexão. Ao criar um arquivo novo nessas pastas, inclua-o na lista `SHELL` de `public/sw.js` para que funcione offline. Ícones e o manifesto ficam em cache: ao trocá-los, mude a versão `V` em `public/sw.js`.
 
 ## Configurar um projeto Firebase
 Só é preciso para criar um ambiente próprio. O plano gratuito (Spark) é suficiente.
@@ -93,7 +97,7 @@ Só é preciso para criar um ambiente próprio. O plano gratuito (Spark) é sufi
 
 ### 4. Colar a configuração no app
 1. **Configurações do projeto (engrenagem) > Seus apps > ícone web `</>`**. Dê um nome e registre o app (sem Hosting por enquanto).
-2. Copie os valores de `firebaseConfig` e substitua a linha `const firebaseConfig={...}` no início do script de `public/index.html` (`apiKey`, `authDomain`, `projectId`, `appId`). Essa chave pode ficar no código. A segurança vem das regras do passo 3.
+2. Copie os valores de `firebaseConfig` e substitua a linha `const firebaseConfig={...}` no início de `public/js/app.js` (`apiKey`, `authDomain`, `projectId`, `appId`). Essa chave pode ficar no código. A segurança vem das regras do passo 3.
 
 ### 5. Publicar (Firebase Hosting)
 No computador, com Node.js instalado, na raiz do repositório:
@@ -133,8 +137,11 @@ Os gêneros são uma lista fixa (`public/js/books/genres.js`), montada a partir 
 A gravação usa uma chave de conta de serviço (Configurações do projeto > Contas de serviço > Gerar nova chave), salva na raiz do repositório como `*-firebase-adminsdk-*.json` (ou indicada em `GOOGLE_APPLICATION_CREDENTIALS`). Essa chave dá acesso total ao banco: o `.gitignore` impede que ela vá para o GitHub, e ela fica fora de `public/`, então nunca é publicada. Prefira guardá-la fora de pastas sincronizadas na nuvem. Os registros importados ficam sem dono (cuidados pelos admins), com a fonte e o histórico como qualquer cadastro.
 
 ## Observações técnicas
-- A busca externa usa o Open Library (sem chave), a BrasilAPI, o Wikidata (dados em domínio público) e o Google Books (chave `GBOOKS_KEY` em `public/index.html`, restrita ao site e à Books API). Nem todo livro tem páginas ou capa; dá para editar à mão. O código fica em `public/js/books/`.
+- A busca externa usa o Open Library (sem chave), a BrasilAPI, o Wikidata (dados em domínio público) e o Google Books (chave `GBOOKS_KEY` em `public/js/app.js`, restrita ao site e à Books API). Nem todo livro tem páginas ou capa; dá para editar à mão. O código fica em `public/js/books/`.
 - Google Books: pelos termos de uso, as respostas ficam em cache só na memória e por 1 hora, e capas do Google são guardadas só como link.
 - Capas enviadas por foto são reduzidas e guardadas no próprio banco, e também vão para o catálogo compartilhado (ficam visíveis para todos). Capas do Open Library são só um link.
 - A exclusão de conta usa consultas em grupo nas subcoleções `history` e `imports` do catálogo, que precisam dos índices de `firestore.indexes.json`: publique com `firebase deploy` (ou `--only firestore`), e não só o hosting. Se a pessoa era admin, apague à mão o documento `admins/{uid}` no console.
 - Os dados são carregados ao entrar. Se editar em dois aparelhos ao mesmo tempo, recarregue a página para ver as mudanças.
+
+## Licença
+Todos os direitos reservados. O código está visível para consulta, mas não pode ser copiado, modificado nem reutilizado sem autorização. Veja [LICENSE](LICENSE).

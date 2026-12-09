@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Xilo Lib: app web (PWA) para acompanhar leituras, montar a biblioteca e trocar livros com amigos.",
+  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=18"
