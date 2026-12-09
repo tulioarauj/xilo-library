@@ -23,6 +23,14 @@ export function pickIsbn(list) {
 // Nome em outro alfabeto com a forma latina entre parênteses ("孙武 (Sun Tzu)") fica só com a forma latina
 export const latinName = n => { const m = String(n || '').match(/^[^A-Za-zÀ-ÿ]*\(([^)]*[A-Za-z][^)]*)\)\s*$/); return m ? m[1].trim() : String(n || '').trim(); };
 
+// Busca das edições em português de uma lista de obras (ex.: as em alta). Com brazilOnly, só edições com ISBN brasileiro,
+// para a busca já devolver a edição brasileira dentro de cada obra (sem isso costuma vir a de Portugal).
+export const PERIODS = ['daily', 'weekly', 'monthly', 'yearly', 'forever'];
+export function worksQuery(keys, { brazilOnly = true } = {}) {
+  const ks = keys.map(k => '/works/' + tail(k)).join(' OR ');
+  return `language:por${brazilOnly ? ' AND (isbn:97885* OR isbn:97865*)' : ''} AND key:(${ks})`;
+}
+
 // Documento da busca (obra com a edição em português dentro) -> Edition
 export function fromSearch(x) {
   const e = ((x.editions || {}).docs || [])[0];
