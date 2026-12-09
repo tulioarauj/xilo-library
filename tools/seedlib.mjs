@@ -4,9 +4,10 @@ import { edition, olCover, yearOf, importSnapshot } from '../js/books/normalizer
 import { fromEditionRecord } from '../js/books/providers/openlibrary.js';
 import { validIsbn13, editionKey, checkDuplicates } from '../js/books/duplicates.js';
 import { catRecord, histEntry } from '../js/books/catalog.js';
+import { genresFromSubjects } from '../js/books/genres.js';
 
 export const REQUIRED = ['title', 'authors', 'publisher', 'year', 'isbn13', 'cover'];
-export const SEARCH_FIELDS = 'key,title,author_name,editions,editions.key,editions.title,editions.subtitle,editions.publisher,editions.publish_date,editions.isbn,editions.cover_i,editions.language';
+export const SEARCH_FIELDS = 'key,title,author_name,subject,editions,editions.key,editions.title,editions.subtitle,editions.publisher,editions.publish_date,editions.isbn,editions.cover_i,editions.language';
 export const SEED_NAME = 'Importação do Open Library';
 
 const tail = k => String(k || '').replace(/^.*\//, '');
@@ -26,12 +27,14 @@ export const latinName = n => { const m = String(n || '').match(/^[^A-Za-zÀ-ÿ]
 export function fromSearch(x) {
   const e = ((x.editions || {}).docs || [])[0];
   if (!e) return null;
-  return edition({
+  const ed = edition({
     title: e.title, subtitle: e.subtitle, authors: (x.author_name || []).slice(0, 3).map(latinName),
     publisher: (e.publisher || [])[0] || '', year: yearOf((e.publish_date || [])[0]),
     isbn13: pickIsbn(e.isbn), cover: olCover(e.cover_i), language: 'pt',
     source: { p: 'openlibrary', kind: 'edition', id: tail(e.key) },
   });
+  ed.genres = genresFromSubjects(x.subject);   // os assuntos são da obra (valem para todas as edições)
+  return ed;
 }
 
 // Completa com o registro da edição (/isbn/{isbn}.json): páginas, subtítulo, ISBN-10 e descrição; não troca o que já tem
@@ -61,7 +64,7 @@ export function rejectReason(ed, { brazilOnly = true } = {}) {
 // Edition aceita -> documentos do catálogo (registro, importação e histórico). Registros sem dono (by ''), cuidados pelos admins.
 export function toCatalogDocs(ed, now = Date.now()) {
   const id = editionKey({ isbn13: ed.isbn13 });
-  const b = { title: ed.title, author: ed.authors.join(', '), pages: ed.pages || 0, cover: ed.cover, sub: ed.subtitle, pub: ed.publisher, pyear: ed.year, lang: ed.language };
+  const b = { title: ed.title, author: ed.authors.join(', '), pages: ed.pages || 0, cover: ed.cover, sub: ed.subtitle, pub: ed.publisher, pyear: ed.year, lang: ed.language, gen: ed.genres || [] };
   const rec = catRecord(b, { isbn: ed.isbn13, isbn10: ed.isbn10, desc: ed.description, src: { p: ed.source.p, k: ed.source.kind, id: ed.source.id }, uid: '', name: '', now });
   const imp = { by: '', byName: SEED_NAME, at: now, ...importSnapshot(ed) };
   const hist = histEntry({ kind: 'create', v: 1, by: '', byName: SEED_NAME, now });

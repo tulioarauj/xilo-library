@@ -70,6 +70,10 @@ O script `tools/seed.mjs` traz edições brasileiras populares do Open Library (
 2. `node tools/seed.mjs buscar --alvo 1500`: gera `tools/out/seed.json` e `tools/out/revisao.html` para revisar. Para tirar um livro, ponha o ISBN em `tools/out/pular.txt`.
 3. `node tools/seed.mjs gravar`: mostra quantos são novos. `node tools/seed.mjs gravar --confirmar` grava (com `--lote 500`, no máximo 500 por vez; rode de novo para o próximo lote). Dá para gravar enquanto a busca ainda roda. Nada é sobrescrito: mesmo ISBN é pulado, e o mesmo livro cadastrado à mão sem ISBN é pulado e listado em `tools/out/conflitos.json`.
 
+4. `node tools/seed.mjs generos --confirmar`: completa o gênero dos registros importados que ainda não têm (publique antes as regras, que aceitam o campo `gen`).
+
+Os gêneros são uma lista fixa (`js/books/genres.js`), montada a partir dos assuntos dos 1.500 livros mais lidos em português no Open Library; cada livro tem até 3, e dá para corrigir pelo ✎ em **Mais detalhes**.
+
 A gravação usa uma chave de conta de serviço (Configurações do projeto > Contas de serviço > Gerar nova chave), salva na pasta do projeto como `*-firebase-adminsdk-*.json`. Essa chave dá acesso total ao banco: o `.gitignore` e o `firebase.json` impedem que ela vá para o GitHub ou para o site. Os registros importados ficam sem dono (cuidados pelos admins), com a fonte e o histórico como qualquer cadastro.
 
 ## Observações

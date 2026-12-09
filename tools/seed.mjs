@@ -4,6 +4,10 @@
 //       Busca e filtra; grava tools/out/seed.json (aceitos), tools/out/rejeitados.json e tools/out/revisao.html.
 //       Para tirar um livro, apague-o do seed.json (ou ponha o ISBN em tools/out/pular.txt, um por linha).
 //
+//   node tools/seed.mjs generos [--confirmar]
+//       Completa o gênero dos registros importados do Open Library que ainda não têm (só esse campo; sobe a versão
+//       para as cópias dos leitores receberem, e registra no histórico como complemento).
+//
 //   node tools/seed.mjs gravar [--confirmar] [--lote N] [--incluir-conflitos]
 //       --lote N grava no máximo N livros novos por vez (na ordem do arquivo); rode de novo para o próximo lote.
 //       Dá para gravar enquanto a busca ainda roda: o que já foi gravado é pulado na vez seguinte.
@@ -15,7 +19,9 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fromSearch, enrich, rejectReason, toCatalogDocs, classify, SEARCH_FIELDS } from './seedlib.mjs';
+import { fromSearch, enrich, rejectReason, toCatalogDocs, classify, SEARCH_FIELDS, SEED_NAME } from './seedlib.mjs';
+import { genresFromSubjects } from '../js/books/genres.js';
+import { histEntry } from '../js/books/catalog.js';
 import { chunks } from '../js/account.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,18 +88,50 @@ ${ok.map(e => `<div class="c"><img loading="lazy" src="${esc(e.cover)}" alt=""><
 </div>`);
 }
 
+async function adminDb() {
+  const keyFile = process.env.GOOGLE_APPLICATION_CREDENTIALS || readdirSync(ROOT).filter(f => /-firebase-adminsdk-.*\.json$/.test(f)).map(f => join(ROOT, f))[0];
+  if (!keyFile) throw new Error('Chave de conta de serviço não encontrada (*-firebase-adminsdk-*.json na pasta do projeto).');
+  const { initializeApp, cert } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  initializeApp({ credential: cert(JSON.parse(readFileSync(keyFile, 'utf8'))) });
+  return getFirestore();
+}
+const loadSubjects = () => { const f = join(OUT, 'subjects.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; };
+
+async function generos() {
+  const db = await adminDb(), subj = loadSubjects(), confirmar = !!opt('confirmar', false);
+  const snap = await db.collection('catalog').where('src.p', '==', 'openlibrary').get();
+  const todo = snap.docs.filter(d => !(d.data().gen || []).length);
+  console.log(`${snap.size} registros do Open Library, ${todo.length} sem gênero.`);
+  const ups = []; let sem = 0;
+  for (const d of todo) {
+    const isbn = d.id.startsWith('i') ? d.id.slice(1) : d.data().isbn;
+    let s = subj[isbn] && subj[isbn].s;
+    if (!s && isbn) { const j = await getJson(`https://openlibrary.org/search.json?q=isbn:${isbn}&fields=subject&limit=1`); s = j && j.docs && j.docs[0] && j.docs[0].subject; }
+    const gen = genresFromSubjects(s || []);
+    if (gen.length) ups.push({ ref: d.ref, gen, v: (d.data().v || 1) + 1 }); else sem++;
+  }
+  console.log(`${ups.length} vão receber gênero; ${sem} continuam sem (os assuntos do Open Library não dizem).`);
+  if (!confirmar) { console.log('Nada foi gravado. Para gravar: node tools/seed.mjs generos --confirmar'); return; }
+  const now = Date.now(); let n = 0;
+  for (const c of chunks(ups, 200)) {
+    const w = db.batch();
+    for (const u of c) { w.update(u.ref, { gen: u.gen, v: u.v }); w.set(u.ref.collection('history').doc(), histEntry({ kind: 'complement', changes: { gen: u.gen }, v: u.v, by: '', byName: SEED_NAME, now })); }
+    await w.commit(); n += c.length; console.log(`  ${n}/${ups.length}`);
+  }
+  console.log(`Pronto: ${n} registros com gênero.`);
+}
+
 async function gravar() {
   const all = JSON.parse(readFileSync(join(OUT, 'seed.json'), 'utf8'));
   const pf = join(OUT, 'pular.txt'), pular = new Set(existsSync(pf) ? readFileSync(pf, 'utf8').split(/\s+/).filter(Boolean) : []);
   const lote = +opt('lote', 0), confirmar = !!opt('confirmar', false);
   let list = all.filter(e => !rejectReason(e, { brazilOnly: false }) && !pular.has(e.isbn13));
 
-  const keyFile = process.env.GOOGLE_APPLICATION_CREDENTIALS || readdirSync(ROOT).filter(f => /-firebase-adminsdk-.*\.json$/.test(f)).map(f => join(ROOT, f))[0];
-  if (!keyFile) throw new Error('Chave de conta de serviço não encontrada (*-firebase-adminsdk-*.json na pasta do projeto).');
-  const { initializeApp, cert } = await import('firebase-admin/app');
-  const { getFirestore } = await import('firebase-admin/firestore');
-  initializeApp({ credential: cert(JSON.parse(readFileSync(keyFile, 'utf8'))) });
-  const db = getFirestore();
+  const db = await adminDb();
+  // Gênero dos livros buscados antes de a busca trazer os assuntos (tools/out/subjects.json, por ISBN)
+  const subj = loadSubjects();
+  for (const e of list) if (!e.genres && subj[e.isbn13]) e.genres = genresFromSubjects(subj[e.isbn13].s);
 
   // O catálogo inteiro (só os campos para comparar), para achar o mesmo livro com ou sem ISBN
   const snap = await db.collection('catalog').select('title', 'author', 'isbn', 'pub', 'pyear', 'ed').get();
@@ -134,4 +172,5 @@ async function gravar() {
 const cmd = args[0];
 if (cmd === 'buscar') await buscar();
 else if (cmd === 'gravar') await gravar();
-else console.log('Uso: node tools/seed.mjs buscar | gravar [--confirmar]');
+else if (cmd === 'generos') await generos();
+else console.log('Uso: node tools/seed.mjs buscar | gravar [--confirmar] | generos [--confirmar]');

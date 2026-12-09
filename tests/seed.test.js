@@ -77,3 +77,10 @@ test('classify: mesmo ISBN existe; mesmo livro sem ISBN é conflito; outra ediç
   assert.equal(classify(ed, otherEd).status, 'novo');
   assert.equal(classify(ed, []).status, 'novo');
 });
+
+test('fromSearch e toCatalogDocs: gênero a partir dos assuntos da obra', () => {
+  const e = fromSearch(doc({}, { subject: ['Self-help', 'Personal Growth', 'Habit'] }));
+  assert.deepEqual(e.genres, ['autoajuda']);
+  assert.deepEqual(toCatalogDocs(e, 1).rec.gen, ['autoajuda']);
+  assert.equal('gen' in toCatalogDocs(fromSearch(doc()), 1).rec, false);
+});
