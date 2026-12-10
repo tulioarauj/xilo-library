@@ -13,7 +13,7 @@ import{importSnapshot,sourceLabel}from"./books/normalizer.js";
 import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.js";
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
-import{NETS,BIO_MAX,normLink,linkHref,cleanLinks,normBio}from"./links.js";
+import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
@@ -271,17 +271,23 @@ let qt;function search(q){draft.q=q;draft.more=false;clearTimeout(qt);const box=
     if(draft&&draft.q===q){draft.res=res;draft.more=more;const b=$('#res');if(b)b.innerHTML=resHTML(res)}},450)}
 const CAM=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
 let stream=null,scanOn=false,zx=null;
+// Câmera traseira em alta resolução: sem width/height o navegador entrega 640×480, que esticado na tela fica borrado
+const CAMC={audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}};
+// Foco automático contínuo, onde o aparelho deixa (vários Android abrem a câmera da web com o foco travado)
+function camFocus(v){try{const t=v.srcObject&&v.srcObject.getVideoTracks()[0],c=t&&t.getCapabilities&&t.getCapabilities();
+  if(c&&c.focusMode&&c.focusMode.includes('continuous'))t.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{})}catch(e){}}
 const isIsbnCode=c=>/^97[89]\d{10}$/.test(String(c||'').trim());
 const loadZX=()=>window.ZXing?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 function stopScan(){const was=scanOn;scanOn=false;setTimeout(()=>{if(was)syncHist()});$('#scanner').hidden=true;if(stream){stream.getTracks().forEach(x=>x.stop());stream=null}if(zx){try{zx.reset()}catch(e){}zx=null}$('#scanner video').srcObject=null}
 async function startScan(mode='isbn'){$('#scanner p').textContent=tr(mode==='qr'?'Aponte a câmera para o QR code do amigo.':'Aponte a câmera para o código de barras do livro.');
-  const box=$('#scanner'),v=box.querySelector('video');box.hidden=false;scanOn=true;syncHist();
+  // Enquadramento: retângulo largo para código de barras, quadrado para QR code
+  const box=$('#scanner'),v=box.querySelector('video');box.classList.toggle('qr',mode==='qr');box.hidden=false;scanOn=true;syncHist();
   const done=c=>{if(!scanOn)return;if(mode==='qr'){let id=null;try{id=new URL(String(c)).searchParams.get('add')}catch(e){}if(id){stopScan();openInvite(id)}return}if(!isIsbnCode(c))return;const code=String(c).trim();stopScan();draft.q=code;render();search(code)};
   try{let det=null;try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:[mode==='qr'?'qr_code':'ean_13']})}catch(e){}
-    if(det){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});v.srcObject=stream;await v.play();
+    if(det){stream=await navigator.mediaDevices.getUserMedia(CAMC);v.srcObject=stream;await v.play();camFocus(v);
       const loop=async()=>{if(!scanOn)return;try{const r=await det.detect(v);if(r[0])done(r[0].rawValue)}catch(e){}if(scanOn)setTimeout(loop,200)};loop()}
     else{await loadZX();zx=new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[mode==='qr'?ZXing.BarcodeFormat.QR_CODE:ZXing.BarcodeFormat.EAN_13]]]));
-      zx.decodeFromVideoDevice(undefined,v,r=>{if(r)done(r.getText())})}
+      await zx.decodeFromConstraints(CAMC,v,r=>{if(r)done(r.getText())});camFocus(v)}
   }catch(e){stopScan();msg(tr(e&&e.name==='NotAllowedError'?'Permita o acesso à câmera para escanear.':'Não foi possível abrir a câmera.'))}}
 $('#scanner p').textContent=tr('Aponte a câmera para o código de barras do livro.');$('#scanner .btn').textContent=tr('Cancelar');
 const byId=id=>S.books.find(b=>b.id==id);
@@ -548,7 +554,7 @@ function drawSheet(){
     <label for="pbio">${tr('Bio')}</label><textarea id="pbio" data-a="pbio" maxlength="${BIO_MAX}" rows="3" placeholder="${tr('Ex.: Leio fantasia e clássicos. Clube do livro às quintas.')}">${esc(d.bio)}</textarea>
     <div class="ba" style="display:flex;justify-content:space-between;margin-top:6px"><span>${tr('Todo mundo no Xilo vê.')}</span><span id="pbioc">${d.bio.length}/${BIO_MAX}</span></div>
     <h3>${tr('Redes')}</h3><p class="ba" style="margin:-6px 0 8px">${tr('Só seus amigos veem.')}</p>
-    ${NETS.map(n=>`<label class="netin"><span class="ni"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${n.d}"/></svg></span><span class="nn">${esc(netName(n))}</span><input data-a="pnet" data-k="${n.k}" value="${esc(d.links[n.k]||'')}" placeholder="${n.url?'@'+tr('usuário'):tr('link do perfil')}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></label>`).join('')}
+    ${NETS.map(n=>`<label class="netin"><span class="ni">${netIcon(n,17)}</span><span class="nn">${esc(netName(n))}</span><input data-a="pnet" data-k="${n.k}" value="${esc(d.links[n.k]||'')}" placeholder="${n.url?'@'+tr('usuário'):tr('link do perfil')}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></label>`).join('')}
     <button class="btn" data-a="psave">${tr('Salvar')}</button><button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='qr'){el.innerHTML=`<div class="sh" data-a="close"><div style="text-align:center"><h2>${tr('Meu QR code')}</h2><p class="ba">${tr('Mostre este código para um amigo escanear, ou envie o link.')}</p>
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
@@ -748,7 +754,7 @@ const linksRef=uid=>doc(db,'users',uid,'shared','links');let myLinks={},pdraft=n
 const netName=n=>n.name||tr('Outro link');
 // Fileira de ícones (opção A): só as redes preenchidas e válidas; o nome da rede fica no aria-label e no title
 function netsHTML(L){const h=NETS.map(n=>[n,linkHref(n.k,L&&L[n.k])]).filter(x=>x[1]);if(!h.length)return'';
-  return`<div class="nets">${h.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(netName(n))}" title="${esc(netName(n))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${n.d}"/></svg></a>`).join('')}</div>`}
+  return`<div class="nets">${h.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(netName(n))}" title="${esc(netName(n))}">${netIcon(n)}</a>`).join('')}</div>`}
 const bioHTML=b=>b?`<p class="bio">${esc(b)}</p>`:'';
 function editProfile(){pdraft={bio:me&&me.bio||'',links:{...myLinks}};sheet='prof';render()}
 async function saveProfile(){if(!pdraft||!user)return;const L={},bad=[];

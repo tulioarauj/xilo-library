@@ -2,6 +2,11 @@
 // Skoob, Goodreads e "outro link" não têm endereço por usuário, então guardam o link inteiro (só https, do site certo).
 // Tudo o que vem do Firestore passa de novo por linkHref antes de virar <a href>: um amigo não consegue injetar um link qualquer.
 export const BIO_MAX = 120;
+
+// Ícone da rede em SVG: contorno (padrão) ou preenchido, para logos que só funcionam cheios
+export const netIcon = (n, size = 20) => n.fill
+  ? `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${n.d}" fill="currentColor" fill-rule="evenodd"/></svg>`
+  : `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${n.d}"/></svg>`;
 const HANDLE = /^[A-Za-z0-9._-]{1,40}$/;
 const SAFE_URL = /^https:\/\/[^\s"'<>`\\]{1,200}$/;
 
@@ -15,7 +20,9 @@ export const NETS = [
   { k: 'yt', name: 'YouTube', site: /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\//i, url: h => 'https://www.youtube.com/@' + h,
     d: 'M3 7.5C3 6 4 5 5.5 5h13C20 5 21 6 21 7.5v9c0 1.5-1 2.5-2.5 2.5h-13C4 19 3 18 3 16.5z M10 9l5 3-5 3z' },
   { k: 'sk', name: 'Skoob', link: /^https:\/\/(?:www\.)?skoob\.com\.br\//i,
-    d: 'M2 5h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z M22 5h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z' },
+    // Coruja do logo do Skoob, preenchida (fill: true): olhos, bico e livro aberto vazados (evenodd)
+    fill: true,
+    d: 'M4 2.5L12 6.3L20 2.5V11c0 5.2-3.5 9.2-8 11c-4.5-1.8-8-5.8-8-11z M11.8 10.6a3.4 3.4 0 1 1-6.8 0a3.4 3.4 0 1 1 6.8 0z M19 10.6a3.4 3.4 0 1 1-6.8 0a3.4 3.4 0 1 1 6.8 0z M10.4 11.4a1.3 1.3 0 1 1-2.6 0a1.3 1.3 0 1 1 2.6 0z M16.2 11.4a1.3 1.3 0 1 1-2.6 0a1.3 1.3 0 1 1 2.6 0z M11.1 14.2h1.8L12 15.9z M5.6 15.4l6.4 3.3 6.4-3.3v1.7l-6.4 3.3-6.4-3.3z' },
   { k: 'gr', name: 'Goodreads', link: /^https:\/\/(?:www\.)?goodreads\.com\//i,
     // "g" minúsculo do logo do Goodreads: bojo redondo e haste que desce e faz o gancho
     d: 'M18.5 9.5a6.5 6.5 0 1 1-13 0a6.5 6.5 0 1 1 13 0z M18.5 3v13.8a5.7 5.7 0 0 1-5.7 5.7c-2.5 0-4.6-1.2-5.5-3.2' },
