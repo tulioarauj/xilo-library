@@ -39,6 +39,8 @@ No ar em **https://xilo-library.web.app**.
 - Funciona sem internet depois do primeiro acesso: as mudanças ficam no aparelho e são enviadas quando a conexão volta.
 - O app segue o idioma do sistema (português, inglês ou espanhol) e abre no Início.
 - Os dados ficam na conta Google e aparecem em qualquer aparelho depois de entrar.
+- **Bloquear e denunciar**: no perfil de uma pessoa (amigo, ou quem mandou ou recebeu um pedido), **Bloquear** desfaz a amizade, apaga os pedidos entre os dois e impede novos pedidos (`users/{uid}/blocked`, conferido nas regras); **Perfil > Bloqueados** desfaz. **Denunciar** (pessoa, ou "Denunciar capa ou descrição" num livro do catálogo) grava em `reports/{quem}_{tipo}_{alvo}`, uma por pessoa e alvo, que só admins leem: revise no console do Firebase e aja desativando a conta (Authentication) ou corrigindo o livro. As regras de convivência estão em `termos.html`, aceitas na entrada.
+- **Versão e novidades**: a versão fica em `js/version.js` (igual à do `package.json`; um teste confere) e aparece na entrada e em **Perfil > Conta**, com link para `novidades.html`. Ao lançar uma versão: suba o número nos dois arquivos, escreva a seção nova em `novidades.html` e crie a tag `vX.Y.Z`.
 - **Seus dados (LGPD)**: em **Perfil > Conta**, **Baixar meus dados** gera um arquivo JSON com tudo o que o app guarda de você, e **Excluir minha conta** (digitando EXCLUIR e confirmando o login do Google) apaga biblioteca, leituras, notas, metas, listas, perfil, amizades, pedidos, empréstimos, sugestões e o login. Os livros cadastrados continuam no catálogo, sem nome nem id de quem cadastrou. A política está em `privacidade.html`.
 
 ## Estrutura do repositório
@@ -49,9 +51,14 @@ public/                 Site publicado no Firebase Hosting (só o que está aqui
   js/app.js             Telas, estado e sincronização com o Firebase (configuração no início)
   js/i18n.js            Traduções para inglês e espanhol (a chave é o texto em português)
   privacidade.html      Política de privacidade
+  termos.html           Termos de uso (regras de convivência)
+  novidades.html        Novidades de cada versão
+  .well-known/          assetlinks.json do app Android (TWA)
   sw.js                 Service worker (funcionamento offline)
   manifest.webmanifest  Manifesto do PWA
   js/account.js         Exportação e exclusão de conta
+  js/safety.js          Denúncias e bloqueios
+  js/version.js         Versão do app
   js/books/             Busca de livros, catálogo, ISBN, gêneros, listas e provedores externos
   *.png, *.svg, *.ico   Ícones e imagem de compartilhamento
 assets/                 Arte-fonte que não é publicada (ex.: og-image.svg)
