@@ -15,6 +15,7 @@ import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
 import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
 import{REASONS,REPORT_TEXT_MAX,reportDoc,reportId,notBlocked}from"./safety.js";
+import{VERSION}from"./version.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
@@ -940,7 +941,7 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}
   ${sec(tr('Bloqueados'),blocked.map(p=>`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name||tr('Pessoa'))}</div></div><button class="sb" data-a="unblk" data-uid="${p.uid}">${tr('Desbloquear')}</button></div>`).join(''))}
   <h3>${tr('Conta')}</h3><div class="card"><button class="lnk" style="margin:0" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button>
-  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><a class="lnk" style="margin:0" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a><button class="lnk" style="margin:0" data-a="export">${tr('Baixar meus dados')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="delacct">${tr('Excluir minha conta')}</button></div></div>`}
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><a class="lnk" style="margin:0" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a><button class="lnk" style="margin:0" data-a="export">${tr('Baixar meus dados')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="delacct">${tr('Excluir minha conta')}</button></div><p class="ba" style="margin:14px 0 0">Xilo Lib ${VERSION}</p></div>`}
 // Livro da biblioteca de um amigo: abre o formulário de novo livro já preenchido (só os dados da edição, nada da leitura dele).
 // Se eu já tenho o livro, abre o meu. Retorna true quando já desenhou a tela.
 function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===id);if(!fb)return true;
