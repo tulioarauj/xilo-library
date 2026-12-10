@@ -8,6 +8,10 @@ service cloud.firestore {
     function friendOf(uid) {
       return signedIn() && exists(/databases/$(database)/documents/users/$(uid)/friends/$(me()));
     }
+    // "uid" me bloqueou (users/{uid}/blocked/{eu}, gravado pela regra geral do dono): não posso pedir amizade
+    function blockedBy(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)/blocked/$(me()));
+    }
 
     // Cada pessoa lê e escreve tudo nos próprios dados
     match /users/{uid}/{document=**} {
@@ -36,7 +40,8 @@ service cloud.firestore {
     // Desfazer: qualquer um dos dois apaga.
     match /users/{uid}/friends/{fid} {
       allow create: if signedIn() && me() == fid
-        && exists(/databases/$(database)/documents/requests/$(uid + '_' + fid));
+        && exists(/databases/$(database)/documents/requests/$(uid + '_' + fid))
+        && !blockedBy(uid);
       allow delete: if signedIn() && me() == fid;
     }
 
@@ -56,8 +61,25 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.from == me()
         && request.resource.data.to != me()
-        && rid == me() + '_' + request.resource.data.to;
+        && rid == me() + '_' + request.resource.data.to
+        && !blockedBy(request.resource.data.to);
       allow delete: if signedIn() && (me() == resource.data.from || me() == resource.data.to);
+    }
+
+    // Denúncias: id = {quem}_{tipo}_{alvo} (uma por pessoa e alvo; não dá para alterar depois de enviada).
+    // Só admins leem e resolvem (apagam); quem denunciou lê e apaga as próprias (exclusão de conta).
+    match /reports/{rid} {
+      allow read, delete: if signedIn() && (resource.data.by == me() || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['by', 'kind', 'target', 'name', 'reason', 'text', 'at'])
+        && request.resource.data.by == me()
+        && request.resource.data.kind in ['user', 'book']
+        && request.resource.data.target is string && request.resource.data.target != me()
+        && rid == me() + '_' + request.resource.data.kind + '_' + request.resource.data.target
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 20
+        && request.resource.data.name is string && request.resource.data.name.size() <= 300
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && request.resource.data.at is int;
     }
 
     // Admins: documento admins/{uid} criado à mão no console do Firebase (o app não consegue gravar aqui)

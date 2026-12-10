@@ -4,9 +4,12 @@
   "short_name": "Xilo Lib",
   "description": "Acompanhe suas leituras, monte sua biblioteca e troque livros com amigos.",
   "lang": "pt-BR",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
+  "categories": ["books", "lifestyle", "social"],
   "background_color": "#eef3f0",
   "theme_color": "#eef3f0",
   "icons": [

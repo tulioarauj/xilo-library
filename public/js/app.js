@@ -14,6 +14,8 @@ import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
 import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
+import{REASONS,REPORT_TEXT_MAX,reportDoc,reportId,notBlocked}from"./safety.js";
+import{VERSION}from"./version.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
@@ -39,6 +41,8 @@ const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 
 const tm=n=>n===0?tr('Ainda não lido'):n===1?tr('Lido 1 vez'):tr('Lido {n} vezes',{n});
 let secOpen={},libSt=localStorage.getItem('xiloSt')||'',logDay=0,pgDraft=null;
 let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='week',filt='',libQ='',syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false,lview=null,lform=null,lpq='',deleting=false,delBusy=false,delStep='',dconf='';
+// blocked = pessoas que bloqueei (users/{eu}/blocked); rep = denúncia sendo escrita (sheet 'rep')
+let blocked=[],rep=null;
 let synced={b:{},s:{},u:'',n:{},l:{}},chain=Promise.resolve();
 const msg=(t,ok)=>{const m=$('#msg');m.textContent=t;m.style.background=ok?'var(--g)':'#c0392b';m.hidden=!t;if(t)setTimeout(()=>m.hidden=true,5000)};
 const uref=(...p)=>p.length?doc(db,'users',user.uid,...p):doc(db,'users',user.uid);
@@ -78,20 +82,25 @@ const LOGO=s=>`<svg class="logo" width="${s}" height="${s}" viewBox="0 0 512 512
 let lg={mode:'',email:'',name:'',err:''};
 const authed=()=>!!(user&&user.emailVerified);
 const isGoogleUser=()=>!!(auth.currentUser&&auth.currentUser.providerData.some(p=>p.providerId==='google.com'));
+// Ícones dos botões de login. O G do Google fica nas cores oficiais, sobre fundo branco (regras de marca do Google).
+const GLOGO='<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+const MAIL_I='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+// Aceite dos Termos de uso (regras de convivência): exigido pela Play Store para apps com conteúdo de usuários
+const termsHTML=up=>`<p class="ba" style="text-align:center;margin:26px 0 0">${tr(up?'Ao criar a conta, você concorda com os {t} e a {p}.':'Ao entrar, você concorda com os {t} e a {p}.',{t:`<a class="lnk" style="margin:0;display:inline" href="termos.html" target="_blank" rel="noopener">${tr('Termos de uso')}</a>`,p:`<a class="lnk" style="margin:0;display:inline" href="privacidade.html" target="_blank" rel="noopener">${tr('Política de privacidade')}</a>`})}</p>`;
 function loginView(){const top=`<div style="margin-top:12vh">${LOGO(84)}</div><h1 style="margin-top:20px">Xilo Lib</h1>`,priv=`<p style="text-align:center"><a class="lnk" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a></p>`;
   if(user&&!user.emailVerified)return`${top}<h2>${tr('Confirme seu e-mail')}</h2><p style="color:var(--mute);margin:0 0 18px">${tr('Enviamos um link de confirmação para {e}. Abra o e-mail, toque no link e volte aqui. Confira também a caixa de spam.',{e:`<b>${esc(user.email||'')}</b>`})}</p>
     <button class="btn" data-a="lgchk">${tr('Já confirmei')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="lgsend">${tr('Reenviar e-mail')}</button><p style="text-align:center"><button class="lnk" data-a="logout">${tr('Usar outra conta')}</button></p>`;
   const intro=`<p style="color:var(--mute);margin:0 0 22px">${tr('Entre para guardar seus livros e leituras na sua conta e acessar de qualquer aparelho.')}</p>`;
-  if(!lg.mode)return`${top}${intro}<button class="btn" data-a="login">${tr('Entrar com Google')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="lgmode" data-v="in">${tr('Entrar com e-mail')}</button><p style="display:flex;justify-content:center;gap:18px;margin-top:26px"><button class="lnk" style="margin:0" data-a="lgmode" data-v="up">${tr('Criar conta')}</button><a class="lnk" style="margin:0" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a></p>${firebaseConfig.apiKey.startsWith('COLE')?'<p class="empty">Falta colar a configuração do Firebase no index.html (veja o README).</p>':''}`;
+  if(!lg.mode)return`${top}${intro}<button class="btn ico" data-a="login"><span class="gi">${GLOGO}</span>${tr('Entrar com Google')}</button><button class="btn ico alt" data-a="lgmode" data-v="in">${MAIL_I}${tr('Entrar com e-mail')}</button><p class="ba" style="text-align:center;margin:18px 0 0;font-size:14px">${tr('Não tem conta?')} <button class="lnk" style="margin:0;display:inline;font-size:inherit;font-weight:700;color:var(--ink)" data-a="lgmode" data-v="up">${tr('Criar conta')}</button></p>${termsHTML()}<p class="ba" style="text-align:center;margin:18px 0 0;opacity:.8"><a class="lnk" style="margin:0;display:inline" href="novidades.html" target="_blank" rel="noopener">Xilo Lib ${VERSION} · ${tr('Novidades')}</a></p>${firebaseConfig.apiKey.startsWith('COLE')?'<p class="empty">Falta colar a configuração do Firebase no index.html (veja o README).</p>':''}`;
   const m=lg.mode;
   return`${top}<form data-f="lg" novalidate>${m==='reset'?`<h2>${tr('Esqueci a senha')}</h2><p class="ba" style="margin:-6px 0 6px">${tr('Digite seu e-mail e enviaremos um link para criar uma senha nova.')}</p>`:`<div class="seg"><button type="button" data-a="lgmode" data-v="in" class="${m==='in'?'on':''}">${tr('Entrar')}</button><button type="button" data-a="lgmode" data-v="up" class="${m==='up'?'on':''}">${tr('Criar conta')}</button></div>`}
     ${m==='up'?`<label>${tr('Nome')}</label><input data-a="lgn" value="${esc(lg.name)}" autocomplete="name" maxlength="60">`:''}
     <label>${tr('E-mail')}</label><input data-a="lge" type="email" value="${esc(lg.email)}" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false">
     ${m!=='reset'?`<label>${tr('Senha')}</label><input id="lgp" type="password" autocomplete="${m==='up'?'new-password':'current-password'}"${m==='up'?' minlength="6"':''}>${m==='up'?`<p class="ba" style="margin:6px 0 0">${tr('Pelo menos 6 caracteres.')}</p>`:''}`:''}
     <p id="lgerr" role="alert" style="color:#c0392b;margin:10px 0 0;min-height:1em">${esc(lg.err)}</p>
-    <button class="btn" id="lgbtn" type="submit">${tr(m==='up'?'Criar conta':m==='reset'?'Enviar link':'Entrar')}</button></form>
+    <button class="btn" id="lgbtn" type="submit">${tr(m==='up'?'Criar conta':m==='reset'?'Enviar link':'Entrar')}</button>${m==='reset'?'':termsHTML(m==='up')}</form>
     ${m==='in'?`<p style="text-align:center;margin:4px 0 0"><button class="lnk" style="margin:0" data-a="lgmode" data-v="reset">${tr('Esqueci a senha')}</button></p>`:''}
-    <button class="btn ghost" data-a="lgmode" data-v="${m==='reset'?'in':''}">‹ ${tr('Voltar')}</button>${priv}`}
+    <button class="btn ghost" data-a="lgmode" data-v="${m==='reset'?'in':''}">‹ ${tr('Voltar')}</button>${m==='reset'?priv:''}`}
 const lgErr=t=>{lg.err=t;const x=$('#lgerr');if(x)x.textContent=t};
 async function authGo(){const m=lg.mode,pw=($('#lgp')||{}).value||'',bad=checkAuthForm(m,{name:lg.name,email:lg.email,pw});if(bad){lgErr(tr(bad));return}
   const b=$('#lgbtn');if(b)b.disabled=true;lgErr('');auth.languageCode=LG==='pt'?'pt-BR':LG;const email=lg.email.trim();
@@ -159,8 +168,9 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
   }catch(e){console.error(e);if(!quiet)msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
 // ---------- Seus dados (LGPD) ----------
 async function exportMine(){if(!user)return;try{
-  const[pr,lo,lb]=await Promise.all([getDoc(doc(db,'profiles',user.uid)),getDocs(query(collection(db,'loans'),where('owner','==',user.uid))),getDocs(query(collection(db,'loans'),where('borrower','==',user.uid)))]);
-  const data=exportData({user,profile:pr.exists()?pr.data():null,links:myLinks,goal:S.goal,yg:S.yg,books:S.books,sessions:S.sessions,notes:S.notes,lists:S.lists,friends:S.friends,loans:[...lo.docs,...lb.docs].map(d=>d.data())});
+  const[pr,lo,lb,bl,rp]=await Promise.all([getDoc(doc(db,'profiles',user.uid)),getDocs(query(collection(db,'loans'),where('owner','==',user.uid))),getDocs(query(collection(db,'loans'),where('borrower','==',user.uid))),getDocs(collection(db,'users',user.uid,'blocked')),getDocs(query(collection(db,'reports'),where('by','==',user.uid)))]);
+  const data=exportData({user,profile:pr.exists()?pr.data():null,links:myLinks,goal:S.goal,yg:S.yg,books:S.books,sessions:S.sessions,notes:S.notes,lists:S.lists,friends:S.friends,loans:[...lo.docs,...lb.docs].map(d=>d.data()),
+    blocked:bl.docs.map(d=>({uid:d.id,name:d.data().name||''})),reports:rp.docs.map(d=>d.data())});
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`xilo-meus-dados-${today()}.json`;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);msg(tr('Seus dados foram baixados.'),1)}catch(e){fail(e)}}
 // Exclusão: confirma o login, anonimiza o catálogo, apaga o resto e por fim o login. Tudo pelo app (plano sem servidor).
@@ -177,12 +187,12 @@ async function deleteAccount(){if(!user||delBusy||!confirmOk(dconf))return;
     const seen=new Set();for(const g of an)for(const d of g.docs){if(seen.has(d.ref.path))continue;seen.add(d.ref.path);const p=anonPatch(d.data(),uid);if(p)ops.push(w=>w.update(d.ref,p))}
     await run();
     step(tr('Apagando amizades, pedidos, empréstimos e sugestões…'));
-    const del=await Promise.all([query(collection(db,'catEdits'),where('by','==',uid)),query(collection(db,'catEdits'),where('owner','==',uid)),query(collection(db,'loans'),where('owner','==',uid)),query(collection(db,'loans'),where('borrower','==',uid)),query(collection(db,'requests'),where('from','==',uid)),query(collection(db,'requests'),where('to','==',uid))].map(q=>getDocs(q)));
+    const del=await Promise.all([query(collection(db,'catEdits'),where('by','==',uid)),query(collection(db,'catEdits'),where('owner','==',uid)),query(collection(db,'loans'),where('owner','==',uid)),query(collection(db,'loans'),where('borrower','==',uid)),query(collection(db,'requests'),where('from','==',uid)),query(collection(db,'requests'),where('to','==',uid)),query(collection(db,'reports'),where('by','==',uid))].map(q=>getDocs(q)));
     for(const g of del)for(const d of g.docs)ops.push(w=>w.delete(d.ref));
     for(const d of (await getDocs(collection(db,'users',uid,'friends'))).docs)ops.push(w=>w.delete(doc(db,'users',d.id,'friends',uid)));
     await run();
     step(tr('Apagando sua biblioteca…'));
-    for(const c of ['books','sessions','notes','friends','lists','plists','shared'])for(const d of (await getDocs(collection(db,'users',uid,c))).docs)ops.push(w=>w.delete(d.ref));
+    for(const c of ['books','sessions','notes','friends','lists','plists','shared','blocked'])for(const d of (await getDocs(collection(db,'users',uid,c))).docs)ops.push(w=>w.delete(d.ref));
     ops.push(w=>w.delete(doc(db,'users',uid)),w=>w.delete(doc(db,'profiles',uid)));
     await run();
     step(tr('Excluindo o login…'));
@@ -550,6 +560,7 @@ function drawSheet(){
     ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:false,desc:d.desc!=null}))}
     ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='notif'){el.innerHTML=notifSheet();return}
+  if(sheet==='rep'&&rep){el.innerHTML=repSheet();return}
   if(sheet==='prof'&&pdraft){const d=pdraft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar perfil')}</h2>
     <label for="pbio">${tr('Bio')}</label><textarea id="pbio" data-a="pbio" maxlength="${BIO_MAX}" rows="3" placeholder="${tr('Ex.: Leio fantasia e clássicos. Clube do livro às quintas.')}">${esc(d.bio)}</textarea>
     <div class="ba" style="display:flex;justify-content:space-between;margin-top:6px"><span>${tr('Todo mundo no Xilo vê.')}</span><span id="pbioc">${d.bio.length}/${BIO_MAX}</span></div>
@@ -579,7 +590,7 @@ function drawSheet(){
     :`<select data-a="lendto"><option value="">${tr('Emprestar para…')}</option>${friendsSorted().map(f=>`<option value="${f.uid}">${esc(f.name)}</option>`).join('')}<option value="_o"${lendOther===b.id?' selected':''}>${tr('Outra pessoa…')}</option></select>
     ${lendOther===b.id?`<div style="display:flex;gap:8px;margin-top:8px"><input id="lname" placeholder="${tr('Nome')}" autocomplete="off"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="lendo">${tr('Emprestar')}</button></div>`:''}`}`)}
   ${arm===b.id&&lp?`<p class="ba" style="margin:18px 0 0;text-align:center">${tr('As {n} páginas lidas deste livro sairão das suas estatísticas. Para mantê-las, marque como Abandonado.',{n:lp})}</p>`:''}
-  <button class="btn ghost" data-a="del"${arm===b.id?' style="color:#c0392b"':''}>${arm===b.id?(lp?tr('Excluir livro e {n} páginas',{n:lp}):tr('Toque de novo para excluir')):tr('Excluir livro')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+  <button class="btn ghost" data-a="del"${arm===b.id?' style="color:#c0392b"':''}>${arm===b.id?(lp?tr('Excluir livro e {n} páginas',{n:lp}):tr('Toque de novo para excluir')):tr('Excluir livro')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button>${b.cid?`<button class="lnk" style="display:block;margin:6px auto 0;color:var(--mute)" data-a="rep" data-k="book">${tr('Denunciar capa ou descrição')}</button>`:''}</div></div>`}
 // Antes de cadastrar: a edição já está no catálogo? (js/books/duplicates.js)
 // A mesma edição liga direto ao registro existente; parecidas viram sugestões, sem bloquear. Sem conexão, segue sem checar.
 const within=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),ms))]);
@@ -617,7 +628,7 @@ document.addEventListener('click',e=>{
   if((a==='close'||a==='close2')&&delBusy)return;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
-  else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','pname','ps','lsort','pbio','pnet'].includes(a))return;
+  else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','pname','ps','lsort','pbio','pnet','rtext'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){lg={mode:'',email:'',name:'',err:''};signOut(auth);return}
@@ -646,6 +657,13 @@ document.addEventListener('click',e=>{
   else if(a==='fdec'){dropReq(t.dataset.id,1);return}
   else if(a==='fcan'){dropReq(t.dataset.id,0);return}
   else if(a==='fopen'){openFriend(t.dataset.uid);return}
+  else if(a==='iopen'){openIncoming(t.dataset.uid);return}
+  else if(a==='blk'){if(arm==='bl'){blockUser(t.dataset.uid);return}arm='bl'}
+  else if(a==='unblk'){unblockUser(t.dataset.uid);return}
+  else if(a==='rep'){if(t.dataset.k==='book'){const b=byId(sheet);if(b&&b.cid)openReport('book',b.cid,b.title)}else if(fview)openReport('user',fview.uid,fview.name);return}
+  else if(a==='rreason'){if(rep)rep.reason=v}
+  else if(a==='rsend'){sendReport();return}
+  else if(a==='rcancel'){if(rep){const bk=rep.back;rep=null;sheet=typeof bk==='number'&&byId(bk)?bk:null}}
   else if(a==='popen'){openPending(t.dataset.uid);return}
   else if(a==='pedit'){editProfile();return}
   else if(a==='psave'){saveProfile();return}
@@ -722,6 +740,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='ls'){libQ=e.target.value;libCatSearch();const g=$('#lg');if(g)g.innerHTML=libGrid();return}
   if(ia==='note'){const b=byId(sheet);if(b)S.notes[b.id]=e.target.value;return}
   if(ia==='ps'){searchPeople(e.target.value);return}
+  if(ia==='rtext'&&rep){rep.text=e.target.value;const ok=!!reportDoc({by:user.uid,kind:rep.kind,target:rep.target,reason:rep.reason,text:rep.text}),sb=$('[data-a=rsend]');if(sb)sb.disabled=!ok||rep.busy;return}
   if(ia==='pbio'&&pdraft){pdraft.bio=e.target.value;const c=$('#pbioc');if(c)c.textContent=e.target.value.length+'/'+BIO_MAX;return}
   if(ia==='pnet'&&pdraft){pdraft.links[e.target.dataset.k]=e.target.value;return}
   if(e.target.id==='pg'){pgDraft=e.target.value;return}
@@ -774,7 +793,7 @@ const tsOf=a=>typeof a==='number'?a:Date.parse(String(a||'')+'T12:00:00')||0;
 const fdt=t=>t?new Date(t).toLocaleDateString(LG,{day:'numeric',month:'short'}):'';
 function notifs(){const ev=[...accs.map(f=>({k:'acc',t:tsOf(f.at),f})),...social.loans.map(l=>({k:'loan',t:l.ts||tsOf(l.at),l}))];
   if(cedits.length)ev.push({k:'edit',t:Math.max(0,...cedits.map(e=>tsOf(e.at))),n:cedits.length});
-  return{req:[...social.inc].sort((a,b)=>b.at-a.at),ev:ev.sort((a,b)=>b.t-a.t).slice(0,30)}}
+  return{req:notBlocked(social.inc,blocked,'from').sort((a,b)=>b.at-a.at),ev:ev.sort((a,b)=>b.t-a.t).slice(0,30)}}
 const nCount=()=>{const n=notifs();return n.req.length+(nseen==null?0:n.ev.filter(x=>x.t>nseen).length)};
 const nBadge=n=>n?`<span class="nb">${n>9?'9+':n}</span>`:'';
 const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>';
@@ -794,14 +813,15 @@ function listenSocial(){stopSocial();if(!user)return;const u=user.uid,sk='xiloSe
   on(query(collection(db,'loans'),where('borrower','==',u)),x=>{social.loans=x.docs.map(d=>d.data())});
   on(query(collection(db,'users',u,'friends'),where('acc','==',1)),x=>{accs=x.docs.map(d=>({...d.data(),uid:d.id}));
     for(const f of accs)if(!S.friends.some(y=>y.uid===f.uid))S.friends.push({uid:f.uid,name:f.name,photo:f.photo||'',at:f.at})});
+  getDocs(collection(db,'users',u,'blocked')).then(g=>{blocked=g.docs.map(d=>({...d.data(),uid:d.id}));notifUI()}).catch(e=>console.warn('[bloqueios]',e));
   getDoc(uref('prefs','notif')).then(g=>{nseen=Math.max(nseen||0,(g.exists()&&g.data().seen)||0);try{localStorage.setItem(sk,nseen)}catch(e){}notifUI()}).catch(e=>{console.error(e);if(nseen==null){nseen=0;notifUI()}})}
-function stopSocial(){nUnsub.forEach(f=>f());nUnsub=[];accs=[];nseen=null;try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}}
+function stopSocial(){nUnsub.forEach(f=>f());nUnsub=[];accs=[];nseen=null;blocked=[];rep=null;try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}}
 function notifSheet(){const n=notifs(),nw=x=>x.t>nOpenSeen?'<i class="dot" aria-label="'+tr('Nova')+'"></i>':'';
   const ev=n.ev.map(x=>x.k==='acc'?`<button class="row" data-a="nfopen" data-uid="${x.f.uid}">${av(x.f.photo,x.f.name,40)}<div class="m"><div>${tr('{n} aceitou seu pedido de amizade',{n:`<b>${esc(x.f.name)}</b>`})}</div><div class="ba">${fdt(x.t)}</div></div>${nw(x)}</button>`
     :x.k==='loan'?`<div class="row">${cover({title:x.l.title,cover:x.l.cover})}<div class="m"><div>${tr('{n} emprestou “{t}” para você',{n:`<b>${esc(x.l.ownerName)}</b>`,t:esc(x.l.title)})}</div><div class="ba">${fdt(x.t)}</div></div>${nw(x)}</div>`
     :`<button class="row" data-a="close2"><span class="cv" style="display:grid;place-items:center;background:var(--soft);font-size:18px">✎</span><div class="m"><div>${x.n===1?tr('1 correção do catálogo esperando sua aprovação'):tr('{n} correções do catálogo esperando sua aprovação',{n:x.n})}</div><div class="ba">${tr('Veja no fim do Perfil')}</div></div>${nw(x)}</button>`).join('');
   return`<div class="sh" data-a="close"><div><h2>${tr('Notificações')}</h2>
-  ${n.req.length?`<h3 style="margin-top:0">${tr('Pedidos de amizade')}</h3>${n.req.map(r=>`<div class="row">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div><div class="ba">${tr('quer ser seu amigo')}${r.at?' · '+fdt(r.at):''}</div></div><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join('')}`:''}
+  ${n.req.length?`<h3 style="margin-top:0">${tr('Pedidos de amizade')}</h3>${n.req.map(r=>`<div class="row"><button class="rl" data-a="iopen" data-uid="${r.from}">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div><div class="ba">${tr('quer ser seu amigo')}${r.at?' · '+fdt(r.at):''}</div></div></button><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join('')}`:''}
   ${ev?`<h3${n.req.length?'':' style="margin-top:0"'}>${tr('Novidades')}</h3>${ev}`:''}
   ${n.req.length||ev?'':`<p class="empty">${tr('Nenhuma notificação por enquanto.')}</p>`}
   <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
@@ -828,7 +848,7 @@ let pq;function searchPeople(q){clearTimeout(pq);q=q.trim();const box=$('#pres')
     else{const n=nz(q),[x,y]=await Promise.all([getDocs(query(col,where('nameLower','>=',n),where('nameLower','<=',n+'\uf8ff'),limit(10))),getDocs(query(col,where('nw','array-contains',n),limit(10)))]);docs=[...x.docs,...y.docs]}
     const seen=new Set();social.res=docs.map(d=>d.data()).filter(p=>p.uid&&!seen.has(p.uid)&&seen.add(p.uid))}catch(e){console.error(e);social.res=[]}
     const b=$('#pres');if(b)b.innerHTML=peopleHTML()},400)}
-function peopleHTML(){const l=social.res;if(l===undefined)return'';if(l===null)return`<p class="ba">${tr('Buscando…')}</p>`;if(!l.length)return`<p class="ba">${tr('Ninguém encontrado.')}</p>`;
+function peopleHTML(){const l=social.res&&notBlocked(social.res,blocked);if(l===undefined)return'';if(l===null)return`<p class="ba">${tr('Buscando…')}</p>`;if(!l.length)return`<p class="ba">${tr('Ninguém encontrado.')}</p>`;
   return l.map(p=>{const fr=S.friends.some(f=>f.uid===p.uid),o=social.out.some(r=>r.to===p.uid),i=social.inc.some(r=>r.from===p.uid);
     const act=p.uid===user.uid?`<span class="ba">${tr('Você')}</span>`:fr?`<span class="ba">${tr('Já são amigos')}</span>`:o?`<span class="ba">${tr('Pedido enviado')}</span>`:`<button class="sb pr" data-a="${i?'facc':'freq'}" data-uid="${p.uid}">${tr(i?'Aceitar':'Adicionar')}</button>`;
     return`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name)}</div></div>${act}</div>`}).join('')}
@@ -842,14 +862,45 @@ async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r)ret
   w.set(doc(db,'users',user.uid,'friends',uid),{name:r.fromName,photo:r.fromPhoto||'',at});
   w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at,acc:1});
   w.delete(doc(db,'requests',uid+'_'+user.uid));await w.commit();
-  social.inc=social.inc.filter(x=>x!==r);S.friends.push({uid,name:r.fromName,photo:r.fromPhoto||'',at});msg(tr('Amigo adicionado!'),1);render()}catch(e){fail(e)}}
-async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(fview&&fview.pending)fview=null;if(inc)social.inc=social.inc.filter(x=>x.from+'_'+x.to!==id);else social.out=social.out.filter(x=>x.from+'_'+x.to!==id);render()}catch(e){fail(e)}}
+  social.inc=social.inc.filter(x=>x!==r);S.friends.push({uid,name:r.fromName,photo:r.fromPhoto||'',at});msg(tr('Amigo adicionado!'),1);if(fview&&fview.incoming){fview=null;openFriend(uid);return}render()}catch(e){fail(e)}}
+async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(fview&&(fview.pending||fview.incoming))fview=null;if(inc)social.inc=social.inc.filter(x=>x.from+'_'+x.to!==id);else social.out=social.out.filter(x=>x.from+'_'+x.to!==id);render()}catch(e){fail(e)}}
 async function unfriend(uid){try{const w=writeBatch(db);w.delete(doc(db,'users',user.uid,'friends',uid));w.delete(doc(db,'users',uid,'friends',user.uid));await w.commit();
   S.friends=S.friends.filter(f=>f.uid!==uid);fview=null;render()}catch(e){fail(e)}}
 // Perfil de quem recebeu meu pedido: ainda sem amizade, as regras não deixam ler a biblioteca; mostra só foto, nome e o pedido
 function openPending(uid){if(S.friends.some(x=>x.uid===uid))return openFriend(uid);const r=social.out.find(x=>x.to===uid);if(!r)return;
   fview={uid,name:r.toName,photo:r.toPhoto||'',pending:r.from+'_'+r.to,books:[]};arm=null;scrollTo(0,0);render();
   getDoc(doc(db,'profiles',uid)).then(g=>{if(g.exists()&&fview&&fview.uid===uid){fview.bio=normBio(g.data().bio);render()}}).catch(console.warn)}
+// Perfil de quem me mandou um pedido: só foto, nome e bio, com aceitar, recusar, denunciar e bloquear
+function openIncoming(uid){const r=social.inc.find(x=>x.from===uid);if(!r)return;sheet=null;tab='friends';lview=null;
+  fview={uid,name:r.fromName,photo:r.fromPhoto||'',incoming:r.from+'_'+r.to,books:[]};arm=null;scrollTo(0,0);render();
+  getDoc(doc(db,'profiles',uid)).then(g=>{if(g.exists()&&fview&&fview.uid===uid){fview.bio=normBio(g.data().bio);render()}}).catch(console.warn)}
+// ---------- Bloquear e denunciar (js/safety.js) ----------
+// Bloquear: grava users/{eu}/blocked/{uid}, desfaz a amizade e apaga os pedidos entre os dois, num lote só.
+// As regras impedem a pessoa bloqueada de mandar pedidos novos; ela não é avisada.
+async function blockUser(uid){const f=fview&&fview.uid===uid?fview:null;if(!user||!f||uid===user.uid)return;
+  const reqs=[...social.inc.filter(r=>r.from===uid),...social.out.filter(r=>r.to===uid)].map(r=>r.from+'_'+r.to);
+  try{const w=writeBatch(db);w.set(doc(db,'users',user.uid,'blocked',uid),{name:f.name||'',photo:f.photo||'',at:Date.now()});
+    if(S.friends.some(x=>x.uid===uid)){w.delete(doc(db,'users',user.uid,'friends',uid));w.delete(doc(db,'users',uid,'friends',user.uid))}
+    reqs.forEach(id=>w.delete(doc(db,'requests',id)));await w.commit();
+    blocked=[...blocked.filter(x=>x.uid!==uid),{uid,name:f.name||'',photo:f.photo||''}];S.friends=S.friends.filter(x=>x.uid!==uid);
+    social.inc=social.inc.filter(r=>r.from!==uid);social.out=social.out.filter(r=>r.to!==uid);accs=accs.filter(x=>x.uid!==uid);
+    fview=null;arm=null;render();navBadge();msg(tr('{n} foi bloqueado.',{n:f.name||tr('Pessoa')}),1)}catch(e){fail(e)}}
+async function unblockUser(uid){try{await deleteDoc(doc(db,'users',user.uid,'blocked',uid));blocked=blocked.filter(x=>x.uid!==uid);arm=null;render();msg(tr('Desbloqueado.'),1)}catch(e){fail(e)}}
+// Denúncia: escolhe o motivo (e explica, se for "Outro") e grava reports/{eu}_{tipo}_{alvo}.
+// Uma por alvo: denunciar de novo cai na regra (não dá para alterar) e só avisa que já foi enviada.
+function openReport(kind,target,name){if(!user||!target)return;rep={kind,target,name:name||'',reason:'',text:'',busy:false,back:sheet};sheet='rep';arm=null;render()}
+async function sendReport(){const r=rep;if(!r||r.busy)return;const d=reportDoc({by:user.uid,kind:r.kind,target:r.target,name:r.name,reason:r.reason,text:r.text});if(!d)return;
+  r.busy=true;renderSheet();const back=()=>{rep=null;sheet=typeof r.back==='number'&&byId(r.back)?r.back:null;render()};
+  try{await setDoc(doc(db,'reports',reportId(user.uid,r.kind,r.target)),d);back();msg(tr('Denúncia enviada. Obrigado por avisar!'),1)}
+  catch(e){console.error(e);if(e.code==='permission-denied'){back();msg(tr('Você já denunciou isso. Obrigado!'),1)}else{r.busy=false;renderSheet();fail(e)}}}
+function repSheet(){const r=rep,ok=!!reportDoc({by:user.uid,kind:r.kind,target:r.target,reason:r.reason,text:r.text});
+  return`<div class="sh" data-a="close"><div><h2>${tr(r.kind==='user'?'Denunciar {n}':'Denunciar “{n}”',{n:esc(r.name)})}</h2>
+  <p class="ba" style="margin:-4px 0 12px">${tr(r.kind==='user'?'A denúncia é anônima: a pessoa não fica sabendo quem denunciou.':'A denúncia vai para a equipe do Xilo, que revisa o livro no catálogo.')}</p>
+  ${REASONS[r.kind].map(([k,t])=>`<button class="chip ${r.reason===k?'on':''}" style="display:block;width:100%;text-align:left;margin:0 0 8px" data-a="rreason" data-v="${k}" aria-pressed="${r.reason===k}">${tr(t)}</button>`).join('')}
+  <label for="rtext">${tr(r.reason==='other'?'Conte o que aconteceu':'Detalhes (opcional)')}</label><textarea id="rtext" data-a="rtext" maxlength="${REPORT_TEXT_MAX}" rows="3">${esc(r.text)}</textarea>
+  <button class="btn" style="background:#c0392b" data-a="rsend"${ok&&!r.busy?'':' disabled'}>${tr(r.busy?'Enviando…':'Enviar denúncia')}</button><button class="btn ghost" data-a="rcancel"${r.busy?' disabled':''}>${tr('Cancelar')}</button></div></div>`}
+// Rodapé do perfil de outra pessoa: denunciar e bloquear (bloquear pede um segundo toque)
+const safetyHTML=f=>`<div style="display:flex;justify-content:center;gap:22px;margin-top:14px"><button class="lnk" style="margin:0;color:var(--mute)" data-a="rep" data-k="user" data-uid="${f.uid}">${tr('Denunciar')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="blk" data-uid="${f.uid}">${tr(arm==='bl'?'Toque de novo para bloquear':'Bloquear')}</button></div>`;
 async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)return;fview={...f,books:null};arm=null;render();
   // Bio (perfil público) e redes (só amigos) chegam à parte, sem segurar a biblioteca
   Promise.all([getDoc(doc(db,'profiles',uid)).catch(()=>null),getDoc(linksRef(uid)).catch(e=>{console.warn('[redes]',e);return null})]).then(([p,l])=>{if(!fview||fview.uid!==uid)return;
@@ -888,8 +939,9 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?`<div class="fgrid">${friendsSorted().map(f=>`<button data-a="fopen" data-uid="${f.uid}" aria-label="${esc(f.name)}" title="${esc(f.name)}">${av(f.photo,f.name,60)}<span>${esc(firstName(f.name))}</span></button>`).join('')}</div>`:`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}
   ${sec(tr('Emprestados para mim'),social.loans.map(l=>`<div class="row">${cover({title:l.title,cover:l.cover})}<div class="m"><div class="bt">${esc(l.title)}</div><div class="ba">${tr('de {n}',{n:esc(l.ownerName)})} · ${tr('desde {d}',{d:fd(l.at)})}</div></div></div>`).join(''))}
   ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}
+  ${sec(tr('Bloqueados'),blocked.map(p=>`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name||tr('Pessoa'))}</div></div><button class="sb" data-a="unblk" data-uid="${p.uid}">${tr('Desbloquear')}</button></div>`).join(''))}
   <h3>${tr('Conta')}</h3><div class="card"><button class="lnk" style="margin:0" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button>
-  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><a class="lnk" style="margin:0" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a><button class="lnk" style="margin:0" data-a="export">${tr('Baixar meus dados')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="delacct">${tr('Excluir minha conta')}</button></div></div>`}
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><a class="lnk" style="margin:0" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a><button class="lnk" style="margin:0" data-a="export">${tr('Baixar meus dados')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="delacct">${tr('Excluir minha conta')}</button></div><p class="ba" style="margin:14px 0 0"><a class="lnk" style="margin:0;display:inline" href="novidades.html" target="_blank" rel="noopener">Xilo Lib ${VERSION} · ${tr('Novidades')}</a></p></div>`}
 // Livro da biblioteca de um amigo: abre o formulário de novo livro já preenchido (só os dados da edição, nada da leitura dele).
 // Se eu já tenho o livro, abre o meu. Retorna true quando já desenhou a tela.
 function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===id);if(!fb)return true;
@@ -899,7 +951,8 @@ function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===
   secOpen.det=false;sheet='new';arm=null;return false}
 function viewFriend(){const f=fview,B=f.books;
   const head=`<button class="lnk" style="margin:0 0 14px" data-a="fback">‹ ${tr('Voltar')}</button><div class="prof" style="margin-bottom:6px">${av(f.photo,f.name,56)}<h1 style="margin:0">${esc(f.name)}</h1></div>${bioHTML(f.bio)}${f.pending?'':netsHTML(f.links)}`;
-  if(f.pending)return head+`<p class="ba" style="margin:4px 0 18px">${tr('Pedido enviado. Quando {n} aceitar, você vai ver a biblioteca e as listas.',{n:esc(f.name)})}</p><button class="btn ghost" data-a="fcan" data-id="${f.pending}">${tr('Cancelar pedido')}</button>`;
+  if(f.pending)return head+`<p class="ba" style="margin:4px 0 18px">${tr('Pedido enviado. Quando {n} aceitar, você vai ver a biblioteca e as listas.',{n:esc(f.name)})}</p><button class="btn ghost" data-a="fcan" data-id="${f.pending}">${tr('Cancelar pedido')}</button>${safetyHTML(f)}`;
+  if(f.incoming)return head+`<p class="ba" style="margin:4px 0 18px">${tr('{n} quer ser seu amigo. Aceitando, um vê a biblioteca e as listas do outro.',{n:esc(f.name)})}</p><button class="btn" data-a="facc" data-uid="${f.uid}">${tr('Aceitar')}</button><button class="btn ghost" data-a="fdec" data-id="${f.incoming}">${tr('Recusar')}</button>${safetyHTML(f)}`;
   if(!B)return head+`<p class="empty">${tr('Carregando…')}</p>`;
   const has=b=>findOwned(S.books,b)?`<div class="ba">✓ ${tr('Na sua biblioteca')}</div>`:'';
   const row=(b,r)=>`<button class="row" data-a="fbook" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${r||''}${has(b)}</div>${stars(b.rating)}</button>`;
@@ -912,7 +965,7 @@ function viewFriend(){const f=fview,B=f.books;
   ${rd.length?`<h3>${tr('Lendo agora')}</h3>${rd.map(b=>row(b,`<div class="pb"><i style="width:${pct(b)}%"></i></div>`)).join('')}`:''}
   ${rdY.length?`<h3>${tr('Lidos em {y}',{y:CY})} · ${rdY.length}</h3>${rdY.map(b=>row(b)).join('')}`:''}
   <h3>${tr('Biblioteca')} · ${B.length}</h3>${B.length?`<p class="ba" style="margin:-4px 0 10px">${tr('Toque num livro para adicioná-lo à sua biblioteca.')}</p><div class="grid">${B.map(b=>`<button class="bk" data-a="fbook" data-id="${b.id}">${cover(b)}<div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}${has(b)}</button>`).join('')}</div>`:`<p class="empty">${tr('Nada para mostrar.')}</p>`}
-  <button class="btn ghost" data-a="unf" data-uid="${f.uid}"${arm==='uf'?' style="color:#c0392b"':''}>${tr(arm==='uf'?'Toque de novo para desfazer':'Desfazer amizade')}</button>`}
+  <button class="btn ghost" data-a="unf" data-uid="${f.uid}"${arm==='uf'?' style="color:#c0392b"':''}>${tr(arm==='uf'?'Toque de novo para desfazer':'Desfazer amizade')}</button>${safetyHTML(f)}`}
 const netUI=()=>{const o=$('#off');o.textContent=tr('Sem conexão. Suas mudanças serão enviadas quando voltar.');o.hidden=navigator.onLine};
 addEventListener('online',netUI);addEventListener('offline',netUI);netUI();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
