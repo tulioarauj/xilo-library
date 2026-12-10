@@ -28,7 +28,8 @@ th{font-weight:700}
 <ul>
 <li><b>Conta:</b> nome e e-mail, e a foto quando você entra com o Google. Se você entra com e-mail e senha, a senha fica com o Google Firebase, guardada de forma protegida (hash); o Xilo Lib não tem acesso a ela. Do e-mail, o perfil público guarda só um código (hash) que permite que um amigo ache você digitando o seu e-mail exato. O e-mail em si não fica visível para ninguém.</li>
 <li><b>Biblioteca e leituras:</b> livros, formatos, status, páginas, notas em estrelas, favoritos, datas de leitura, sessões de leitura, metas, anotações pessoais e listas.</li>
-<li><b>Social:</b> amizades, pedidos de amizade e empréstimos registrados no app.</li>
+<li><b>Social:</b> amizades, pedidos de amizade, empréstimos registrados no app e as pessoas que você bloqueou.</li>
+<li><b>Denúncias:</b> quando você denuncia uma pessoa ou um livro, guardamos quem denunciou, o quê, o motivo e o texto que você escrever.</li>
 <li><b>Catálogo compartilhado:</b> os dados dos livros que você cadastra ou corrige (título, autor, editora etc.) e o registro de quem cadastrou ou alterou cada livro.</li>
 </ul>
 
@@ -40,10 +41,12 @@ th{font-weight:700}
 <tr><td>Anotações pessoais, sessões de leitura, metas e listas privadas (🔒)</td><td>Só você</td></tr>
 <tr><td>Livros do catálogo e o nome de quem cadastrou</td><td>Quem usa o app</td></tr>
 <tr><td>Empréstimos</td><td>Você e o amigo envolvido</td></tr>
+<tr><td>Pessoas que você bloqueou</td><td>Só você (a pessoa bloqueada não é avisada)</td></tr>
+<tr><td>Denúncias que você fez</td><td>Você e a equipe do Xilo Lib (a pessoa denunciada não sabe quem denunciou)</td></tr>
 </table>
 
 <h2>Para que usamos</h2>
-<p>Só para fazer o app funcionar: guardar a sua biblioteca, mostrar estatísticas, conectar você aos seus amigos e manter o catálogo de livros. A base legal é a execução do serviço que você pediu ao criar a conta (art. 7º, V, da LGPD). Não vendemos dados, não mostramos anúncios e não usamos os seus dados para criar perfis de publicidade.</p>
+<p>Só para fazer o app funcionar: guardar a sua biblioteca, mostrar estatísticas, conectar você aos seus amigos, manter o catálogo de livros e analisar denúncias para manter o app seguro. A base legal é a execução do serviço que você pediu ao criar a conta (art. 7º, V, da LGPD). Não vendemos dados, não mostramos anúncios e não usamos os seus dados para criar perfis de publicidade.</p>
 
 <h2>Com quem os dados são tratados</h2>
 <ul>
@@ -60,7 +63,7 @@ th{font-weight:700}
 <ul>
 <li><b>Ver e corrigir</b> os seus dados no próprio app.</li>
 <li><b>Baixar os seus dados</b> num arquivo (JSON): <i>Perfil › Conta › Baixar meus dados</i>.</li>
-<li><b>Excluir a sua conta</b>: <i>Perfil › Conta › Excluir minha conta</i>. Isso apaga a sua biblioteca, leituras, notas, metas, listas, perfil, amizades, pedidos, empréstimos e sugestões, e por fim o seu login. Os livros que você cadastrou no catálogo compartilhado continuam disponíveis para todos, mas sem o seu nome nem o seu identificador.</li>
+<li><b>Excluir a sua conta</b>: <i>Perfil › Conta › Excluir minha conta</i>. Isso apaga a sua biblioteca, leituras, notas, metas, listas, perfil, amizades, pedidos, empréstimos, sugestões, bloqueios e as denúncias que você fez, e por fim o seu login. Os livros que você cadastrou no catálogo compartilhado continuam disponíveis para todos, mas sem o seu nome nem o seu identificador.</li>
 </ul>
 <p>Uma observação: se um amigo registrou no app que emprestou um livro para você, o seu nome continua na anotação dele, que é um dado da biblioteca dele.</p>
 
