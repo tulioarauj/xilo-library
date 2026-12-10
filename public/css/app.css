@@ -109,3 +109,14 @@ nav b{position:relative}
 .fgrid button:active .av{transform:scale(.94)}
 /* Parte clicável de uma linha que tem outro botão ao lado (ex.: pedido enviado) */
 .rl{display:flex;gap:12px;align-items:center;flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit}
+/* Bio e redes no perfil: fileira de ícones redondos (só o ícone; o nome da rede no aria-label) */
+.bio{margin:10px 0 0;font-size:14px;line-height:1.45;color:var(--ink);opacity:.85;overflow-wrap:anywhere}
+.nets{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.nets a{width:44px;height:44px;border-radius:50%;background:var(--card);box-shadow:var(--sh);display:grid;place-items:center;color:var(--ink);transition:transform .12s ease}
+.card .nets a{background:var(--soft);box-shadow:none}
+.nets a:active{transform:scale(.94)}
+.netin{display:flex;align-items:center;gap:10px;margin:0;padding:6px 0;border-top:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:700}
+.netin:first-of-type{border-top:0}
+.netin .ni{width:32px;height:32px;border-radius:9px;background:var(--soft);display:grid;place-items:center;flex:none}
+.netin .nn{width:82px;flex:none}
+.netin input{flex:1;min-width:0;padding:9px 12px;font-weight:500}

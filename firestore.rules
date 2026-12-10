@@ -20,6 +20,12 @@ service cloud.firestore {
       allow read: if friendOf(uid);
     }
 
+    // Redes do perfil (users/{uid}/shared/links): só amigos leem; o dono grava pela regra geral.
+    // O app valida cada link de novo antes de mostrar, então um valor adulterado não vira link.
+    match /users/{uid}/shared/{docId} {
+      allow read: if friendOf(uid);
+    }
+
     // Listas do usuário: amigos leem as de users/{uid}/lists.
     // As privadas ficam em users/{uid}/plists, que só o dono lê (regra geral acima).
     match /users/{uid}/lists/{listId} {
@@ -35,10 +41,13 @@ service cloud.firestore {
     }
 
     // Perfil público: nome, foto e hash do e-mail (busca exata, sem expor o e-mail)
+    // bio: texto curto que todo mundo logado vê (o app corta em 120; aqui o teto é 200)
     match /profiles/{uid} {
       allow get: if signedIn();
       allow list: if signedIn() && request.query.limit <= 10;
-      allow write: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 200));
+      allow delete: if signedIn() && me() == uid;
     }
 
     // Pedidos de amizade: id = {de}_{para}

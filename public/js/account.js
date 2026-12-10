@@ -20,12 +20,12 @@ export function chunks(list, n = 400) {
 }
 
 // Arquivo "Baixar meus dados": tudo o que o app guarda da pessoa, em JSON legível
-export function exportData({ user, profile, goal, yg, books, sessions, notes, lists, friends, loans, now = new Date() }) {
+export function exportData({ user, profile, links, goal, yg, books, sessions, notes, lists, friends, loans, now = new Date() }) {
   return {
     app: 'Xilo Lib',
     exportedAt: now.toISOString(),
     account: { uid: user.uid, email: user.email || '', name: user.displayName || '' },
-    profile: profile ? { name: profile.name || '', photo: profile.photo || '' } : null,
+    profile: profile ? { name: profile.name || '', photo: profile.photo || '', bio: profile.bio || '', links: links || {} } : null,
     goals: { weeklyPages: goal, yearlyBooks: yg || {} },
     books: books || [],
     readingSessions: sessions || [],
