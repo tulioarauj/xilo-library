@@ -1,11 +1,16 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "app.web.xilo_library",
       "sha256_cert_fingerprints": [
-        "COLE_AQUI_O_SHA256_DO_PLAY_CONSOLE"
+        "08:13:18:8E:97:D0:E5:D6:0A:81:99:A2:8C:AC:71:74:DE:DD:C0:1C:61:1F:58:44:A3:E8:95:D2:BD:4B:E1:C2",
+        "10:79:5F:DC:A1:67:46:FA:7E:B7:49:26:D6:6F:30:D1:19:10:90:63:4B:1A:B0:16:19:A6:52:97:48:D3:50:58",
+        "8D:53:CA:62:80:50:94:D2:E3:42:90:F0:F0:0E:43:CA:79:56:50:59:4F:D3:C5:70:20:F0:B5:27:60:EA:6E:78",
+        "92:81:87:D6:DD:01:C2:17:32:A3:98:7F:2F:95:7B:00:E5:CE:81:B6:40:BC:3D:71:8A:B4:FC:5A:1C:EF:4E:BC"
       ]
     }
   }
