@@ -56,7 +56,7 @@ Disponível em português, inglês e espanhol.
 
 **Categoria:** Livros e referências
 **Tags sugeridas:** Leitura, Livros, Rede social (escolha as que o Play Console oferecer)
-**E-mail de contato:** obrigatório e público na loja (use o de contato da Política de privacidade, ou um e-mail próprio do app)
+**E-mail de contato:** `tulioaraujo.dev@gmail.com` (público na loja)
 **Site:** `https://xilo-library.web.app`
 **Política de privacidade:** `https://xilo-library.web.app/privacidade.html`
 
