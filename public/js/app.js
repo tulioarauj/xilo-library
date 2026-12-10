@@ -561,12 +561,15 @@ function drawSheet(){
     ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='notif'){el.innerHTML=notifSheet();return}
   if(sheet==='rep'&&rep){el.innerHTML=repSheet();return}
+  if(sheet==='settings'){el.innerHTML=setSheet();return}
+  if(sheet==='blocked'){el.innerHTML=blockedSheet();return}
   if(sheet==='prof'&&pdraft){const d=pdraft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar perfil')}</h2>
+    <label for="pnm" style="margin-top:0">${tr('Nome')}</label><input id="pnm" data-a="pnm" maxlength="60" value="${esc(d.name)}" autocomplete="name">
     <label for="pbio">${tr('Bio')}</label><textarea id="pbio" data-a="pbio" maxlength="${BIO_MAX}" rows="3" placeholder="${tr('Ex.: Leio fantasia e clássicos. Clube do livro às quintas.')}">${esc(d.bio)}</textarea>
     <div class="ba" style="display:flex;justify-content:space-between;margin-top:6px"><span>${tr('Todo mundo no Xilo vê.')}</span><span id="pbioc">${d.bio.length}/${BIO_MAX}</span></div>
     <h3>${tr('Redes')}</h3><p class="ba" style="margin:-6px 0 8px">${tr('Só seus amigos veem.')}</p>
     ${NETS.map(n=>`<label class="netin"><span class="ni">${netIcon(n,17)}</span><span class="nn">${esc(netName(n))}</span><input data-a="pnet" data-k="${n.k}" value="${esc(d.links[n.k]||'')}" placeholder="${n.url?'@'+tr('usuário'):tr('link do perfil')}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></label>`).join('')}
-    <button class="btn" data-a="psave">${tr('Salvar')}</button><button class="btn ghost" data-a="close2">${tr('Cancelar')}</button></div></div>`;return}
+    <button class="btn" data-a="psave">${tr('Salvar')}</button><button class="btn ghost" data-a="pcancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='qr'){el.innerHTML=`<div class="sh" data-a="close"><div style="text-align:center"><h2>${tr('Meu QR code')}</h2><p class="ba">${tr('Mostre este código para um amigo escanear, ou envie o link.')}</p>
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
     <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`;return}
@@ -628,7 +631,7 @@ document.addEventListener('click',e=>{
   if((a==='close'||a==='close2')&&delBusy)return;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
-  else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','pname','ps','lsort','pbio','pnet','rtext'].includes(a))return;
+  else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lsort','pbio','pnet','rtext','pnm'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){lg={mode:'',email:'',name:'',err:''};signOut(auth);return}
@@ -666,6 +669,9 @@ document.addEventListener('click',e=>{
   else if(a==='rcancel'){if(rep){const bk=rep.back;rep=null;sheet=typeof bk==='number'&&byId(bk)?bk:null}}
   else if(a==='popen'){openPending(t.dataset.uid);return}
   else if(a==='pedit'){editProfile();return}
+  else if(a==='settings'){sheet='settings';arm=null}
+  else if(a==='blist'){sheet='blocked'}
+  else if(a==='pcancel'){sheet=pdraft&&pdraft.back||null;pdraft=null}
   else if(a==='psave'){saveProfile();return}
   else if(a==='fback'){fview=null;arm=null}
   else if(a==='flist'){if(fview){fview.list=v;scrollTo(0,0)}}
@@ -741,6 +747,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='note'){const b=byId(sheet);if(b)S.notes[b.id]=e.target.value;return}
   if(ia==='ps'){searchPeople(e.target.value);return}
   if(ia==='rtext'&&rep){rep.text=e.target.value;const ok=!!reportDoc({by:user.uid,kind:rep.kind,target:rep.target,reason:rep.reason,text:rep.text}),sb=$('[data-a=rsend]');if(sb)sb.disabled=!ok||rep.busy;return}
+  if(ia==='pnm'&&pdraft){pdraft.name=e.target.value;return}
   if(ia==='pbio'&&pdraft){pdraft.bio=e.target.value;const c=$('#pbioc');if(c)c.textContent=e.target.value.length+'/'+BIO_MAX;return}
   if(ia==='pnet'&&pdraft){pdraft.links[e.target.dataset.k]=e.target.value;return}
   if(e.target.id==='pg'){pgDraft=e.target.value;return}
@@ -751,7 +758,6 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='lsort'){libSt=t.value;localStorage.setItem('xiloSt',libSt);const g=$('#lg');if(g)g.innerHTML=libGrid()}
   if(t.dataset.a==='note'){const b=byId(sheet);if(b){S.notes[b.id]=t.value;save()}}
   if(t.dataset.a==='lendto'){const b=byId(sheet);if(!b)return;if(t.value==='_o'){lendOther=b.id;render();return}const f=S.friends.find(x=>x.uid===t.value);if(f){lendTo(b,{uid:f.uid,name:f.name});render()}}
-  if(t.dataset.a==='pname'){const n=t.value.trim();if(n&&me&&n!==me.name){Object.assign(me,pdata(n));setDoc(doc(db,'profiles',user.uid),pdata(n),{merge:true}).catch(fail)}}
   if(t.dataset.a==='sp'||t.dataset.a==='sd'){const x=S.sessions.find(z=>z.id===t.dataset.id);if(!x)return;
     if(t.dataset.a==='sp'){x.p=Math.max(0,Math.round(+t.value)||0);if(!x.p)S.sessions=S.sessions.filter(z=>z!==x)}else if(t.value)x.d=t.value;save();render()}
   if(t.dataset.a==='ygoal'){S.yg={...S.yg,[+t.dataset.y]:Math.max(0,Math.round(+t.value)||0)};save();render()}
@@ -775,12 +781,13 @@ const netName=n=>n.name||tr('Outro link');
 function netsHTML(L){const h=NETS.map(n=>[n,linkHref(n.k,L&&L[n.k])]).filter(x=>x[1]);if(!h.length)return'';
   return`<div class="nets">${h.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(netName(n))}" title="${esc(netName(n))}">${netIcon(n)}</a>`).join('')}</div>`}
 const bioHTML=b=>b?`<p class="bio">${esc(b)}</p>`:'';
-function editProfile(){pdraft={bio:me&&me.bio||'',links:{...myLinks}};sheet='prof';render()}
+function editProfile(){pdraft={name:me&&me.name||'',bio:me&&me.bio||'',links:{...myLinks},back:sheet==='settings'?'settings':null};sheet='prof';render()}
 async function saveProfile(){if(!pdraft||!user)return;const L={},bad=[];
   for(const n of NETS){const v=normLink(n.k,pdraft.links[n.k]);if(v===null)bad.push(netName(n));else if(v)L[n.k]=v}
   if(bad.length){msg(tr('Confira: {n}',{n:bad.join(', ')}));return}
-  const bio=normBio(pdraft.bio);
-  try{await Promise.all([setDoc(doc(db,'profiles',user.uid),{bio},{merge:true}),setDoc(linksRef(user.uid),L)]);me.bio=bio;myLinks=L;pdraft=null;sheet=null;msg(tr('Perfil salvo.'),1);render()}catch(e){fail(e)}}
+  const bio=normBio(pdraft.bio),name=String(pdraft.name||'').trim().slice(0,60);if(!name){msg(tr('Digite seu nome.'));return}
+  const pd={bio,...(name!==me.name?pdata(name):{})};
+  try{await Promise.all([setDoc(doc(db,'profiles',user.uid),pd,{merge:true}),setDoc(linksRef(user.uid),L)]);Object.assign(me,pd);myLinks=L;pdraft=null;sheet=null;msg(tr('Perfil salvo.'),1);render()}catch(e){fail(e)}}
 const av=(p,n,sz=44)=>p?`<img class="av" src="${esc(p)}" alt="" referrerpolicy="no-referrer" style="width:${sz}px;height:${sz}px">`:`<span class="av" style="width:${sz}px;height:${sz}px;background:${ph(n||'?').bg}">${esc((n||'?')[0].toUpperCase())}</span>`;
 const inviteURL=()=>location.origin+location.pathname+'?add='+user.uid;
 const fail=e=>{console.error(e);msg(tr('Não foi possível concluir. Tente de novo.'))};
@@ -928,29 +935,37 @@ const loadQR=()=>window.qrcode?Promise.resolve():new Promise((ok,no)=>{const e=d
 async function showQR(){sheet='qr';render();try{await loadQR();const q=qrcode(0,'M');q.addData(inviteURL());q.make();qrImg=q.createDataURL(8,2);if(sheet==='qr')render()}catch(e){fail(e)}}
 function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}</h3>${h}`:'';
   const lentOut=S.books.filter(b=>b.lent);
-  return`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1 style="margin:0">${tr('Perfil')}</h1>${bellHTML()}</div>
-  <div class="card"><div class="prof">${av(me&&me.photo,me&&me.name,52)}<input data-a="pname" value="${esc(me?me.name:'')}" aria-label="${tr('Seu nome')}" placeholder="${tr('Seu nome')}"></div>
-  ${bioHTML(me&&me.bio)}${netsHTML(myLinks)}<button class="lnk" style="margin:12px 0 0" data-a="pedit">${tr(me&&me.bio||Object.keys(myLinks).length?'Editar bio e redes':'Adicionar bio e redes')}</button>
+  return`<div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h1 style="margin:0">${tr('Perfil')}</h1><div style="display:flex;gap:10px"><button class="bell" data-a="settings" aria-label="${tr('Configurações')}">${MI.gear}</button>${bellHTML()}</div></div>
+  <div class="card"><div class="prof">${av(me&&me.photo,me&&me.name,52)}<h2 style="margin:0">${esc(me?me.name:'')}</h2></div>
+  ${bioHTML(me&&me.bio)}${netsHTML(myLinks)}${me&&(me.bio||Object.keys(myLinks).length)?'':`<button class="lnk" style="margin:12px 0 0" data-a="pedit">${tr('Adicionar bio e redes')}</button>`}
   <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div>
   </div>
   <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
-  ${editsHTML()}${isAdmin?`<button class="lnk" style="margin-top:14px" data-a="kwall">${tr('Atualizar busca do catálogo')}</button>`:''}
+  ${editsHTML()}
   ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row"><button class="rl" data-a="popen" data-uid="${r.to}">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div></button><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
   <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?`<div class="fgrid">${friendsSorted().map(f=>`<button data-a="fopen" data-uid="${f.uid}" aria-label="${esc(f.name)}" title="${esc(f.name)}">${av(f.photo,f.name,60)}<span>${esc(firstName(f.name))}</span></button>`).join('')}</div>`:`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}
   ${sec(tr('Emprestados para mim'),social.loans.map(l=>`<div class="row">${cover({title:l.title,cover:l.cover})}<div class="m"><div class="bt">${esc(l.title)}</div><div class="ba">${tr('de {n}',{n:esc(l.ownerName)})} · ${tr('desde {d}',{d:fd(l.at)})}</div></div></div>`).join(''))}
-  ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}
-  ${sec(tr('Bloqueados'),blocked.map(p=>`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name||tr('Pessoa'))}</div></div><button class="sb" data-a="unblk" data-uid="${p.uid}">${tr('Desbloquear')}</button></div>`).join(''))}
-  <h3>${tr('Conta')}</h3><div class="card acct"><div class="ah"><div class="ba">${tr('Conectado como')}</div><div style="font-weight:600;margin-top:2px">${esc(user.email||'')}</div></div>
-  <button class="mrow" data-a="export">${MI.dl}<span>${tr('Baixar meus dados')}</span><i>›</i></button>
-  <a class="mrow" href="novidades.html" target="_blank" rel="noopener">${MI.new}<span>${tr('Novidades')}</span><em>${VERSION}</em><i>›</i></a>
-  <a class="mrow" href="termos.html" target="_blank" rel="noopener">${MI.doc}<span>${tr('Termos de uso')}</span><i>›</i></a>
-  <a class="mrow" href="privacidade.html" target="_blank" rel="noopener">${MI.lock}<span>${tr('Privacidade')}</span><i>›</i></a>
-  <button class="mrow" data-a="logout">${MI.out}<span>${tr('Sair')}</span></button>
-  <button class="mrow red" data-a="delacct">${MI.del}<span>${tr('Excluir minha conta')}</span></button></div>`}
+  ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}`}
 // Ícones do menu da conta (traço, 20px)
 const mi=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const MI={dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
-  lock:mi('M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4'),out:mi('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 16l-4-4 4-4 M6 12h10'),del:mi('M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6')};
+  lock:mi('M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4'),out:mi('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 16l-4-4 4-4 M6 12h10'),del:mi('M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6'),
+  edit:mi('M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4'),block:mi('M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M5.6 5.6l12.8 12.8'),ref:mi('M20 11a8 8 0 0 0-14.6-4.5L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14.6 4.5L20 16 M20 20v-4h-4'),
+  gear:mi('M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z')};
+// Configurações (engrenagem no Perfil): perfil, conta e sobre. "Pessoas bloqueadas" abre a lista à parte (sheet 'blocked').
+function setSheet(){const row=(a,ic,t,x='',arrow=true,cls='')=>`<button class="mrow${cls}" data-a="${a}">${ic}<span>${t}</span>${x?`<em>${x}</em>`:''}${arrow?'<i>›</i>':''}</button>`,
+    link=(h,ic,t,x='')=>`<a class="mrow" href="${h}" target="_blank" rel="noopener">${ic}<span>${t}</span>${x?`<em>${x}</em>`:''}<i>›</i></a>`;
+  return`<div class="sh" data-a="close"><div><h2>${tr('Configurações')}</h2>
+  <h3 class="sth">${tr('Perfil')}</h3>${row('pedit',MI.edit,tr('Editar perfil'))}${row('blist',MI.block,tr('Pessoas bloqueadas'),blocked.length?String(blocked.length):'')}
+  <h3 class="sth">${tr('Conta')}</h3><p class="ba" style="margin:0 0 4px">${tr('Conectado como')} <b style="color:var(--ink)">${esc(user.email||'')}</b></p>
+  ${row('export',MI.dl,tr('Baixar meus dados'))}${row('logout',MI.out,tr('Sair'),'',false)}${row('delacct',MI.del,tr('Excluir minha conta'),'',false,' red')}
+  <h3 class="sth">${tr('Sobre')}</h3>${link('novidades.html',MI.new,tr('Novidades'),VERSION)}${link('termos.html',MI.doc,tr('Termos de uso'))}${link('privacidade.html',MI.lock,tr('Privacidade'))}
+  ${isAdmin?`<h3 class="sth">Admin</h3>${row('kwall',MI.ref,tr('Atualizar busca do catálogo'),'',false)}`:''}
+  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+function blockedSheet(){return`<div class="sh" data-a="close"><div><button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button><h2>${tr('Pessoas bloqueadas')}</h2>
+  <p class="ba" style="margin:-4px 0 12px">${tr('Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.')}</p>
+  ${blocked.length?blocked.map(p=>`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name||tr('Pessoa'))}</div></div><button class="sb" data-a="unblk" data-uid="${p.uid}">${tr('Desbloquear')}</button></div>`).join(''):`<p class="empty">${tr('Você não bloqueou ninguém.')}</p>`}
+  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
 // Livro da biblioteca de um amigo: abre o formulário de novo livro já preenchido (só os dados da edição, nada da leitura dele).
 // Se eu já tenho o livro, abre o meu. Retorna true quando já desenhou a tela.
 function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===id);if(!fb)return true;

@@ -58,3 +58,6 @@ Object.assign(DICT.en,{'Ao criar a conta, você concorda com os {t} e a {p}.':'B
 Object.assign(DICT.es,{'Ao criar a conta, você concorda com os {t} e a {p}.':'Al crear la cuenta, aceptas los {t} y la {p}.'});
 Object.assign(DICT.en,{'Conectado como':'Signed in as'});
 Object.assign(DICT.es,{'Conectado como':'Conectado como'});
+// Configurações (engrenagem no Perfil)
+Object.assign(DICT.en,{'Configurações':'Settings','Pessoas bloqueadas':'Blocked people','Sobre':'About','Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.':'People you block can’t send you friend requests and aren’t notified.','Você não bloqueou ninguém.':'You haven’t blocked anyone.'});
+Object.assign(DICT.es,{'Configurações':'Ajustes','Pessoas bloqueadas':'Personas bloqueadas','Sobre':'Acerca de','Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.':'Quien bloqueas no puede enviarte solicitudes de amistad y no recibe aviso.','Você não bloqueou ninguém.':'No has bloqueado a nadie.'});
