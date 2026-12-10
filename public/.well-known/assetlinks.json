@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "app.web.xilo_library.twa",
+      "package_name": "app.web.xilo_library",
       "sha256_cert_fingerprints": [
         "COLE_AQUI_O_SHA256_DO_PLAY_CONSOLE"
       ]
