@@ -14,7 +14,7 @@ import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
 import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
-import{REASONS,REPORT_TEXT_MAX,reportDoc,reportId,notBlocked}from"./safety.js";
+import{REASONS,REPORT_TEXT_MAX,reportDoc,reportId,notBlocked,reqKey,upsertReq,upsertFriend}from"./safety.js";
 import{VERSION}from"./version.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
@@ -861,15 +861,17 @@ function peopleHTML(){const l=social.res&&notBlocked(social.res,blocked);if(l===
     return`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name)}</div></div>${act}</div>`}).join('')}
 async function openInvite(id){if(!user){sessionStorage.setItem('xiloAdd',id);return}if(id===user.uid)return;
   try{const g=await getDoc(doc(db,'profiles',id));if(g.exists()){social.res=[g.data()];tab='friends';sheet=null;fview=null;await loadSocial();render()}}catch(e){fail(e)}}
-async function sendReq(uid){const p=(social.res||[]).find(x=>x.uid===uid);if(!p)return;
+// reqBusy: pessoas com pedido (ou aceite) sendo gravado; um segundo toque antes de terminar é ignorado
+const reqBusy=new Set();
+async function sendReq(uid){const p=(social.res||[]).find(x=>x.uid===uid);if(!p||reqBusy.has(uid))return;
   if(social.inc.some(r=>r.from===uid))return acceptReq(uid);
   const r={from:user.uid,to:uid,fromName:me.name,fromPhoto:me.photo,toName:p.name,toPhoto:p.photo||'',at:Date.now()};
-  try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out.push(r);render()}catch(e){fail(e)}}
-async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r)return;try{const w=writeBatch(db),at=Date.now();
+  reqBusy.add(uid);try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out=upsertReq(social.out,r);render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
+async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r||reqBusy.has(uid))return;reqBusy.add(uid);try{const w=writeBatch(db),at=Date.now();
   w.set(doc(db,'users',user.uid,'friends',uid),{name:r.fromName,photo:r.fromPhoto||'',at});
   w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at,acc:1});
   w.delete(doc(db,'requests',uid+'_'+user.uid));await w.commit();
-  social.inc=social.inc.filter(x=>x!==r);S.friends.push({uid,name:r.fromName,photo:r.fromPhoto||'',at});msg(tr('Amigo adicionado!'),1);if(fview&&fview.incoming){fview=null;openFriend(uid);return}render()}catch(e){fail(e)}}
+  social.inc=social.inc.filter(x=>reqKey(x)!==reqKey(r));S.friends=upsertFriend(S.friends,{uid,name:r.fromName,photo:r.fromPhoto||'',at});msg(tr('Amigo adicionado!'),1);if(fview&&fview.incoming){fview=null;openFriend(uid);return}render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
 async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(fview&&(fview.pending||fview.incoming))fview=null;if(inc)social.inc=social.inc.filter(x=>x.from+'_'+x.to!==id);else social.out=social.out.filter(x=>x.from+'_'+x.to!==id);render()}catch(e){fail(e)}}
 async function unfriend(uid){try{const w=writeBatch(db);w.delete(doc(db,'users',user.uid,'friends',uid));w.delete(doc(db,'users',uid,'friends',user.uid));await w.commit();
   S.friends=S.friends.filter(f=>f.uid!==uid);fview=null;render()}catch(e){fail(e)}}

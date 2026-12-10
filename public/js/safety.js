@@ -35,3 +35,9 @@ export const notBlocked = (list, blocked, key = 'uid') => {
   const b = new Set((blocked || []).map(x => x.uid));
   return (list || []).filter(p => !b.has(p[key]));
 };
+
+// Listas locais de pedidos e amigos: o listener do Firestore pode entregar o mesmo item antes da gravação terminar,
+// então acrescentar sempre substitui o que já existe com a mesma chave (pedido = de+para; amigo = uid), sem duplicar.
+export const reqKey = r => r.from + '_' + r.to;
+export const upsertReq = (list, r) => [...(list || []).filter(x => reqKey(x) !== reqKey(r)), r];
+export const upsertFriend = (list, f) => [...(list || []).filter(x => x.uid !== f.uid), f];
