@@ -56,3 +56,5 @@ Object.assign(DICT.en,{'Não tem conta?':'Don’t have an account?'});
 Object.assign(DICT.es,{'Não tem conta?':'¿No tienes cuenta?'});
 Object.assign(DICT.en,{'Ao criar a conta, você concorda com os {t} e a {p}.':'By creating an account, you agree to the {t} and the {p}.'});
 Object.assign(DICT.es,{'Ao criar a conta, você concorda com os {t} e a {p}.':'Al crear la cuenta, aceptas los {t} y la {p}.'});
+Object.assign(DICT.en,{'Conectado como':'Signed in as'});
+Object.assign(DICT.es,{'Conectado como':'Conectado como'});

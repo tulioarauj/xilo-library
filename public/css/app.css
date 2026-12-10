@@ -131,3 +131,13 @@ nav b{position:relative}
 .netin .ni{width:32px;height:32px;border-radius:9px;background:var(--soft);display:grid;place-items:center;flex:none}
 .netin .nn{width:82px;flex:none}
 .netin input{flex:1;min-width:0;padding:9px 12px;font-weight:500}
+
+/* Perfil › Conta: menu de configurações (uma linha por item, ícone e seta) */
+.acct{padding:6px 18px}
+.acct .ah{padding:12px 0}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;padding:13px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-align:left;text-decoration:none}
+.mrow svg{color:var(--mute);flex:none}
+.mrow span{flex:1}
+.mrow em{font-style:normal;font-size:12px;color:var(--mute);font-weight:500}
+.mrow i{font-style:normal;color:var(--mute);font-size:18px;line-height:1}
+.mrow.red,.mrow.red svg{color:#c0392b}

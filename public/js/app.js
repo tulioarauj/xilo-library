@@ -940,8 +940,17 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   ${sec(tr('Emprestados para mim'),social.loans.map(l=>`<div class="row">${cover({title:l.title,cover:l.cover})}<div class="m"><div class="bt">${esc(l.title)}</div><div class="ba">${tr('de {n}',{n:esc(l.ownerName)})} · ${tr('desde {d}',{d:fd(l.at)})}</div></div></div>`).join(''))}
   ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}
   ${sec(tr('Bloqueados'),blocked.map(p=>`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name||tr('Pessoa'))}</div></div><button class="sb" data-a="unblk" data-uid="${p.uid}">${tr('Desbloquear')}</button></div>`).join(''))}
-  <h3>${tr('Conta')}</h3><div class="card"><button class="lnk" style="margin:0" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button>
-  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><a class="lnk" style="margin:0" href="privacidade.html" target="_blank" rel="noopener">${tr('Privacidade')}</a><button class="lnk" style="margin:0" data-a="export">${tr('Baixar meus dados')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="delacct">${tr('Excluir minha conta')}</button></div><p class="ba" style="margin:14px 0 0"><a class="lnk" style="margin:0;display:inline" href="novidades.html" target="_blank" rel="noopener">Xilo Lib ${VERSION} · ${tr('Novidades')}</a></p></div>`}
+  <h3>${tr('Conta')}</h3><div class="card acct"><div class="ah"><div class="ba">${tr('Conectado como')}</div><div style="font-weight:600;margin-top:2px">${esc(user.email||'')}</div></div>
+  <button class="mrow" data-a="export">${MI.dl}<span>${tr('Baixar meus dados')}</span><i>›</i></button>
+  <a class="mrow" href="novidades.html" target="_blank" rel="noopener">${MI.new}<span>${tr('Novidades')}</span><em>${VERSION}</em><i>›</i></a>
+  <a class="mrow" href="termos.html" target="_blank" rel="noopener">${MI.doc}<span>${tr('Termos de uso')}</span><i>›</i></a>
+  <a class="mrow" href="privacidade.html" target="_blank" rel="noopener">${MI.lock}<span>${tr('Privacidade')}</span><i>›</i></a>
+  <button class="mrow" data-a="logout">${MI.out}<span>${tr('Sair')}</span></button>
+  <button class="mrow red" data-a="delacct">${MI.del}<span>${tr('Excluir minha conta')}</span></button></div>`}
+// Ícones do menu da conta (traço, 20px)
+const mi=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const MI={dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
+  lock:mi('M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4'),out:mi('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 16l-4-4 4-4 M6 12h10'),del:mi('M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6')};
 // Livro da biblioteca de um amigo: abre o formulário de novo livro já preenchido (só os dados da edição, nada da leitura dele).
 // Se eu já tenho o livro, abre o meu. Retorna true quando já desenhou a tela.
 function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===id);if(!fb)return true;
