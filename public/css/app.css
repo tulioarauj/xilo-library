@@ -141,3 +141,6 @@ nav b{position:relative}
 .mrow em{font-style:normal;font-size:12px;color:var(--mute);font-weight:500}
 .mrow i{font-style:normal;color:var(--mute);font-size:18px;line-height:1}
 .mrow.red,.mrow.red svg{color:#c0392b}
+
+/* App, não site: sem zoom por toque duplo (o zoom de pinça é limitado no viewport do index.html) */
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}

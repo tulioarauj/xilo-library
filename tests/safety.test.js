@@ -28,3 +28,20 @@ test('notBlocked: esconde bloqueados', () => {
   assert.deepEqual(notBlocked([{ from: 'a' }, { from: 'b' }], [{ uid: 'a' }], 'from'), [{ from: 'b' }]);
   assert.deepEqual(notBlocked(l, null), l);
 });
+
+test('upsertReq: o mesmo pedido não duplica', async () => {
+  const { upsertReq } = await import('../public/js/safety.js');
+  const r = { from: 'a', to: 'b', at: 1 };
+  let l = upsertReq([], r);
+  l = upsertReq(l, { ...r, at: 2 });
+  assert.equal(l.length, 1);
+  assert.equal(l[0].at, 2);
+  assert.equal(upsertReq(l, { from: 'a', to: 'c' }).length, 2);
+});
+
+test('upsertFriend: o mesmo amigo não duplica', async () => {
+  const { upsertFriend } = await import('../public/js/safety.js');
+  const l = upsertFriend(upsertFriend([{ uid: 'x' }], { uid: 'b', name: 'B' }), { uid: 'b', name: 'B2' });
+  assert.deepEqual(l.map(f => f.uid), ['x', 'b']);
+  assert.equal(l[1].name, 'B2');
+});
