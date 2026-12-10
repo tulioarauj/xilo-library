@@ -633,6 +633,7 @@ document.addEventListener('click',e=>{
   else if(a==='fdec'){dropReq(t.dataset.id,1);return}
   else if(a==='fcan'){dropReq(t.dataset.id,0);return}
   else if(a==='fopen'){openFriend(t.dataset.uid);return}
+  else if(a==='popen'){openPending(t.dataset.uid);return}
   else if(a==='fback'){fview=null;arm=null}
   else if(a==='flist'){if(fview){fview.list=v;scrollTo(0,0)}}
   else if(a==='flback'){if(fview)fview.list=null}
@@ -785,6 +786,8 @@ async function loadSocial(){if(!user)return;loadEdits();const u=user.uid;try{
     // Grava o nome e a foto atuais na amizade, para o próximo carregamento já abrir certo
     if(name&&(s.name!==name||(s.photo||'')!==photo))setDoc(doc(db,'users',u,'friends',id),{name,photo},{merge:true}).catch(console.error)});
   if(ch&&tab==='friends')render()}catch(e){console.error(e)}}
+// Grade de amigos: só o primeiro nome embaixo da foto (o nome completo fica no aria-label e no title)
+const firstName=n=>String(n||'').trim().split(/\s+/)[0]||'?';
 const friendsSorted=()=>[...S.friends].sort((x,y)=>(x.name||'').localeCompare(y.name||'',LG,{sensitivity:'base'})||x.uid.localeCompare(y.uid));
 let pq;function searchPeople(q){clearTimeout(pq);q=q.trim();const box=$('#pres');if(q.length<2){social.res=undefined;if(box)box.innerHTML='';return}
   social.res=null;if(box)box.innerHTML=peopleHTML();
@@ -808,9 +811,12 @@ async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r)ret
   w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at,acc:1});
   w.delete(doc(db,'requests',uid+'_'+user.uid));await w.commit();
   social.inc=social.inc.filter(x=>x!==r);S.friends.push({uid,name:r.fromName,photo:r.fromPhoto||'',at});msg(tr('Amigo adicionado!'),1);render()}catch(e){fail(e)}}
-async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(inc)social.inc=social.inc.filter(x=>x.from+'_'+x.to!==id);else social.out=social.out.filter(x=>x.from+'_'+x.to!==id);render()}catch(e){fail(e)}}
+async function dropReq(id,inc){try{await deleteDoc(doc(db,'requests',id));if(fview&&fview.pending)fview=null;if(inc)social.inc=social.inc.filter(x=>x.from+'_'+x.to!==id);else social.out=social.out.filter(x=>x.from+'_'+x.to!==id);render()}catch(e){fail(e)}}
 async function unfriend(uid){try{const w=writeBatch(db);w.delete(doc(db,'users',user.uid,'friends',uid));w.delete(doc(db,'users',uid,'friends',user.uid));await w.commit();
   S.friends=S.friends.filter(f=>f.uid!==uid);fview=null;render()}catch(e){fail(e)}}
+// Perfil de quem recebeu meu pedido: ainda sem amizade, as regras não deixam ler a biblioteca; mostra só foto, nome e o pedido
+function openPending(uid){if(S.friends.some(x=>x.uid===uid))return openFriend(uid);const r=social.out.find(x=>x.to===uid);if(!r)return;
+  fview={uid,name:r.toName,photo:r.toPhoto||'',pending:r.from+'_'+r.to,books:[]};arm=null;scrollTo(0,0);render()}
 async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)return;fview={...f,books:null};arm=null;render();
   try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render()}}catch(e){fail(e);if(fview)fview.books=[];render()}}
 // Empréstimo: o dono registra; para amigos grava também loans/{dono}_{livro}, que o amigo consegue ler
@@ -841,8 +847,8 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   </div>
   <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
   ${editsHTML()}${isAdmin?`<button class="lnk" style="margin-top:14px" data-a="kwall">${tr('Atualizar busca do catálogo')}</button>`:''}
-  ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
-  <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?friendsSorted().map(f=>`<button class="row" data-a="fopen" data-uid="${f.uid}">${av(f.photo,f.name,40)}<div class="m"><div class="bt">${esc(f.name)}</div></div><span class="ba">›</span></button>`).join(''):`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}
+  ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row"><button class="rl" data-a="popen" data-uid="${r.to}">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div></button><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
+  <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?`<div class="fgrid">${friendsSorted().map(f=>`<button data-a="fopen" data-uid="${f.uid}" aria-label="${esc(f.name)}" title="${esc(f.name)}">${av(f.photo,f.name,60)}<span>${esc(firstName(f.name))}</span></button>`).join('')}</div>`:`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}
   ${sec(tr('Emprestados para mim'),social.loans.map(l=>`<div class="row">${cover({title:l.title,cover:l.cover})}<div class="m"><div class="bt">${esc(l.title)}</div><div class="ba">${tr('de {n}',{n:esc(l.ownerName)})} · ${tr('desde {d}',{d:fd(l.at)})}</div></div></div>`).join(''))}
   ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}
   <h3>${tr('Conta')}</h3><div class="card"><button class="lnk" style="margin:0" data-a="logout">${tr('Sair')} (${esc(user.email||'')})</button>
@@ -856,6 +862,7 @@ function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===
   secOpen.det=false;sheet='new';arm=null;return false}
 function viewFriend(){const f=fview,B=f.books;
   const head=`<button class="lnk" style="margin:0 0 14px" data-a="fback">‹ ${tr('Voltar')}</button><div class="prof" style="margin-bottom:6px">${av(f.photo,f.name,56)}<h1 style="margin:0">${esc(f.name)}</h1></div>`;
+  if(f.pending)return head+`<p class="ba" style="margin:4px 0 18px">${tr('Pedido enviado. Quando {n} aceitar, você vai ver a biblioteca e as listas.',{n:esc(f.name)})}</p><button class="btn ghost" data-a="fcan" data-id="${f.pending}">${tr('Cancelar pedido')}</button>`;
   if(!B)return head+`<p class="empty">${tr('Carregando…')}</p>`;
   const has=b=>findOwned(S.books,b)?`<div class="ba">✓ ${tr('Na sua biblioteca')}</div>`:'';
   const row=(b,r)=>`<button class="row" data-a="fbook" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${r||''}${has(b)}</div>${stars(b.rating)}</button>`;
