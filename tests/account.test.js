@@ -26,6 +26,17 @@ test('exportData: reúne os dados da pessoa', () => {
   assert.deepEqual(d.lists, [{ id: 'l1', name: 'TikTok', private: true, books: [1] }]);
   assert.deepEqual(d.friends, [{ uid: 'u2', name: 'Bia' }]);
   assert.equal(d.goals.weeklyPages, 300);
+  assert.deepEqual(d.blocked, []);
+  assert.deepEqual(d.reportsSent, []);
+});
+
+test('exportData: bloqueios e denúncias enviadas', () => {
+  const d = exportData({
+    user: { uid: 'u1' }, blocked: [{ uid: 'u3', name: 'Caio', photo: 'p', at: 1 }],
+    reports: [{ by: 'u1', kind: 'user', target: 'u3', name: 'Caio', reason: 'harass', text: '', at: 2 }],
+  });
+  assert.deepEqual(d.blocked, [{ uid: 'u3', name: 'Caio' }]);
+  assert.deepEqual(d.reportsSent, [{ kind: 'user', target: 'u3', name: 'Caio', reason: 'harass', text: '', at: 2 }]);
 });
 
 test('confirmOk: exige a palavra EXCLUIR', () => {
