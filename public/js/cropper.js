@@ -44,7 +44,7 @@ export function openCropper(file, { side = 512, labels = {} } = {}) {
       root.setAttribute('aria-modal', 'true');
       root.setAttribute('aria-label', L.title);
       root.innerHTML = `<div class="crop__box"><h2 class="crop__title"></h2><p class="crop__hint"></p>
-        <div class="crop__frame" tabindex="0"><div class="crop__ring" aria-hidden="true"></div></div>
+        <div class="crop__frame" role="group" tabindex="0"><div class="crop__ring" aria-hidden="true"></div></div>
         <label class="crop__zoom"><span></span><input type="range" min="1" max="${ZOOM_MAX}" step="0.01" value="1"></label>
         <div class="crop__actions"><button type="button" class="crop__cancel"></button><button type="button" class="crop__use"></button></div></div>`;
       root.querySelector('.crop__title').textContent = L.title;
