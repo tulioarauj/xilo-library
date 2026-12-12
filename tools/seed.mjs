@@ -5,6 +5,9 @@
 //       grava tools/out/seed.json (aceitos), tools/out/rejeitados.json e tools/out/revisao.html.
 //       Um seed.json anterior é guardado antes como tools/out/seed-AAAA-MM-DD-HHMM.json.
 //
+//   node tools/seed.mjs buscar --assunto manga [--alvo 500]
+//       Só as mais lidas de um assunto do Open Library (subject:manga, por exemplo).
+//
 //   node tools/seed.mjs buscar --fonte em-alta[:monthly] [--obras 1000] [--com-portugal]
 //       Em vez das mais lidas, as obras em alta no Open Library (no mundo todo) no período:
 //       daily, weekly, monthly (padrão), yearly ou forever. Fica a edição brasileira de cada uma, quando existe.
@@ -91,8 +94,9 @@ async function buscar() {
     }
   } else if (fonte === 'mais-lidos') {
     const alvo = +opt('alvo', 1500), paginas = +opt('paginas', 80);
+    const assunto = opt('assunto', ''), q = 'language:por' + (assunto ? ` subject:"${String(assunto).replace(/"/g, '')}"` : '');
     for (let p = 1; p <= paginas && ok.length < alvo; p++) {
-      const j = await getJson(`https://openlibrary.org/search.json?q=language:por&sort=readinglog&limit=100&page=${p}&fields=${SEARCH_FIELDS}`);
+      const j = await getJson(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&sort=readinglog&limit=100&page=${p}&fields=${SEARCH_FIELDS}`);
       if (!j || !(j.docs || []).length) { console.log(`página ${p}: vazia, parando`); break; }
       const n0 = ok.length;
       for (const d of j.docs) { if (ok.length >= alvo) break; await consider(d); }
