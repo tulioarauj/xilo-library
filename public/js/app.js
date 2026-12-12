@@ -589,7 +589,7 @@ function drawSheet0(){
   const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
   const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);
   const sec=(k,title,hint,body)=>`<div class="sec"><button class="sum" data-a="sec" data-v="${k}" aria-expanded="${!!secOpen[k]}"><span>${title}</span><span class="ba">${secOpen[k]?'':hint}</span><i aria-hidden="true">›</i></button>${secOpen[k]?`<div class="secb">${body()}</div>`:''}</div>`;setTimeout(()=>{popUI=null});
-  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button><button class="hrt" style="color:var(--mute)" data-a="bshare" aria-label="${tr('Compartilhar livro')}">${SHARE_I}</button><button class="hrt" style="font-size:20px;color:var(--mute)" data-a="edit" aria-label="${tr('Editar livro')}">✎</button></div>
+  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button>${canStory()||b.cid?`<button class="hrt" style="color:var(--mute)" data-a="bshare" aria-label="${tr('Compartilhar livro')}">${SHARE_I}</button>`:''}<button class="hrt" style="font-size:20px;color:var(--mute)" data-a="edit" aria-label="${tr('Editar livro')}">✎</button></div>
   <label>${tr('Avaliação')}</label><div class="stars">${[1,2,3,4,5].map(i=>`<button data-a="rate" data-v="${i}" class="${i<=b.rating?'y':''}${popUI==='r'+i?' pop':''}" aria-label="${i}/5">★</button>`).join('')}</div>
   <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr(b.status==='read'?'Reler':'Lendo')],['read',tr('Lido')],['dropped',tr('Abandonado')]].map(s=>`<button data-a="st" data-v="${s[0]}" class="${b.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
   ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${pgDraft??b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>
@@ -665,7 +665,7 @@ document.addEventListener('click',e=>{
   else if(a==='capp'){approveEdit(v);return}
   else if(a==='crej'){rejectEdit(v);return}
   else if(a==='share'){shareInvite();return}
-  else if(a==='bshare'){openStory(byId(sheet));return}
+  else if(a==='bshare'){const x=byId(sheet);if(canStory())openStory(x);else shareBook(x);return}
   else if(a==='ststyle'){if(story&&ST.STYLES.includes(v)){story.style=v;try{localStorage.setItem('xiloStory',v)}catch(x){}renderSheet();storyURL()}return}
   else if(a==='stshare'){storyShare();return}
   else if(a==='stlink'){shareBook(story&&byId(story.bid));return}
@@ -1030,6 +1030,8 @@ function openStory(b){if(!b)return;let st='classico';try{st=localStorage.getItem
   story={bid:b.id,style:ST.STYLES.includes(st)?st:'classico',urls:{},blobs:{},imgP:null};sheet='story';render();storyURL()}
 function closeStory(){if(story)Object.values(story.urls).forEach(u=>URL.revokeObjectURL(u));story=null}
 const canShareFiles=()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File([''],'x.jpg',{type:'image/jpeg'})]}))}catch(e){return false}};
+// Stories só no celular: no computador (o Windows também compartilha arquivos) o botão envia o link do livro
+const canStory=()=>canShareFiles()&&matchMedia('(pointer:coarse)').matches;
 const imgLoad=(src,cors)=>new Promise(ok=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.referrerPolicy='no-referrer';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
 // Capa: a cópia no Storage (covers/{sha1}, feita pelo servidor) ou a própria capa com CORS, o que chegar primeiro;
 // sem nenhuma das duas, a function busca, guarda a cópia e devolve
