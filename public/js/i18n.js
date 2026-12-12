@@ -61,3 +61,5 @@ Object.assign(DICT.es,{'Conectado como':'Conectado como'});
 // Configurações (engrenagem no Perfil)
 Object.assign(DICT.en,{'Configurações':'Settings','Pessoas bloqueadas':'Blocked people','Sobre':'About','Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.':'People you block can’t send you friend requests and aren’t notified.','Você não bloqueou ninguém.':'You haven’t blocked anyone.'});
 Object.assign(DICT.es,{'Configurações':'Ajustes','Pessoas bloqueadas':'Personas bloqueadas','Sobre':'Acerca de','Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.':'Quien bloqueas no puede enviarte solicitudes de amistad y no recibe aviso.','Você não bloqueou ninguém.':'No has bloqueado a nadie.'});
+Object.assign(DICT.en,{'Tem versão nova do Xilo Lib':'A new version of Xilo Lib is available','Atualize para ver as novidades.':'Update to see what is new.','O que mudou':'What changed','Atualizar':'Update'});
+Object.assign(DICT.es,{'Tem versão nova do Xilo Lib':'Hay una nueva versión de Xilo Lib','Atualize para ver as novidades.':'Actualiza para ver las novedades.','O que mudou':'Qué cambió','Atualizar':'Actualizar'});

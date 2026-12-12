@@ -15,7 +15,7 @@ import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
 import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
 import{REASONS,REPORT_TEXT_MAX,reportDoc,reportId,notBlocked,reqKey,upsertReq,upsertFriend}from"./safety.js";
-import{VERSION}from"./version.js";
+import{VERSION,parseVersion,isNewer}from"./version.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
@@ -788,7 +788,8 @@ async function saveProfile(){if(!pdraft||!user)return;const L={},bad=[];
   const bio=normBio(pdraft.bio),name=String(pdraft.name||'').trim().slice(0,60);if(!name){msg(tr('Digite seu nome.'));return}
   const pd={bio,...(name!==me.name?pdata(name):{})};
   try{await Promise.all([setDoc(doc(db,'profiles',user.uid),pd,{merge:true}),setDoc(linksRef(user.uid),L)]);Object.assign(me,pd);myLinks=L;pdraft=null;sheet=null;msg(tr('Perfil salvo.'),1);render()}catch(e){fail(e)}}
-const av=(p,n,sz=44)=>p?`<img class="av" src="${esc(p)}" alt="" referrerpolicy="no-referrer" style="width:${sz}px;height:${sz}px">`:`<span class="av" style="width:${sz}px;height:${sz}px;background:${ph(n||'?').bg}">${esc((n||'?')[0].toUpperCase())}</span>`;
+// Foto por cima da inicial: se a foto falhar (o link do Google expira), ela some e fica a inicial, sem ícone de imagem quebrada
+const av=(p,n,sz=44)=>`<span class="av" style="width:${sz}px;height:${sz}px;background:${ph(n||'?').bg}">${esc((n||'?')[0].toUpperCase())}${p?`<img src="${esc(p)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`;
 const inviteURL=()=>location.origin+location.pathname+'?add='+user.uid;
 const fail=e=>{console.error(e);msg(tr('Não foi possível concluir. Tente de novo.'))};
 // Notificações sem servidor (enquanto o app está aberto): pedidos de amizade, pedidos aceitos, empréstimos para mim
@@ -796,6 +797,8 @@ const fail=e=>{console.error(e);msg(tr('Não foi possível concluir. Tente de no
 // nseen = quando o sino foi aberto pela última vez; null = ainda não se sabe (os eventos só contam depois de saber,
 // senão o contador pisca ao abrir o app). Fica também no aparelho (xiloSeen_uid) para já valer no próximo carregamento.
 let nseen=null,nOpenSeen=0,accs=[],nUnsub=[];
+// Uma escuta do Firestore que dá erro para de vez. Em erros passageiros (sem rede, token sendo renovado) ela tenta de novo, cada vez mais espaçado.
+const RETRY_MS=[1000,3000,8000,20000,60000],RETRY_CODES=new Set(['permission-denied','unavailable','unauthenticated','deadline-exceeded','internal','resource-exhausted']);
 const tsOf=a=>typeof a==='number'?a:Date.parse(String(a||'')+'T12:00:00')||0;
 const fdt=t=>t?new Date(t).toLocaleDateString(LG,{day:'numeric',month:'short'}):'';
 function notifs(){const ev=[...accs.map(f=>({k:'acc',t:tsOf(f.at),f})),...social.loans.map(l=>({k:'loan',t:l.ts||tsOf(l.at),l}))];
@@ -813,7 +816,7 @@ function navBadge(){const n=nCount(),pb=$('nav [data-v=friends] b');
   const bl=$('#bell');if(bl&&!sheet)bl.outerHTML=bellHTML();
   try{if(navigator.setAppBadge){if(n)navigator.setAppBadge(n);else navigator.clearAppBadge()}}catch(e){}}
 function notifUI(){navBadge();if(sheet==='notif')renderSheet()}
-function listenSocial(){stopSocial();if(!user)return;const u=user.uid,sk='xiloSeen_'+u;{const c=+localStorage.getItem(sk);if(c)nseen=c}const on=(q,f)=>nUnsub.push(onSnapshot(q,x=>{f(x);notifUI()},e=>console.warn('[notificações]',e)));
+function listenSocial(){stopSocial();if(!user)return;const u=user.uid,sk='xiloSeen_'+u;{const c=+localStorage.getItem(sk);if(c)nseen=c}const on=(q,f)=>{let n=0,un=null,t=0,live=true;const sub=()=>{un=onSnapshot(q,x=>{n=0;f(x);notifUI()},e=>{console.warn('[notificações]',e);if(live&&RETRY_CODES.has(e.code))t=setTimeout(()=>{if(live)sub()},RETRY_MS[Math.min(n++,RETRY_MS.length-1)])})};sub();nUnsub.push(()=>{live=false;clearTimeout(t);if(un)un()})};
   on(query(collection(db,'requests'),where('to','==',u)),x=>{social.inc=x.docs.map(d=>d.data())});
   // Pedidos enviados também desde a abertura: a aba Perfil já os tem quando é aberta
   on(query(collection(db,'requests'),where('from','==',u)),x=>{social.out=x.docs.map(d=>d.data())});
@@ -995,6 +998,19 @@ function viewFriend(){const f=fview,B=f.books;
 const netUI=()=>{const o=$('#off');o.textContent=tr('Sem conexão. Suas mudanças serão enviadas quando voltar.');o.hidden=navigator.onLine};
 addEventListener('online',netUI);addEventListener('offline',netUI);netUI();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
+// Aviso de versão nova. O app instalado quase nunca recarrega (a pessoa sai e volta), então continuaria na versão antiga.
+// Ao abrir e sempre que o app volta para a tela (no máximo a cada 10 min), confere a versão publicada; se for mais nova,
+// oferece atualizar. "×" esconde até a próxima versão nesta sessão.
+{const KEY='xiloUpd';let last=0,shown=false;
+  const show=v=>{if(shown||sessionStorage.getItem(KEY)===v)return;shown=true;const d=document.createElement('div');d.id='upd';d.setAttribute('role','status');
+    d.innerHTML=`<img src="icon-192.png" alt=""><div class="m"><b>${tr('Tem versão nova do Xilo Lib')}</b><div>${tr('Atualize para ver as novidades.')} <a href="novidades.html" target="_blank" rel="noopener">${tr('O que mudou')}</a><br><button class="go">${tr('Atualizar')}</button></div></div><button class="x" aria-label="${tr('Agora não')}">×</button>`;
+    d.querySelector('.x').onclick=()=>{d.remove();shown=false;try{sessionStorage.setItem(KEY,v)}catch(e){}};
+    d.querySelector('.go').onclick=()=>location.reload();
+    document.body.appendChild(d)};
+  const check=async()=>{if(!navigator.onLine||Date.now()-last<10*60e3)return;last=Date.now();
+    try{const r=await fetch('js/version.js?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=parseVersion(await r.text());if(v&&isNewer(v,VERSION))show(v)}catch(e){}};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+  setTimeout(check,5000)}
 // Convite para instalar o app no celular, ao abrir o link no navegador.
 // Android (Chrome, Edge, Samsung): botão que abre o pedido de instalação do sistema. iPhone/iPad: não existe esse pedido, então mostra o passo a passo do Safari.
 // Não aparece se já estiver instalado; "agora não" esconde por 7 dias.
@@ -1022,7 +1038,11 @@ render();
 if(sessionStorage.getItem('xiloBye')){sessionStorage.removeItem('xiloBye');setTimeout(()=>msg(tr('Sua conta foi excluída.'),1),300)}
 document.addEventListener('submit',e=>{if(e.target.dataset.f==='lg'){e.preventDefault();authGo()}});
 onAuthStateChanged(auth,u=>startSession(u));
-async function startSession(u){user=u;stopSocial();if(u&&u.emailVerified){try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
+// O aparelho pode já saber que o e-mail foi confirmado enquanto o token ainda diz que não (ex.: o app recarregou
+// no meio da confirmação). As regras leem o token: sem renovar, tudo seria recusado até fechar e abrir o app.
+async function freshToken(u){try{const t=await u.getIdTokenResult();if(t.claims.email_verified!==true)await u.getIdToken(true)}catch(e){console.warn('[token]',e)}}
+let sessSeq=0;
+async function startSession(u){const mine=++sessSeq;if(u&&u.emailVerified){await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
   ready=true;tab='week';sheet=null;render();
   const inv=u&&u.emailVerified&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}
   const bk=u&&u.emailVerified&&sessionStorage.getItem('xiloBook');if(bk){sessionStorage.removeItem('xiloBook');openShared(bk)}}
