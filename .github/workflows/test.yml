@@ -8,11 +8,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Uma rodada normal leva uns 2 minutos; o padrão do GitHub seria 6 horas
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - run: npm ci
       - run: npm test
+      - name: Regras do Firestore e do Storage (emuladores)
+        timeout-minutes: 8
+        run: npm run test:rules

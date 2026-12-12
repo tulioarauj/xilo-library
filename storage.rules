@@ -1,0 +1,15 @@
+rules_version = '2';
+// Fotos de perfil: avatars/{uid}/foto.jpg (um arquivo por pessoa). Só a própria pessoa envia e apaga.
+// O app mostra a foto pelo link com token (como era o link da foto do Google); a leitura direta é para quem está logado.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    match /avatars/{uid}/foto.jpg {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+  }
+}
