@@ -11,6 +11,7 @@ import{createWikidataProvider}from"./books/providers/wikidata.js";
 import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETAIL_FIELDS,catRecord,cleanDetails,cleanDesc,missingInCatalog,realChanges,histEntry}from"./books/catalog.js";
 import{importSnapshot,sourceLabel}from"./books/normalizer.js";
 import*as ST from"./story.js";
+import{enableSheetDrag}from"./sheetdrag.js";
 import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.js";
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
@@ -637,6 +638,8 @@ function coverFromUrl(u){u=(u||'').trim();if(!u)return;if(!/^https?:\/\//i.test(
 function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
 // Ícones clicáveis dentro de uma linha-botão (span role=button): Enter e espaço também ativam
 document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t.matches&&t.matches('span[role=button][data-a]')){e.preventDefault();e.stopPropagation();t.click()}});
+// Arrastar a janela para baixo fecha, como tocar fora dela (o clique no fundo .sh passa pelo mesmo caminho)
+enableSheetDrag(document,sh=>sh.click());
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
   if((a==='close'||a==='close2')&&delBusy)return;
