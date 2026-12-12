@@ -1,6 +1,6 @@
 // Xilo Lib: telas, estado e sincronização com o Firebase. Carregado por index.html.
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut,reauthenticateWithPopup,deleteUser,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,reauthenticateWithCredential,EmailAuthProvider}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,reauthenticateWithPopup,deleteUser,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,reauthenticateWithCredential,EmailAuthProvider}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import{getFirestore,onSnapshot,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{isb13,isbn13to10}from"./books/isbn.js";
 import{nz,slug}from"./books/text.js";
@@ -76,7 +76,7 @@ function save(){chain=chain.then(async()=>{if(!user||deleting)return;try{
   for(let i=0;i<ops.length;i+=400){const w=writeBatch(db);ops.slice(i,i+400).forEach(f=>f(w));w.commit().catch(saveFail)}
 }catch(e){console.error(e);synced={b:{},s:{},u:'',n:{},l:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))}})}
 async function login(){const p=new GoogleAuthProvider();try{await signInWithPopup(auth,p)}catch(e){
-  if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')return signInWithRedirect(auth,p);
+  if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){try{sessionStorage.setItem('xiloRedir','1')}catch(x){}return signInWithRedirect(auth,p)}
   if(!['auth/popup-closed-by-user','auth/cancelled-popup-request'].includes(e.code))msg(tr('Não foi possível entrar. Tente de novo.'))}}
 const RIB='<path d="M176 0H336V440C336 352 176 352 176 440Z" fill="#e9a93a"/><path d="M176 440C176 352 336 352 336 440V408C336 322 176 322 176 408Z" fill="#f7d27a"/>';
 const LOGO=s=>`<svg class="logo" width="${s}" height="${s}" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#1e6a4b"/>${RIB}</svg>`;
@@ -1126,7 +1126,11 @@ onAuthStateChanged(auth,u=>startSession(u));
 // no meio da confirmação). As regras leem o token: sem renovar, tudo seria recusado até fechar e abrir o app.
 async function freshToken(u){try{const t=await u.getIdTokenResult();if(t.claims.email_verified!==true)await u.getIdToken(true)}catch(e){console.warn('[token]',e)}}
 let sessSeq=0;
-async function startSession(u){const mine=++sessSeq;if(u&&u.emailVerified){await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){me=null;try{navBadge()}catch(e){}try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
+// Quem acabou de entrar vê a tela de carregamento (não a de login) enquanto os dados chegam.
+// Na volta do login por redirecionamento, espera o resultado antes de concluir que ninguém entrou.
+async function startSession(u){const mine=++sessSeq;
+  if(!u&&sessionStorage.getItem('xiloRedir')){sessionStorage.removeItem('xiloRedir');try{await getRedirectResult(auth)}catch(e){console.warn('[login]',e)}if(mine!==sessSeq||auth.currentUser)return}
+  if(u&&u.emailVerified){sessionStorage.removeItem('xiloRedir');if(user?.uid!==u.uid&&ready){ready=false;render()}await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){me=null;try{navBadge()}catch(e){}try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
   ready=true;tab='week';sheet=null;render();
   const inv=u&&u.emailVerified&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}
   const bk=u&&u.emailVerified&&sessionStorage.getItem('xiloBook');if(bk){sessionStorage.removeItem('xiloBook');openShared(bk)}
