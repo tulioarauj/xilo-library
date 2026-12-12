@@ -30,6 +30,7 @@ th{font-weight:700}
 <li><b>Biblioteca e leituras:</b> livros, formatos, status, páginas, notas em estrelas, favoritos, datas de leitura, sessões de leitura, metas, anotações pessoais e listas.</li>
 <li><b>Social:</b> amizades, pedidos de amizade, empréstimos registrados no app e as pessoas que você bloqueou.</li>
 <li><b>Denúncias:</b> quando você denuncia uma pessoa ou um livro, guardamos quem denunciou, o quê, o motivo e o texto que você escrever.</li>
+<li><b>Notificações:</b> se você ligar as notificações num aparelho, guardamos um código desse aparelho para o envio (token) e o tipo de navegador e sistema (ex.: "Chrome · Android"). Desligar as notificações, sair da conta ou excluir a conta apaga esse código. As notificações dizem só o nome de quem fez a ação e o título do livro, quando houver.</li>
 <li><b>Catálogo compartilhado:</b> os dados dos livros que você cadastra ou corrige (título, autor, editora etc.) e o registro de quem cadastrou ou alterou cada livro.</li>
 </ul>
 
@@ -41,6 +42,7 @@ th{font-weight:700}
 <tr><td>Anotações pessoais, sessões de leitura, metas e listas privadas (🔒)</td><td>Só você</td></tr>
 <tr><td>Livros do catálogo e o nome de quem cadastrou</td><td>Quem usa o app</td></tr>
 <tr><td>Empréstimos</td><td>Você e o amigo envolvido</td></tr>
+<tr><td>Código do aparelho para notificações</td><td>Só o sistema de envio (ninguém no app)</td></tr>
 <tr><td>Pessoas que você bloqueou</td><td>Só você (a pessoa bloqueada não é avisada)</td></tr>
 <tr><td>Denúncias que você fez</td><td>Você e a equipe do Xilo Lib (a pessoa denunciada não sabe quem denunciou)</td></tr>
 </table>
@@ -50,7 +52,7 @@ th{font-weight:700}
 
 <h2>Com quem os dados são tratados</h2>
 <ul>
-<li><b>Google Firebase</b> (autenticação, banco de dados, armazenamento das fotos de perfil e hospedagem): guarda os dados do app. Os servidores podem ficar fora do Brasil.</li>
+<li><b>Google Firebase</b> (autenticação, banco de dados, armazenamento das fotos de perfil, envio de notificações e hospedagem): guarda os dados do app. Os servidores podem ficar fora do Brasil.</li>
 <li><b>Busca de livros:</b> quando você busca um livro, o texto da busca ou o ISBN é enviado ao Open Library, à BrasilAPI, ao Wikidata e ao Google Books, sem o seu nome nem o seu e-mail. As capas vêm desses serviços.</li>
 <li><b>Google Fonts:</b> fornece as fontes do app.</li>
 </ul>

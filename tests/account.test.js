@@ -60,3 +60,10 @@ test('authMsg: traduz os códigos do Firebase', async () => {
   assert.match(authMsg('auth/email-already-in-use'), /Já existe uma conta/);
   assert.equal(authMsg('auth/qualquer'), 'Não foi possível entrar. Tente de novo.');
 });
+
+test('exportação lista os aparelhos com notificações sem o código de envio', async () => {
+  const { exportData } = await import('../public/js/account.js');
+  const d = exportData({ user: { uid: 'u' }, devices: [{ token: 'segredo', label: 'Chrome · Android', at: 5 }] });
+  assert.deepEqual(d.pushDevices, [{ label: 'Chrome · Android', at: 5 }]);
+  assert.equal(JSON.stringify(d).includes('segredo'), false);
+});

@@ -55,6 +55,7 @@ public/                 Site publicado no Firebase Hosting (só o que está aqui
   novidades.html        Novidades de cada versão
   .well-known/          assetlinks.json do app Android (TWA)
   sw.js                 Service worker (funcionamento offline)
+  push-sw.js            Service worker só das notificações push (escopo /push/)
   manifest.webmanifest  Manifesto do PWA
   js/account.js         Exportação e exclusão de conta
   js/safety.js          Denúncias e bloqueios
@@ -66,6 +67,7 @@ public/                 Site publicado no Firebase Hosting (só o que está aqui
 assets/                 Arte-fonte que não é publicada (ex.: og-image.svg)
 tests/                  Testes unitários (node --test)
 rules-tests/            Testes das regras do Firestore e do Storage (emuladores)
+functions/              Cloud Functions: notificações push (pedido de amizade, amizade aceita, empréstimo, correção no catálogo)
 tools/                  Script de povoamento do catálogo (tools/out/ fica fora do Git)
 firestore.rules         Regras de segurança do Firestore
 storage.rules           Regras de segurança do Storage (fotos de perfil)
@@ -163,6 +165,7 @@ A gravação usa uma chave de conta de serviço (Configurações do projeto > Co
 - A exclusão de conta usa consultas em grupo nas subcoleções `history` e `imports` do catálogo, que precisam dos índices de `firestore.indexes.json`: publique com `firebase deploy` (ou `--only firestore`), e não só o hosting. Se a pessoa era admin, apague à mão o documento `admins/{uid}` no console.
 - **Fotos de perfil:** ficam no Storage, em `avatars/{uid}/foto.jpg`, um arquivo por pessoa. Quem entra pelo Google ganha uma cópia da foto do Google no primeiro acesso, feita pelo próprio navegador; depois disso a foto só muda em *Editar perfil*. O app recorta a foto quadrada, reduz para 512 px em JPEG (o que tira os dados de localização) e guarda o link com token no perfil. Excluir a conta apaga o arquivo.
 - **Cabeçalhos de segurança** (`firebase.json`): CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy (só a câmera, para o leitor de código de barras) e nosniff. Ao usar um serviço externo novo (API, CDN, fonte), inclua o domínio na CSP; senão o navegador bloqueia. Não use atributos `onclick`/`onerror` no HTML: a CSP bloqueia.
+- **Notificações push:** cada pessoa liga por aparelho em *Configurações › Notificações neste aparelho*. O token fica em `users/{uid}/devices/{id}`. As funções de `functions/` (região us-central1, junto do Firestore) mandam o push quando chega um pedido de amizade, uma amizade é aceita, um amigo registra um empréstimo ou alguém sugere uma correção num livro que você cadastrou. O toque abre o sino (`?notif=1`). Tokens que não valem mais são apagados no envio. A chave pública do push na web (VAPID) fica em `VAPID`, no `app.js`; ela vem do console: *Configurações do projeto › Cloud Messaging › Certificados push da Web*. No iPhone, o push só funciona com o app instalado na tela de início (iOS 16.4 ou mais recente).
 - **Aviso de versão nova:** o app confere `js/version.js` ao abrir e quando volta para a tela; se a versão publicada for mais nova, oferece atualizar. Por isso, toda versão nova precisa subir o número em `js/version.js`.
 - Os dados são carregados ao entrar. Se editar em dois aparelhos ao mesmo tempo, recarregue a página para ver as mudanças.
 
