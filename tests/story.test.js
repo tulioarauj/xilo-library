@@ -19,8 +19,10 @@ test('quebra de linhas: cabe, quebra e corta com reticências', () => {
 test('capa grande da Open Library; as outras ficam como estão', () => {
   assert.equal(bigCover('https://covers.openlibrary.org/b/id/647501-M.jpg'), 'https://covers.openlibrary.org/b/id/647501-L.jpg');
   assert.equal(bigCover('https://covers.openlibrary.org/b/isbn/9788535911664-S.jpg'), 'https://covers.openlibrary.org/b/isbn/9788535911664-L.jpg');
-  const g = 'https://books.google.com/books/content?id=x&printsec=frontcover&img=1&zoom=1';
-  assert.equal(bigCover(g), g);
+  assert.equal(bigCover('http://books.google.com/books/content?id=x&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api'),
+    'https://books.google.com/books/content?id=x&printsec=frontcover&img=1&source=gbs_api&fife=w800');
+  const w = 'https://upload.wikimedia.org/a.jpg';
+  assert.equal(bigCover(w), w);
   assert.equal(bigCover(undefined), '');
 });
 

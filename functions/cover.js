@@ -10,8 +10,16 @@ const HOSTS = [
 ];
 export const MAX_BYTES = 3 * 1024 * 1024;
 
-/** Mesmo que bigCover de public/js/story.js (um teste confere): capa grande da Open Library. */
-export const bigCover = u => String(u || '').replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
+/** Mesmo que bigCover de public/js/story.js (um teste confere): capa grande (Open Library -L, Google Livros 800 px). */
+export const bigCover = u => {
+  const s = String(u || '');
+  if (/^https?:\/\/books\.google\.com\/books\/content\?/.test(s)) {
+    const x = new URL(s.replace(/^http:/, 'https:'));
+    x.searchParams.delete('zoom'); x.searchParams.delete('edge'); x.searchParams.set('fife', 'w800');
+    return x.href;
+  }
+  return s.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
+};
 /** Caminho da cópia no Storage: covers/{sha1 do link}. O app calcula o mesmo (coverKey em story.js). */
 export const coverPath = u => 'covers/' + createHash('sha1').update(String(u)).digest('hex');
 const TYPES = /^image\/(jpeg|png|webp|gif)$/;

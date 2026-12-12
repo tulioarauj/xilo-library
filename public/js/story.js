@@ -39,8 +39,16 @@ export function wrapLines(measure, text, maxW, max) {
   return out;
 }
 
-/** Capas da Open Library vêm na lista em tamanho médio; para o story, a grande. */
-export const bigCover = u => String(u || '').replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
+/** Capa grande para o story: a -L da Open Library; no Google Livros, 800 px de largura (fife=w800) em vez da miniatura de 128 px. */
+export const bigCover = u => {
+  const s = String(u || '');
+  if (/^https?:\/\/books\.google\.com\/books\/content\?/.test(s)) {
+    const x = new URL(s.replace(/^http:/, 'https:'));
+    x.searchParams.delete('zoom'); x.searchParams.delete('edge'); x.searchParams.set('fife', 'w800');
+    return x.href;
+  }
+  return s.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
+};
 
 /** Caminho da cópia da capa no Storage (o servidor usa o mesmo: functions/cover.js). */
 export async function coverKey(u) {
