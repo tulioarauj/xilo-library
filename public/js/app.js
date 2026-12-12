@@ -518,7 +518,7 @@ function render(){
   if(!authed()){$('#sheet').innerHTML='';$('#app').innerHTML=loginView();return}
   ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   if(ringAnim)animateRing();
-  document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});navBadge();renderSheet();syncHist()}
+  document.body.dataset.tab=tab;document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});navBadge();renderSheet();syncHist()}
 // Redesenhar a ficha (ex.: abrir uma seção) não repete a animação de entrada nem volta a rolagem ao topo
 let lastSheet=null;
 function renderSheet(){const el=$('#sheet'),pb=el.querySelector&&el.querySelector('.sh>div'),st=pb?pb.scrollTop:0,same=sheet!=null&&sheet===lastSheet;
@@ -641,6 +641,8 @@ function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Ima
 document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t.matches&&t.matches('span[role=button][data-a]')){e.preventDefault();e.stopPropagation();t.click()}});
 // Arrastar a janela para baixo fecha, como tocar fora dela (o clique no fundo .sh passa pelo mesmo caminho)
 enableSheetDrag(document,sh=>sh.click());
+// Esc fecha a janela aberta (no computador não há arrastar)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented){const g=document.querySelector('#sheet .grab');if(g){e.preventDefault();g.click()}}});
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
   if((a==='close'||a==='close2')&&delBusy)return;

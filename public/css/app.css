@@ -160,3 +160,27 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .stsh h2{margin-top:0}.stpick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}.stpick .chip{padding:8px 0;font-size:12px}
 .stprev{display:flex;justify-content:center}.stprev img,.stwait{height:max(220px,min(100dvh - 340px,560px));aspect-ratio:9/16;border-radius:16px;box-shadow:var(--sh);display:block}.stwait{display:grid;place-items:center;background:var(--soft);color:var(--mute);font-size:13px}
 .grab{display:block;width:72px;height:26px;margin:-20px auto 4px;padding:0;border:0;background:none;cursor:pointer}.grab::before{content:'';display:block;width:40px;height:5px;border-radius:3px;background:var(--bar);margin:auto}.sh>div{touch-action:pan-y}
+/* Campos nas páginas: o --soft é a cor do fundo, então ganham o branco e a sombra dos cards (nas janelas continuam --soft) */
+#app :is(input:not([type=range]):not([type=checkbox]):not([type=radio]),select,textarea):not(form[data-f=lg] *):not(.ring *){background-color:var(--card);box-shadow:var(--sh)}
+#app input[type=search]{padding-left:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2368736d' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:14px 50%}
+/* ---------- Tela larga (computador): menu lateral, conteúdo mais largo, janelas no centro ---------- */
+@media(min-width:960px){
+nav{top:0;right:auto;width:232px;border-radius:0;box-shadow:1px 0 0 var(--line);padding:24px 14px}
+nav>div{flex-direction:column;gap:4px;max-width:none}
+nav>div::before{content:'Xilo Lib';order:-2;display:flex;align-items:center;gap:12px;height:44px;padding:0 12px 0 60px;margin-bottom:18px;font:700 20px Literata,Georgia,serif;color:var(--ink);background:url(../icon-192.png) 12px 50%/36px no-repeat}
+nav [data-v=week]{order:-1}
+nav button,nav button.mid{flex:none;display:flex;align-items:center;gap:12px;padding:6px 12px;border-radius:14px;font-size:15px;text-align:left}
+nav b,nav button.mid b{width:28px;height:32px;margin:0;border-radius:0;background:none!important;box-shadow:none!important;color:inherit}
+nav button.mid svg{width:22px;height:22px}
+nav button:hover{background:var(--soft);color:var(--ink)}
+nav button.on,nav button.mid.on{background:var(--soft);color:var(--g)}
+body:has(nav:not([hidden])) #app{--w:720px;max-width:none;margin:0 0 0 232px;padding:36px max(40px,calc((100vw - 232px - var(--w)) / 2)) 64px}
+body[data-tab=lib]:has(nav:not([hidden])) #app{--w:1000px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.fab{right:40px;bottom:40px}
+.sh{align-items:center;padding:32px}
+.sh>div{max-width:540px;max-height:calc(100vh - 64px);border-radius:24px;padding:52px 24px 24px;position:relative}
+.grab{position:absolute;top:12px;right:12px;width:36px;height:36px;margin:0;border-radius:50%;z-index:1}
+.grab::before{content:'×';width:auto;height:auto;background:none;font:400 26px/36px Inter,system-ui,sans-serif;color:var(--mute);text-align:center}
+.grab:hover{background:var(--soft)}
+}
