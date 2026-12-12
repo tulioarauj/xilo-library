@@ -780,7 +780,7 @@ async function ensureProfile(){const r=doc(db,'profiles',user.uid),g=await getDo
   const cur=g.exists()?g.data():null,name=(cur&&cur.name)||user.displayName||(user.email||'').split('@')[0]||'Leitor';
   // A foto é do app (Storage); só um perfil novo começa com a do Google, que logo vira cópia (adoptGooglePhoto)
   const photo=cur&&typeof cur.photo==='string'?cleanPhoto(cur.photo):cleanPhoto(user.photoURL);
-  me={uid:user.uid,photo,eh,...pdata(name)};
+  me={uid:user.uid,photo,eh,...pdata(name)};keepPhoto(photo);
   if(!cur||cur.photo!==me.photo||cur.eh!==eh||cur.uid!==user.uid)await setDoc(r,me,{merge:true});
   if(isGooglePhoto(me.photo))adoptGooglePhoto(me.photo);
   me.bio=normBio(cur&&cur.bio);
@@ -801,8 +801,8 @@ async function squareJpeg(blob){const bmp=await createImageBitmap(blob),s=Math.m
   return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.85))}
 // ready: já vem recortada do ajuste (JPEG quadrado); senão recorta pelo centro (cópia da foto do Google)
 async function putAvatar(blob,ready){const{m,s}=await stg(),r=m.ref(s,avatarPath(user.uid));
-  await m.uploadBytes(r,ready?blob:await squareJpeg(blob),{contentType:'image/jpeg'});return withVersion(await m.getDownloadURL(r),Date.now())}
-async function setPhoto(photo){await setDoc(doc(db,'profiles',user.uid),{photo},{merge:true});if(me)me.photo=photo}
+  await m.uploadBytes(r,ready?blob:await squareJpeg(blob),{contentType:'image/jpeg',cacheControl:'public, max-age=31536000'});return withVersion(await m.getDownloadURL(r),Date.now())}
+async function setPhoto(photo){await setDoc(doc(db,'profiles',user.uid),{photo},{merge:true});if(me)me.photo=photo;keepPhoto(photo)}
 async function dropAvatar(uid){try{const{m,s}=await stg();await m.deleteObject(m.ref(s,avatarPath(uid)))}catch(e){if(!e||e.code!=='storage/object-not-found')console.warn('[foto]',e)}}
 /** Foto ainda do Google: guarda uma cópia no Storage e passa a usar a cópia. Se a do Google não abrir, tenta no próximo acesso. */
 async function adoptGooglePhoto(url){if(photoBusy)return;photoBusy=true;try{
@@ -853,8 +853,12 @@ const BELL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wi
 const nLabel=n=>n===1?tr('1 notificação'):tr('{n} notificações',{n});
 const bellHTML=()=>{const n=nCount();return`<button id="bell" class="bell" data-a="notif" aria-label="${tr('Notificações')}${n?' · '+nLabel(n):''}">${BELL}${nBadge(n)}</button>`};
 // Contador vermelho na aba Perfil, no sino e no ícone do app instalado
-function navBadge(){const n=nCount(),pb=$('nav [data-v=friends] b');
-  if(pb){const h=(me&&me.photo?av(me.photo,me.name,24):NAVP)+nBadge(n);if(pb.dataset.h!==h){pb.dataset.h=h;pb.innerHTML=h}
+// Última foto do perfil guardada no aparelho: a barra mostra o avatar antes de o perfil chegar do servidor
+const phKey=()=>'xiloPh_'+(user?user.uid:'');
+function keepPhoto(p){try{if(user){if(p)localStorage.setItem(phKey(),p);else localStorage.removeItem(phKey())}}catch(e){}}
+function lastPhoto(){try{return user?localStorage.getItem(phKey())||'':''}catch(e){return''}}
+function navBadge(){const n=nCount(),pb=$('nav [data-v=friends] b'),ph=me?me.photo:lastPhoto();
+  if(pb){const h=(ph?av(ph,me?me.name:'',24):NAVP)+nBadge(n);if(pb.dataset.h!==h){pb.dataset.h=h;pb.innerHTML=h}
     pb.parentNode.setAttribute('aria-label',NAVL.friends+(n?' · '+nLabel(n):''))}
   const bl=$('#bell');if(bl&&!sheet)bl.outerHTML=bellHTML();
   try{if(navigator.setAppBadge){if(n)navigator.setAppBadge(n);else navigator.clearAppBadge()}}catch(e){}}
@@ -946,7 +950,7 @@ const reqBusy=new Set();
 async function sendReq(uid){const p=(social.res||[]).find(x=>x.uid===uid);if(!p||reqBusy.has(uid))return;
   if(social.inc.some(r=>r.from===uid))return acceptReq(uid);
   const r={from:user.uid,to:uid,fromName:me.name,fromPhoto:me.photo,toName:p.name,toPhoto:p.photo||'',at:Date.now()};
-  reqBusy.add(uid);try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out=upsertReq(social.out,r);render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
+  reqBusy.add(uid);try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out=upsertReq(social.out,r);social.res=undefined;render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
 async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r||reqBusy.has(uid))return;reqBusy.add(uid);try{const w=writeBatch(db),at=Date.now();
   w.set(doc(db,'users',user.uid,'friends',uid),{name:r.fromName,photo:r.fromPhoto||'',at});
   w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at,acc:1});
@@ -1122,7 +1126,7 @@ onAuthStateChanged(auth,u=>startSession(u));
 // no meio da confirmação). As regras leem o token: sem renovar, tudo seria recusado até fechar e abrir o app.
 async function freshToken(u){try{const t=await u.getIdTokenResult();if(t.claims.email_verified!==true)await u.getIdToken(true)}catch(e){console.warn('[token]',e)}}
 let sessSeq=0;
-async function startSession(u){const mine=++sessSeq;if(u&&u.emailVerified){await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
+async function startSession(u){const mine=++sessSeq;if(u&&u.emailVerified){await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){me=null;try{navBadge()}catch(e){}try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
   ready=true;tab='week';sheet=null;render();
   const inv=u&&u.emailVerified&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}
   const bk=u&&u.emailVerified&&sessionStorage.getItem('xiloBook');if(bk){sessionStorage.removeItem('xiloBook');openShared(bk)}

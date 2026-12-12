@@ -19,7 +19,7 @@ async function send(n) {
   const db = getFirestore();
   const devs = await db.collection(`users/${n.to}/devices`).get();
   const list = devs.docs.filter(d => typeof d.get('token') === 'string');
-  if (!list.length) return;
+  if (!list.length) { logger.info('push sem aparelho', { kind: n.tag.split('_')[0] }); return; }
   const r = await getMessaging().sendEachForMulticast({
     tokens: list.map(d => d.get('token')),
     webpush: { headers: { Urgency: 'normal', TTL: String(3 * 86400) }, data: { title: n.title, body: n.body, link: n.link, tag: n.tag } },
