@@ -10,6 +10,8 @@ import{createGoogleBooksProvider}from"./books/providers/googlebooks.js";
 import{createWikidataProvider}from"./books/providers/wikidata.js";
 import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETAIL_FIELDS,catRecord,cleanDetails,cleanDesc,missingInCatalog,realChanges,histEntry}from"./books/catalog.js";
 import{importSnapshot,sourceLabel}from"./books/normalizer.js";
+import*as ST from"./story.js";
+import{enableSheetDrag}from"./sheetdrag.js";
 import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.js";
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
@@ -338,7 +340,9 @@ const sid=()=>'s'+Date.now()+Math.random().toString(36).slice(2,6);
 const ph=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return{bg:`linear-gradient(150deg,hsl(${h} 45% 38%),hsl(${(h+50)%360} 50% 24%))`,ch:(t[0]||'?').toUpperCase()}};
 // Marca-página na capa: amarelo (o do logo) para quem está lendo, verde para os lidos
 const RIBG=RIB.replace('#e9a93a','#2f9e6a').replace('#f7d27a','#9fe0bf');
-const rib=b=>b.status==='reading'||b.status==='read'?`<svg class="rib" viewBox="176 0 160 440" aria-hidden="true">${b.status==='read'?RIBG:RIB}</svg>`:'';
+// Fita do status na capa: azul = quero ler, amarela = lendo, verde = lido (abandonado fica sem)
+const RIBB=RIB.replace('#e9a93a','#3f7fd6').replace('#f7d27a','#9cc3f5');
+const rib=b=>{const r={want:RIBB,reading:RIB,read:RIBG}[b.status];return r?`<svg class="rib" viewBox="176 0 160 440" aria-hidden="true">${r}</svg>`:''};
 function cover(b,bd=''){bd=rib(b)+bd;const cu=safeU(b.cover);if(cu)return`<div class="cv"><img src="${cu}" alt="" referrerpolicy="no-referrer" data-t="${esc(b.title)}">${bd}</div>`;
   const p=ph(b.title);return`<div class="cv" style="background:${p.bg}">${esc(p.ch)}${bd}</div>`}
 const badges=b=>(b.status==='reading'?`<span class="bdg">${pct(b)}%</span>`:b.status==='read'?`<span class="bdg">✓ ${tr('Lido')}</span>`:b.status==='dropped'?`<span class="bdg">${tr('Abandonado')}</span>`:'')+(b.lent?`<span class="bdg lo">${tr('Emprestado')}</span>`:'');
@@ -478,7 +482,7 @@ function viewStats(){
 function sessHTML(){const L=S.sessions.filter(x=>!syear||x.d.startsWith(syear+'-')).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:a.id<b.id?1:-1);
   return`<div class="sh" data-a="close"><div><h2>${tr('Sessões de leitura')}${syear?' · '+syear:''}</h2><p class="ba" style="margin:-6px 0 14px">${tr('Editar sessões muda só as estatísticas, não a página do livro.')}</p>
   ${L.length?L.map(x=>{const b=byId(x.b);return`<div class="ss"><input type="date" data-a="sd" data-id="${x.id}" value="${x.d}" max="${today()}" aria-label="${fd(x.d)}"><div class="m">${esc(b?b.title:'—')}</div><input type="number" min="0" inputmode="numeric" data-a="sp" data-id="${x.id}" value="${x.p}" aria-label="${tr('Páginas')}"><button data-a="sdel" data-id="${x.id}" class="${arm===x.id?'arm':''}" aria-label="${tr('Excluir')}">${arm===x.id?tr('Toque de novo'):'✕'}</button></div>`}).join(''):`<p class="empty">${tr('Nenhuma sessão registrada.')}</p>`}
-  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+  </div></div>`}
 // Listas do usuário: linha com a capa do primeiro livro, nome e contagem
 const lcount=B=>{const n=B.length,r=B.filter(b=>b.reads.some(x=>x.f)).length;return(n===1?tr('1 livro'):tr('{n} livros',{n}))+(r?' · '+tr('{n} lidos',{n:r}):'')};
 const lthumb=(B,fav)=>B[0]?cover(B[0]):`<div class="cv" style="background:${fav?'#d64545':'var(--line)'}">${fav?'♥':'≡'}</div>`;
@@ -526,8 +530,9 @@ const lvisHTML=f=>`<label>${tr('Quem vê')}</label><div class="seg"><button data
 function lpRows(){const L=S.lists.find(x=>x.id===lview);if(!L)return'';const q=nz(lpq);
   const B=S.books.filter(b=>!q||nz(b.title+' '+b.author).includes(q)),cat=catBlock(lpcat,'lpcat');
   return(cat?`<div style="font-size:12px;font-weight:700;color:var(--mute);margin:4px 0 8px">${tr('Na sua biblioteca')}</div>`:'')+(B.length?B.map(b=>{const on=hasBook(L,b.id);return`<button class="row" data-a="lpt" data-id="${b.id}" aria-pressed="${on}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div><span class="sb${on?' pr':''}" style="min-width:34px;text-align:center">${on?'✓':'+'}</span></button>`}).join(''):`<p class="${cat?'ba':'empty'}">${tr('Nada encontrado.')}</p>`)+cat}
-function drawSheet(){
-  const el=$('#sheet');if(!sheet){el.innerHTML='';return}
+function drawSheet(){drawSheet0();const d=$('#sheet>.sh>div');if(d&&!d.querySelector(':scope>.grab'))d.insertAdjacentHTML('afterbegin',`<button class="grab" data-a="close2" aria-label="${tr('Fechar')}"></button>`)}
+function drawSheet0(){
+  const el=$('#sheet');if(!sheet){if(story)closeStory();el.innerHTML='';return}
   if(sheet==='new'&&draft.cid&&!draft.full){const d=draft,meta=[d.pub,d.pyear||'',d.ed].filter(Boolean).map(esc).join(' · '),gn=gnames(d.gen);
     el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Adicionar livro')}</h2>
     <div class="row" style="align-items:flex-start;margin:0">${safeU(d.cover)?`<img src="${safeU(d.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title)}" style="width:60px;height:90px;object-fit:cover;border-radius:6px;flex:none">`:'<span class="cv" style="width:60px;height:90px;display:grid;place-items:center;background:var(--line);border-radius:6px;flex:none">▣</span>'}
@@ -577,11 +582,14 @@ function drawSheet(){
     <button class="btn" data-a="psave">${tr('Salvar')}</button><button class="btn ghost" data-a="pcancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='qr'){el.innerHTML=`<div class="sh" data-a="close"><div style="text-align:center"><h2>${tr('Meu QR code')}</h2><p class="ba">${tr('Mostre este código para um amigo escanear, ou envie o link.')}</p>
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
-    <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`;return}
+    <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button></div></div>`;return}
+  if(sheet==='story'){const b=story&&byId(story.bid);if(!b){closeStory();sheet=null;el.innerHTML='';return}
+    el.innerHTML=ST.sheetHTML({style:story.style,url:story.urls[story.style]||'',alt:tr('Imagem para os stories: {t}',{t:b.title}),tr,canShare:canShareFiles(),esc,link:!!b.cid});return}
+  if(story)closeStory();
   const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
   const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);
   const sec=(k,title,hint,body)=>`<div class="sec"><button class="sum" data-a="sec" data-v="${k}" aria-expanded="${!!secOpen[k]}"><span>${title}</span><span class="ba">${secOpen[k]?'':hint}</span><i aria-hidden="true">›</i></button>${secOpen[k]?`<div class="secb">${body()}</div>`:''}</div>`;setTimeout(()=>{popUI=null});
-  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button>${b.cid?`<button class="hrt" style="color:var(--mute)" data-a="bshare" aria-label="${tr('Compartilhar livro')}">${SHARE_I}</button>`:''}<button class="hrt" style="font-size:20px;color:var(--mute)" data-a="edit" aria-label="${tr('Editar livro')}">✎</button></div>
+  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button>${canStory()||b.cid?`<button class="hrt" style="color:var(--mute)" data-a="bshare" aria-label="${tr('Compartilhar livro')}">${SHARE_I}</button>`:''}<button class="hrt" style="font-size:20px;color:var(--mute)" data-a="edit" aria-label="${tr('Editar livro')}">✎</button></div>
   <label>${tr('Avaliação')}</label><div class="stars">${[1,2,3,4,5].map(i=>`<button data-a="rate" data-v="${i}" class="${i<=b.rating?'y':''}${popUI==='r'+i?' pop':''}" aria-label="${i}/5">★</button>`).join('')}</div>
   <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr(b.status==='read'?'Reler':'Lendo')],['read',tr('Lido')],['dropped',tr('Abandonado')]].map(s=>`<button data-a="st" data-v="${s[0]}" class="${b.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
   ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${pgDraft??b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>
@@ -598,7 +606,7 @@ function drawSheet(){
     :`<select data-a="lendto"><option value="">${tr('Emprestar para…')}</option>${friendsSorted().map(f=>`<option value="${f.uid}">${esc(f.name)}</option>`).join('')}<option value="_o"${lendOther===b.id?' selected':''}>${tr('Outra pessoa…')}</option></select>
     ${lendOther===b.id?`<div style="display:flex;gap:8px;margin-top:8px"><input id="lname" placeholder="${tr('Nome')}" autocomplete="off"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="lendo">${tr('Emprestar')}</button></div>`:''}`}`)}
   ${arm===b.id&&lp?`<p class="ba" style="margin:18px 0 0;text-align:center">${tr('As {n} páginas lidas deste livro sairão das suas estatísticas. Para mantê-las, marque como Abandonado.',{n:lp})}</p>`:''}
-  <button class="btn ghost" data-a="del"${arm===b.id?' style="color:#c0392b"':''}>${arm===b.id?(lp?tr('Excluir livro e {n} páginas',{n:lp}):tr('Toque de novo para excluir')):tr('Excluir livro')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button>${b.cid?`<button class="lnk" style="display:block;margin:6px auto 0;color:var(--mute)" data-a="rep" data-k="book">${tr('Denunciar capa ou descrição')}</button>`:''}</div></div>`}
+  <button class="btn ghost" data-a="del"${arm===b.id?' style="color:#c0392b"':''}>${arm===b.id?(lp?tr('Excluir livro e {n} páginas',{n:lp}):tr('Toque de novo para excluir')):tr('Excluir livro')}</button>${b.cid?`<button class="lnk" style="display:block;margin:6px auto 0;color:var(--mute)" data-a="rep" data-k="book">${tr('Denunciar capa ou descrição')}</button>`:''}</div></div>`}
 // Antes de cadastrar: a edição já está no catálogo? (js/books/duplicates.js)
 // A mesma edição liga direto ao registro existente; parecidas viram sugestões, sem bloquear. Sem conexão, segue sem checar.
 const within=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),ms))]);
@@ -631,6 +639,8 @@ function coverFromUrl(u){u=(u||'').trim();if(!u)return;if(!/^https?:\/\//i.test(
 function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
 // Ícones clicáveis dentro de uma linha-botão (span role=button): Enter e espaço também ativam
 document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t.matches&&t.matches('span[role=button][data-a]')){e.preventDefault();e.stopPropagation();t.click()}});
+// Arrastar a janela para baixo fecha, como tocar fora dela (o clique no fundo .sh passa pelo mesmo caminho)
+enableSheetDrag(document,sh=>sh.click());
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=t.dataset.v;
   if((a==='close'||a==='close2')&&delBusy)return;
@@ -655,7 +665,11 @@ document.addEventListener('click',e=>{
   else if(a==='capp'){approveEdit(v);return}
   else if(a==='crej'){rejectEdit(v);return}
   else if(a==='share'){shareInvite();return}
-  else if(a==='bshare'){shareBook(byId(sheet));return}
+  else if(a==='bshare'){const x=byId(sheet);if(canStory())openStory(x);else shareBook(x);return}
+  else if(a==='ststyle'){if(story&&ST.STYLES.includes(v)){story.style=v;try{localStorage.setItem('xiloStory',v)}catch(x){}renderSheet();storyURL()}return}
+  else if(a==='stshare'){storyShare();return}
+  else if(a==='stlink'){shareBook(story&&byId(story.bid));return}
+  else if(a==='stback'){const id=story&&story.bid;closeStory();sheet=id&&byId(id)?id:null;render();return}
   else if(a==='cshare'){const st=v==='lpcat'?lpcat:lcat;shareBook(st.res&&st.res[+t.dataset.i]);return}
   else if(a==='scanqr'){startScan('qr');return}
   else if(a==='freq'){sendReq(t.dataset.uid);return}
@@ -915,7 +929,7 @@ function notifSheet(){const n=notifs(),nw=x=>x.t>nOpenSeen?'<i class="dot" aria-
   ${n.req.length?`<h3 style="margin-top:0">${tr('Pedidos de amizade')}</h3>${n.req.map(r=>`<div class="row"><button class="rl" data-a="iopen" data-uid="${r.from}">${av(r.fromPhoto,r.fromName,40)}<div class="m"><div class="bt">${esc(r.fromName)}</div><div class="ba">${tr('quer ser seu amigo')}${r.at?' · '+fdt(r.at):''}</div></div></button><button class="sb" data-a="fdec" data-id="${r.from}_${r.to}">${tr('Recusar')}</button><button class="sb pr" data-a="facc" data-uid="${r.from}">${tr('Aceitar')}</button></div>`).join('')}`:''}
   ${ev?`<h3${n.req.length?'':' style="margin-top:0"'}>${tr('Novidades')}</h3>${ev}`:''}
   ${n.req.length||ev?'':`<p class="empty">${tr('Nenhuma notificação por enquanto.')}</p>`}
-  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+  </div></div>`}
 async function loadSocial(){if(!user)return;loadEdits();const u=user.uid;try{
   const[a,b,c,f]=await Promise.all([getDocs(query(collection(db,'requests'),where('to','==',u))),getDocs(query(collection(db,'requests'),where('from','==',u))),getDocs(query(collection(db,'loans'),where('borrower','==',u))),getDocs(collection(db,'users',u,'friends'))]);
   social.inc=a.docs.map(d=>d.data());social.out=b.docs.map(d=>d.data());social.loans=c.docs.map(d=>d.data());// O nome gravado na amizade é o da época do pedido: usa o que já se sabe do perfil, para não piscar o nome antigo
@@ -1009,6 +1023,37 @@ function shareInvite(){const url=inviteURL();if(navigator.share)navigator.share(
 // Link de livro (?livro=cid): abre para quem recebe a mesma janela de adicionar um livro do catálogo.
 // A prévia do link é a do app (site estático: sem servidor para gerar a capa de cada livro).
 const SHARE_I='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/></svg>';
+// ---------- Compartilhar nos stories ----------
+// A imagem é desenhada aqui (js/story.js). Capas sem CORS (Google Livros) vêm pela function storyCover.
+let story=null;// {bid, style, urls:{estilo:objectURL}, blobs:{estilo:Blob}, imgP: a capa (uma busca só)}
+function openStory(b){if(!b)return;let st='classico';try{st=localStorage.getItem('xiloStory')||st}catch(e){}
+  story={bid:b.id,style:ST.STYLES.includes(st)?st:'classico',urls:{},blobs:{},imgP:null};sheet='story';render();storyURL()}
+function closeStory(){if(story)Object.values(story.urls).forEach(u=>URL.revokeObjectURL(u));story=null}
+const canShareFiles=()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File([''],'x.jpg',{type:'image/jpeg'})]}))}catch(e){return false}};
+// Stories só no celular: no computador (o Windows também compartilha arquivos) o botão envia o link do livro
+const canStory=()=>canShareFiles()&&matchMedia('(pointer:coarse)').matches;
+const imgLoad=(src,cors)=>new Promise(ok=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.referrerPolicy='no-referrer';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
+// Capa: a cópia no Storage (covers/{sha1}, feita pelo servidor) ou a própria capa com CORS, o que chegar primeiro;
+// sem nenhuma das duas, a function busca, guarda a cópia e devolve
+const blobImg=async b=>{const u=URL.createObjectURL(b);try{return await imgLoad(u)}finally{URL.revokeObjectURL(u)}};
+async function storyCover(u){if(!u)return null;
+  const fromCache=(async()=>{const{m,s}=await stg();const i=await blobImg(await m.getBlob(m.ref(s,await ST.coverKey(u))));if(!i)throw 0;return i})();
+  const direct=imgLoad(u,true).then(i=>{if(!i)throw 0;return i});
+  // sem CORS no bucket o getBlob não falha: o SDK insiste por até 2 min; depois de 3 s vai para a function
+  try{return await Promise.race([Promise.any([fromCache,direct]),new Promise((_,no)=>setTimeout(no,3000))])}catch(e){}
+  try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");const r=await m.httpsCallable(m.getFunctions(app,'us-central1'),'storyCover',{timeout:20000})({url:u});
+    return await imgLoad(`data:${r.data.type};base64,${r.data.data}`)}catch(e){console.warn('[capa]',e);return null}}
+async function storyURL(){const s=story;if(!s)return;const b=byId(s.bid),st=s.style;if(!b||s.urls[st])return;
+  try{const d=ST.storyData(b,{name:me?me.name:'',lang:LG,tr});await Promise.all(ST.FONTS.map(f=>document.fonts.load(f)));
+    s.imgP=s.imgP||storyCover(d.cover);const img=await s.imgP;
+    const cv=document.createElement('canvas');cv.width=ST.W;cv.height=ST.H;ST.drawStory(cv.getContext('2d'),st,d,img);
+    const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.92));if(!blob)throw new Error('imagem');if(story!==s)return;s.blobs[st]=blob;s.urls[st]=URL.createObjectURL(blob)}
+  catch(e){console.error(e);if(story===s)msg(tr('Não foi possível montar a imagem.'))}
+  if(story===s&&sheet==='story'&&s.style===st)renderSheet()}
+async function storyShare(){const s=story;if(!s||!s.blobs[s.style])return;const b=byId(s.bid),name=`xilo-${slug(b?b.title:'')||'livro'}.jpg`;
+  const file=new File([s.blobs[s.style]],name,{type:'image/jpeg'});
+  if(canShareFiles()){try{await navigator.share({files:[file]})}catch(e){if(e&&e.name!=='AbortError')msg(tr('Não foi possível compartilhar.'))}return}
+  const a=document.createElement('a');a.href=s.urls[s.style];a.download=name;document.body.append(a);a.click();a.remove()}
 function shareBook(b){if(!b||!b.cid)return;const url=location.origin+location.pathname+'?livro='+encodeURIComponent(b.cid),text=tr('{t}, de {a}',{t:b.title,a:b.author});
   if(navigator.share)navigator.share({title:b.title,text,url}).catch(()=>{});
   else navigator.clipboard.writeText(url).then(()=>msg(tr('Link copiado.'),1),()=>msg(url,1))}
@@ -1048,11 +1093,11 @@ function setSheet(){const row=(a,ic,t,x='',arrow=true,cls='')=>`<button class="m
   ${row('export',MI.dl,tr('Baixar meus dados'))}${row('logout',MI.out,tr('Sair'),'',false)}${row('delacct',MI.del,tr('Excluir minha conta'),'',false,' red')}
   <h3 class="sth">${tr('Sobre')}</h3>${link('novidades.html',MI.new,tr('Novidades'),VERSION)}${link('termos.html',MI.doc,tr('Termos de uso'))}${link('privacidade.html',MI.lock,tr('Privacidade'))}
   ${isAdmin?`<h3 class="sth">Admin</h3>${row('kwall',MI.ref,tr('Atualizar busca do catálogo'),'',false)}`:''}
-  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+  </div></div>`}
 function blockedSheet(){return`<div class="sh" data-a="close"><div><button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button><h2>${tr('Pessoas bloqueadas')}</h2>
   <p class="ba" style="margin:-4px 0 12px">${tr('Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.')}</p>
   ${blocked.length?blocked.map(p=>`<div class="row">${av(p.photo,p.name,40)}<div class="m"><div class="bt">${esc(p.name||tr('Pessoa'))}</div></div><button class="sb" data-a="unblk" data-uid="${p.uid}">${tr('Desbloquear')}</button></div>`).join(''):`<p class="empty">${tr('Você não bloqueou ninguém.')}</p>`}
-  <button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`}
+  </div></div>`}
 // Livro da biblioteca de um amigo: abre o formulário de novo livro já preenchido (só os dados da edição, nada da leitura dele).
 // Se eu já tenho o livro, abre o meu. Retorna true quando já desenhou a tela.
 function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===id);if(!fb)return true;
