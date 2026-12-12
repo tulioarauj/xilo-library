@@ -1,7 +1,7 @@
 // Versão do app (versionamento semântico). Mostrada em Perfil › Conta.
 // Ao lançar: atualize aqui e no package.json (um teste confere), escreva a versão em novidades.html,
 // crie a tag vX.Y.Z e use a mesma versão no app Android.
-export const VERSION = '1.5.3';
+export const VERSION = '1.6.0';
 
 /** Lê a versão de um version.js baixado do site (para o aviso de versão nova). */
 export const parseVersion = text => (/VERSION\s*=\s*'(\d+\.\d+\.\d+)'/.exec(String(text || '')) || [])[1] || null;

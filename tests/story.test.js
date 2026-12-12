@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bigCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
+import { coverUrlOk, fetchCover, MAX_BYTES } from '../functions/cover.js';
+
+const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+const len = s => s.length; // "largura" = número de letras
+
+test('quebra de linhas: cabe, quebra e corta com reticências', () => {
+  assert.deepEqual(wrapLines(len, 'Dom Casmurro', 20, 2), ['Dom Casmurro']);
+  assert.deepEqual(wrapLines(len, 'O Senhor dos Anéis', 10, 2), ['O Senhor', 'dos Anéis']);
+  const l = wrapLines(len, 'um livro com um título bem comprido para testar', 12, 2);
+  assert.equal(l.length, 2);
+  assert.ok(l[1].endsWith('…') && l.every(x => x.length <= 12), JSON.stringify(l));
+  assert.deepEqual(wrapLines(len, 'Supercalifragilístico', 8, 1), ['Superca…']);
+  assert.deepEqual(wrapLines(len, '', 10, 2), []);
+});
+
+test('capa grande da Open Library; as outras ficam como estão', () => {
+  assert.equal(bigCover('https://covers.openlibrary.org/b/id/647501-M.jpg'), 'https://covers.openlibrary.org/b/id/647501-L.jpg');
+  assert.equal(bigCover('https://covers.openlibrary.org/b/isbn/9788535911664-S.jpg'), 'https://covers.openlibrary.org/b/isbn/9788535911664-L.jpg');
+  const g = 'https://books.google.com/books/content?id=x&printsec=frontcover&img=1&zoom=1';
+  assert.equal(bigCover(g), g);
+  assert.equal(bigCover(undefined), '');
+});
+
+test('textos da imagem e a fita de cada status', () => {
+  const base = { title: 'Uzumaki', author: 'Junji Itō', rating: 4, fmts: ['p'], cover: '' };
+  const lido = storyData({ ...base, status: 'read', reads: [{ s: '2026-11-01', f: '2026-12-03' }] }, { name: 'Ana', lang: 'pt', tr });
+  assert.equal(lido.status, 'Lido em dezembro de 2026');
+  assert.equal(lido.who, 'Ana leu');
+  assert.equal(lido.kind, 'read');
+  assert.equal(lido.on, 'NO');
+  // Leitura antiga só com o ano, e releitura (vale a última terminada)
+  assert.equal(storyData({ ...base, status: 'read', reads: [{ s: '', f: '2019' }] }, { name: 'Ana', lang: 'pt', tr }).status, 'Lido em 2019');
+  assert.equal(storyData({ ...base, status: 'read', reads: [] }, { name: 'Ana', lang: 'pt', tr }).status, 'Lido');
+  const lendo = storyData({ ...base, status: 'reading', page: 120, pages: 471, reads: [{ s: '2026-12-01', f: '' }] }, { name: 'Ana', lang: 'pt', tr });
+  assert.equal(lendo.status, 'Lendo · página 120 de 471');
+  assert.equal(lendo.who, 'Ana está lendo');
+  assert.equal(lendo.kind, 'reading');
+  const quero = storyData({ ...base, status: 'want', reads: [] }, { name: 'Ana', lang: 'pt', tr });
+  assert.deepEqual([quero.status, quero.who, quero.kind], ['Quero ler', 'Ana quer ler', 'want']);
+  const abandonado = storyData({ ...base, status: 'dropped', reads: [{ s: '', f: '', x: '2026-02-01' }] }, { name: 'Ana', lang: 'pt', tr });
+  assert.deepEqual([abandonado.status, abandonado.who, abandonado.kind], ['Abandonado', 'Ana abandonou', '']);
+  // Sem nome: sem a linha de cima; status desconhecido: sem fita
+  assert.equal(storyData({ ...base, status: 'read' }, { name: '', lang: 'pt', tr }).who, '');
+  assert.equal(storyData({ ...base, status: 'x' }, { name: 'Ana', lang: 'pt', tr }).kind, '');
+  // Mês no idioma do app
+  assert.equal(storyData({ ...base, status: 'read', reads: [{ f: '2026-03-10' }] }, { name: 'Ana', lang: 'en', tr }).status, 'Lido em March 2026');
+});
+
+test('janela: quatro estilos, o escolhido marcado, link só quando pedido', () => {
+  const esc = s => String(s).replace(/[&<>"]/g, '');
+  const h = sheetHTML({ style: 'revista', url: 'blob:x', alt: 'Uzumaki', tr, canShare: true, esc, link: true });
+  assert.equal(STYLES.length, 4);
+  assert.equal((h.match(/data-a="ststyle"/g) || []).length, 4);
+  assert.match(h, /data-v="revista" role="radio" aria-checked="true"/);
+  assert.match(h, /data-a="stlink"/);
+  assert.match(h, /<img src="blob:x" alt="Uzumaki">/);
+  const w = sheetHTML({ style: 'card', url: '', alt: '', tr, canShare: false, esc, link: false });
+  assert.match(w, /Montando a imagem…/);
+  assert.match(w, /data-a="stshare" disabled>Baixar imagem/);
+  assert.doesNotMatch(w, /stlink/);
+});
+
+test('function de capas: só hosts de capa, por https', () => {
+  assert.ok(coverUrlOk('https://books.google.com/books/content?id=x&printsec=frontcover&img=1&zoom=1'));
+  assert.ok(coverUrlOk('http://books.google.com/books/content?id=x')); // a API do Google ainda manda http
+  assert.ok(coverUrlOk('https://covers.openlibrary.org/b/id/1-L.jpg'));
+  assert.ok(coverUrlOk('https://ia800603.us.archive.org/view_archive.php?x=1'));
+  assert.ok(coverUrlOk('https://lh3.googleusercontent.com/abc'));
+  for (const u of ['http://covers.openlibrary.org/b/id/1-L.jpg', 'https://exemplo.com/a.jpg', 'https://169.254.169.254/', 'https://metadata.google.internal/',
+    'https://books.google.com.evil.com/x', 'https://user:pw@books.google.com/x', 'https://books.google.com:8443/x', 'javascript:alert(1)', '', null])
+    assert.equal(coverUrlOk(u), false, String(u));
+});
+
+const res = (status, headers = {}, body = '') => ({
+  status, ok: status >= 200 && status < 300, headers: { get: k => headers[k.toLowerCase()] ?? null },
+  arrayBuffer: async () => new TextEncoder().encode(body).buffer,
+});
+
+test('function de capas: segue redirecionamento só para hosts da lista; só imagem', async () => {
+  const seen = [];
+  const ok = await fetchCover('http://books.google.com/books/content?id=x', async u => {
+    seen.push(u);
+    return u.includes('books.google.com') ? res(302, { location: 'https://books.googleusercontent.com/c?id=x' }) : res(200, { 'content-type': 'image/jpeg' }, 'JPEG');
+  });
+  assert.deepEqual(seen, ['https://books.google.com/books/content?id=x', 'https://books.googleusercontent.com/c?id=x']);
+  assert.deepEqual(ok, { type: 'image/jpeg', data: Buffer.from('JPEG').toString('base64') });
+  await assert.rejects(fetchCover('https://covers.openlibrary.org/b/id/1-L.jpg', async () => res(302, { location: 'https://exemplo.com/x.jpg' })), /host/);
+  await assert.rejects(fetchCover('https://covers.openlibrary.org/b/id/1-L.jpg', async () => res(200, { 'content-type': 'text/html' }, '<html>')), /tipo/);
+  await assert.rejects(fetchCover('https://covers.openlibrary.org/b/id/1-L.jpg', async () => res(200, { 'content-type': 'image/png', 'content-length': String(MAX_BYTES + 1) })), /grande/);
+  await assert.rejects(fetchCover('https://covers.openlibrary.org/b/id/1-L.jpg', async () => res(404)), /status 404/);
+  await assert.rejects(fetchCover('https://covers.openlibrary.org/b/id/1-L.jpg', async u => res(302, { location: u })), /redirecionamentos/);
+});

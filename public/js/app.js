@@ -10,6 +10,7 @@ import{createGoogleBooksProvider}from"./books/providers/googlebooks.js";
 import{createWikidataProvider}from"./books/providers/wikidata.js";
 import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETAIL_FIELDS,catRecord,cleanDetails,cleanDesc,missingInCatalog,realChanges,histEntry}from"./books/catalog.js";
 import{importSnapshot,sourceLabel}from"./books/normalizer.js";
+import*as ST from"./story.js";
 import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.js";
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
@@ -338,7 +339,9 @@ const sid=()=>'s'+Date.now()+Math.random().toString(36).slice(2,6);
 const ph=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))%360;return{bg:`linear-gradient(150deg,hsl(${h} 45% 38%),hsl(${(h+50)%360} 50% 24%))`,ch:(t[0]||'?').toUpperCase()}};
 // Marca-página na capa: amarelo (o do logo) para quem está lendo, verde para os lidos
 const RIBG=RIB.replace('#e9a93a','#2f9e6a').replace('#f7d27a','#9fe0bf');
-const rib=b=>b.status==='reading'||b.status==='read'?`<svg class="rib" viewBox="176 0 160 440" aria-hidden="true">${b.status==='read'?RIBG:RIB}</svg>`:'';
+// Fita do status na capa: azul = quero ler, amarela = lendo, verde = lido (abandonado fica sem)
+const RIBB=RIB.replace('#e9a93a','#3f7fd6').replace('#f7d27a','#9cc3f5');
+const rib=b=>{const r={want:RIBB,reading:RIB,read:RIBG}[b.status];return r?`<svg class="rib" viewBox="176 0 160 440" aria-hidden="true">${r}</svg>`:''};
 function cover(b,bd=''){bd=rib(b)+bd;const cu=safeU(b.cover);if(cu)return`<div class="cv"><img src="${cu}" alt="" referrerpolicy="no-referrer" data-t="${esc(b.title)}">${bd}</div>`;
   const p=ph(b.title);return`<div class="cv" style="background:${p.bg}">${esc(p.ch)}${bd}</div>`}
 const badges=b=>(b.status==='reading'?`<span class="bdg">${pct(b)}%</span>`:b.status==='read'?`<span class="bdg">✓ ${tr('Lido')}</span>`:b.status==='dropped'?`<span class="bdg">${tr('Abandonado')}</span>`:'')+(b.lent?`<span class="bdg lo">${tr('Emprestado')}</span>`:'');
@@ -527,7 +530,7 @@ function lpRows(){const L=S.lists.find(x=>x.id===lview);if(!L)return'';const q=n
   const B=S.books.filter(b=>!q||nz(b.title+' '+b.author).includes(q)),cat=catBlock(lpcat,'lpcat');
   return(cat?`<div style="font-size:12px;font-weight:700;color:var(--mute);margin:4px 0 8px">${tr('Na sua biblioteca')}</div>`:'')+(B.length?B.map(b=>{const on=hasBook(L,b.id);return`<button class="row" data-a="lpt" data-id="${b.id}" aria-pressed="${on}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div><span class="sb${on?' pr':''}" style="min-width:34px;text-align:center">${on?'✓':'+'}</span></button>`}).join(''):`<p class="${cat?'ba':'empty'}">${tr('Nada encontrado.')}</p>`)+cat}
 function drawSheet(){
-  const el=$('#sheet');if(!sheet){el.innerHTML='';return}
+  const el=$('#sheet');if(!sheet){if(story)closeStory();el.innerHTML='';return}
   if(sheet==='new'&&draft.cid&&!draft.full){const d=draft,meta=[d.pub,d.pyear||'',d.ed].filter(Boolean).map(esc).join(' · '),gn=gnames(d.gen);
     el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Adicionar livro')}</h2>
     <div class="row" style="align-items:flex-start;margin:0">${safeU(d.cover)?`<img src="${safeU(d.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title)}" style="width:60px;height:90px;object-fit:cover;border-radius:6px;flex:none">`:'<span class="cv" style="width:60px;height:90px;display:grid;place-items:center;background:var(--line);border-radius:6px;flex:none">▣</span>'}
@@ -578,10 +581,13 @@ function drawSheet(){
   if(sheet==='qr'){el.innerHTML=`<div class="sh" data-a="close"><div style="text-align:center"><h2>${tr('Meu QR code')}</h2><p class="ba">${tr('Mostre este código para um amigo escanear, ou envie o link.')}</p>
     <div style="background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px 0">${qrImg?`<img src="${qrImg}" alt="QR" style="width:220px;height:220px;image-rendering:pixelated;display:block">`:`<div style="width:220px;height:220px;display:grid;place-items:center;color:#68736d">${tr('Carregando…')}</div>`}</div>
     <p class="ba" style="word-break:break-all">${esc(inviteURL())}</p><button class="btn" data-a="share">${tr('Compartilhar convite')}</button><button class="btn ghost" data-a="close2">${tr('Fechar')}</button></div></div>`;return}
+  if(sheet==='story'){const b=story&&byId(story.bid);if(!b){closeStory();sheet=null;el.innerHTML='';return}
+    el.innerHTML=ST.sheetHTML({style:story.style,url:story.urls[story.style]||'',alt:tr('Imagem para os stories: {t}',{t:b.title}),tr,canShare:canShareFiles(),esc,link:!!b.cid});return}
+  if(story)closeStory();
   const b=byId(sheet);if(!b){sheet=null;el.innerHTML='';return}
   const lp=S.sessions.filter(x=>x.b===b.id).reduce((t,x)=>t+x.p,0);
   const sec=(k,title,hint,body)=>`<div class="sec"><button class="sum" data-a="sec" data-v="${k}" aria-expanded="${!!secOpen[k]}"><span>${title}</span><span class="ba">${secOpen[k]?'':hint}</span><i aria-hidden="true">›</i></button>${secOpen[k]?`<div class="secb">${body()}</div>`:''}</div>`;setTimeout(()=>{popUI=null});
-  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button>${b.cid?`<button class="hrt" style="color:var(--mute)" data-a="bshare" aria-label="${tr('Compartilhar livro')}">${SHARE_I}</button>`:''}<button class="hrt" style="font-size:20px;color:var(--mute)" data-a="edit" aria-label="${tr('Editar livro')}">✎</button></div>
+  el.innerHTML=`<div class="sh" data-a="close"><div><div class="row" style="border:0">${cover(b)}<div class="m"><h2 style="margin:0">${esc(b.title)}</h2><div class="ba">${esc(b.author)} · ${tr('{n} páginas',{n:b.pages})}</div></div><button class="hrt ${b.fav?'y':''}${popUI==='fav'?' pop':''}" data-a="fav" aria-pressed="${b.fav}" aria-label="${tr('Favorito')}">♥</button><button class="hrt" style="color:var(--mute)" data-a="bshare" aria-label="${tr('Compartilhar livro')}">${SHARE_I}</button><button class="hrt" style="font-size:20px;color:var(--mute)" data-a="edit" aria-label="${tr('Editar livro')}">✎</button></div>
   <label>${tr('Avaliação')}</label><div class="stars">${[1,2,3,4,5].map(i=>`<button data-a="rate" data-v="${i}" class="${i<=b.rating?'y':''}${popUI==='r'+i?' pop':''}" aria-label="${i}/5">★</button>`).join('')}</div>
   <label>${tr('Status')}</label><div class="seg">${[['want',tr('Quero ler')],['reading',tr(b.status==='read'?'Reler':'Lendo')],['read',tr('Lido')],['dropped',tr('Abandonado')]].map(s=>`<button data-a="st" data-v="${s[0]}" class="${b.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
   ${b.status==='reading'?`<label>${tr('Registrar leitura: estou na página')}</label><div style="display:flex;gap:8px"><input id="pg" type="number" min="0" max="${b.pages}" value="${pgDraft??b.page}" inputmode="numeric"><button class="btn" style="width:auto;margin:0;padding:0 18px" data-a="log">${tr('Salvar')}</button></div>
@@ -655,7 +661,11 @@ document.addEventListener('click',e=>{
   else if(a==='capp'){approveEdit(v);return}
   else if(a==='crej'){rejectEdit(v);return}
   else if(a==='share'){shareInvite();return}
-  else if(a==='bshare'){shareBook(byId(sheet));return}
+  else if(a==='bshare'){openStory(byId(sheet));return}
+  else if(a==='ststyle'){if(story&&ST.STYLES.includes(v)){story.style=v;try{localStorage.setItem('xiloStory',v)}catch(x){}renderSheet();storyURL()}return}
+  else if(a==='stshare'){storyShare();return}
+  else if(a==='stlink'){shareBook(story&&byId(story.bid));return}
+  else if(a==='stback'){const id=story&&story.bid;closeStory();sheet=id&&byId(id)?id:null;render();return}
   else if(a==='cshare'){const st=v==='lpcat'?lpcat:lcat;shareBook(st.res&&st.res[+t.dataset.i]);return}
   else if(a==='scanqr'){startScan('qr');return}
   else if(a==='freq'){sendReq(t.dataset.uid);return}
@@ -1009,6 +1019,28 @@ function shareInvite(){const url=inviteURL();if(navigator.share)navigator.share(
 // Link de livro (?livro=cid): abre para quem recebe a mesma janela de adicionar um livro do catálogo.
 // A prévia do link é a do app (site estático: sem servidor para gerar a capa de cada livro).
 const SHARE_I='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/></svg>';
+// ---------- Compartilhar nos stories ----------
+// A imagem é desenhada aqui (js/story.js). Capas sem CORS (Google Livros) vêm pela function storyCover.
+let story=null;// {bid, style, urls:{estilo:objectURL}, blobs:{estilo:Blob}, imgP: a capa (uma busca só)}
+function openStory(b){if(!b)return;let st='classico';try{st=localStorage.getItem('xiloStory')||st}catch(e){}
+  story={bid:b.id,style:ST.STYLES.includes(st)?st:'classico',urls:{},blobs:{},imgP:null};sheet='story';render();storyURL()}
+function closeStory(){if(story)Object.values(story.urls).forEach(u=>URL.revokeObjectURL(u));story=null}
+const canShareFiles=()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File([''],'x.png',{type:'image/png'})]}))}catch(e){return false}};
+const imgLoad=(src,cors)=>new Promise(ok=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.referrerPolicy='no-referrer';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
+async function storyCover(u){if(!u)return null;const i=await imgLoad(u,true);if(i)return i;
+  try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");const r=await m.httpsCallable(m.getFunctions(app,'us-central1'),'storyCover')({url:u});
+    return await imgLoad(`data:${r.data.type};base64,${r.data.data}`)}catch(e){console.warn('[capa]',e);return null}}
+async function storyURL(){const s=story;if(!s)return;const b=byId(s.bid),st=s.style;if(!b||s.urls[st])return;
+  try{const d=ST.storyData(b,{name:me?me.name:'',lang:LG,tr});await Promise.all(ST.FONTS.map(f=>document.fonts.load(f)));
+    s.imgP=s.imgP||storyCover(d.cover);const img=await s.imgP;
+    const cv=document.createElement('canvas');cv.width=ST.W;cv.height=ST.H;ST.drawStory(cv.getContext('2d'),st,d,img);
+    const blob=await new Promise(ok=>cv.toBlob(ok,'image/png'));if(!blob)throw new Error('imagem');if(story!==s)return;s.blobs[st]=blob;s.urls[st]=URL.createObjectURL(blob)}
+  catch(e){console.error(e);if(story===s)msg(tr('Não foi possível montar a imagem.'))}
+  if(story===s&&sheet==='story'&&s.style===st)renderSheet()}
+async function storyShare(){const s=story;if(!s||!s.blobs[s.style])return;const b=byId(s.bid),name=`xilo-${slug(b?b.title:'')||'livro'}.png`;
+  const file=new File([s.blobs[s.style]],name,{type:'image/png'});
+  if(canShareFiles()){try{await navigator.share({files:[file]})}catch(e){if(e&&e.name!=='AbortError')msg(tr('Não foi possível compartilhar.'))}return}
+  const a=document.createElement('a');a.href=s.urls[s.style];a.download=name;document.body.append(a);a.click();a.remove()}
 function shareBook(b){if(!b||!b.cid)return;const url=location.origin+location.pathname+'?livro='+encodeURIComponent(b.cid),text=tr('{t}, de {a}',{t:b.title,a:b.author});
   if(navigator.share)navigator.share({title:b.title,text,url}).catch(()=>{});
   else navigator.clipboard.writeText(url).then(()=>msg(tr('Link copiado.'),1),()=>msg(url,1))}
