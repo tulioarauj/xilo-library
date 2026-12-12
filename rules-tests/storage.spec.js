@@ -18,6 +18,17 @@ const st = (uid, verified = true) => env.authenticatedContext(uid, { email: `${u
 const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const put = (s, path, type = 'image/jpeg', data = jpg) => uploadBytes(ref(s, path), data, { contentType: type });
 
+describe('cópias das capas', () => {
+  test('quem está logado lê; ninguém grava pelo app', async () => {
+    await env.withSecurityRulesDisabled(c => uploadBytes(ref(c.storage(), 'covers/abc'), jpg, { contentType: 'image/jpeg' }));
+    await assertSucceeds(getBytes(ref(st('ana'), 'covers/abc')));
+    await assertFails(getBytes(ref(st('ana', false), 'covers/abc')));
+    await assertFails(getBytes(ref(env.unauthenticatedContext().storage(), 'covers/abc')));
+    await assertFails(put(st('ana'), 'covers/xyz'));
+    await assertFails(deleteObject(ref(st('ana'), 'covers/abc')));
+  });
+});
+
 describe('fotos de perfil', () => {
   test('só a própria pessoa envia, em JPEG de até 2 MB, no caminho fixo', async () => {
     await assertSucceeds(put(st('ana'), 'avatars/ana/foto.jpg'));

@@ -42,6 +42,12 @@ export function wrapLines(measure, text, maxW, max) {
 /** Capas da Open Library vêm na lista em tamanho médio; para o story, a grande. */
 export const bigCover = u => String(u || '').replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
 
+/** Caminho da cópia da capa no Storage (o servidor usa o mesmo: functions/cover.js). */
+export async function coverKey(u) {
+  const h = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(String(u)));
+  return 'covers/' + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** O que vai na imagem: textos prontos e o tipo da fita. */
 export function storyData(b, { name, lang, tr }) {
   const st = b.status || 'want', reads = Array.isArray(b.reads) ? b.reads : [];

@@ -4,6 +4,10 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    // Cópia das capas do catálogo para a imagem dos stories: covers/{sha1 do link}. Só o servidor grava.
+    match /covers/{file} {
+      allow get: if signedIn();
+    }
     match /avatars/{uid}/foto.jpg {
       allow get: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid

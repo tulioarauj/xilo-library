@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 // Capa para a imagem dos stories. O app desenha a imagem num canvas, e capas sem CORS (Google Livros)
 // "sujam" o canvas: o app não consegue exportar. Esta função busca a capa e devolve os bytes.
 // Só hosts de capa conhecidos (não vira um proxy aberto), só imagem e só até 3 MB.
@@ -7,6 +9,11 @@ const HOSTS = [
   /^upload\.wikimedia\.org$/, /^firebasestorage\.googleapis\.com$/,
 ];
 export const MAX_BYTES = 3 * 1024 * 1024;
+
+/** Mesmo que bigCover de public/js/story.js (um teste confere): capa grande da Open Library. */
+export const bigCover = u => String(u || '').replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
+/** Caminho da cópia no Storage: covers/{sha1 do link}. O app calcula o mesmo (coverKey em story.js). */
+export const coverPath = u => 'covers/' + createHash('sha1').update(String(u)).digest('hex');
 const TYPES = /^image\/(jpeg|png|webp|gif)$/;
 
 /** A URL pode ser buscada? (https, host da lista, sem usuário/senha nem porta) */

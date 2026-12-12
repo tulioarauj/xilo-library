@@ -1025,20 +1025,26 @@ let story=null;// {bid, style, urls:{estilo:objectURL}, blobs:{estilo:Blob}, img
 function openStory(b){if(!b)return;let st='classico';try{st=localStorage.getItem('xiloStory')||st}catch(e){}
   story={bid:b.id,style:ST.STYLES.includes(st)?st:'classico',urls:{},blobs:{},imgP:null};sheet='story';render();storyURL()}
 function closeStory(){if(story)Object.values(story.urls).forEach(u=>URL.revokeObjectURL(u));story=null}
-const canShareFiles=()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File([''],'x.png',{type:'image/png'})]}))}catch(e){return false}};
+const canShareFiles=()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File([''],'x.jpg',{type:'image/jpeg'})]}))}catch(e){return false}};
 const imgLoad=(src,cors)=>new Promise(ok=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.referrerPolicy='no-referrer';i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
-async function storyCover(u){if(!u)return null;const i=await imgLoad(u,true);if(i)return i;
+// Capa: a cópia no Storage (covers/{sha1}, feita pelo servidor) ou a própria capa com CORS, o que chegar primeiro;
+// sem nenhuma das duas, a function busca, guarda a cópia e devolve
+const blobImg=async b=>{const u=URL.createObjectURL(b);try{return await imgLoad(u)}finally{URL.revokeObjectURL(u)}};
+async function storyCover(u){if(!u)return null;
+  const fromCache=(async()=>{const{m,s}=await stg();const i=await blobImg(await m.getBlob(m.ref(s,await ST.coverKey(u))));if(!i)throw 0;return i})();
+  const direct=imgLoad(u,true).then(i=>{if(!i)throw 0;return i});
+  try{return await Promise.any([fromCache,direct])}catch(e){}
   try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");const r=await m.httpsCallable(m.getFunctions(app,'us-central1'),'storyCover')({url:u});
     return await imgLoad(`data:${r.data.type};base64,${r.data.data}`)}catch(e){console.warn('[capa]',e);return null}}
 async function storyURL(){const s=story;if(!s)return;const b=byId(s.bid),st=s.style;if(!b||s.urls[st])return;
   try{const d=ST.storyData(b,{name:me?me.name:'',lang:LG,tr});await Promise.all(ST.FONTS.map(f=>document.fonts.load(f)));
     s.imgP=s.imgP||storyCover(d.cover);const img=await s.imgP;
     const cv=document.createElement('canvas');cv.width=ST.W;cv.height=ST.H;ST.drawStory(cv.getContext('2d'),st,d,img);
-    const blob=await new Promise(ok=>cv.toBlob(ok,'image/png'));if(!blob)throw new Error('imagem');if(story!==s)return;s.blobs[st]=blob;s.urls[st]=URL.createObjectURL(blob)}
+    const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.92));if(!blob)throw new Error('imagem');if(story!==s)return;s.blobs[st]=blob;s.urls[st]=URL.createObjectURL(blob)}
   catch(e){console.error(e);if(story===s)msg(tr('Não foi possível montar a imagem.'))}
   if(story===s&&sheet==='story'&&s.style===st)renderSheet()}
-async function storyShare(){const s=story;if(!s||!s.blobs[s.style])return;const b=byId(s.bid),name=`xilo-${slug(b?b.title:'')||'livro'}.png`;
-  const file=new File([s.blobs[s.style]],name,{type:'image/png'});
+async function storyShare(){const s=story;if(!s||!s.blobs[s.style])return;const b=byId(s.bid),name=`xilo-${slug(b?b.title:'')||'livro'}.jpg`;
+  const file=new File([s.blobs[s.style]],name,{type:'image/jpeg'});
   if(canShareFiles()){try{await navigator.share({files:[file]})}catch(e){if(e&&e.name!=='AbortError')msg(tr('Não foi possível compartilhar.'))}return}
   const a=document.createElement('a');a.href=s.urls[s.style];a.download=name;document.body.append(a);a.click();a.remove()}
 function shareBook(b){if(!b||!b.cid)return;const url=location.origin+location.pathname+'?livro='+encodeURIComponent(b.cid),text=tr('{t}, de {a}',{t:b.title,a:b.author});
