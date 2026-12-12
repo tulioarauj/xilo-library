@@ -170,9 +170,9 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
   }catch(e){console.error(e);if(!quiet)msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
 // ---------- Seus dados (LGPD) ----------
 async function exportMine(){if(!user)return;try{
-  const[pr,lo,lb,bl,rp]=await Promise.all([getDoc(doc(db,'profiles',user.uid)),getDocs(query(collection(db,'loans'),where('owner','==',user.uid))),getDocs(query(collection(db,'loans'),where('borrower','==',user.uid))),getDocs(collection(db,'users',user.uid,'blocked')),getDocs(query(collection(db,'reports'),where('by','==',user.uid)))]);
+  const[pr,lo,lb,bl,rp,dv]=await Promise.all([getDoc(doc(db,'profiles',user.uid)),getDocs(query(collection(db,'loans'),where('owner','==',user.uid))),getDocs(query(collection(db,'loans'),where('borrower','==',user.uid))),getDocs(collection(db,'users',user.uid,'blocked')),getDocs(query(collection(db,'reports'),where('by','==',user.uid))),getDocs(collection(db,'users',user.uid,'devices'))]);
   const data=exportData({user,profile:pr.exists()?pr.data():null,links:myLinks,goal:S.goal,yg:S.yg,books:S.books,sessions:S.sessions,notes:S.notes,lists:S.lists,friends:S.friends,loans:[...lo.docs,...lb.docs].map(d=>d.data()),
-    blocked:bl.docs.map(d=>({uid:d.id,name:d.data().name||''})),reports:rp.docs.map(d=>d.data())});
+    blocked:bl.docs.map(d=>({uid:d.id,name:d.data().name||''})),reports:rp.docs.map(d=>d.data()),devices:dv.docs.map(d=>d.data())});
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`xilo-meus-dados-${today()}.json`;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);msg(tr('Seus dados foram baixados.'),1)}catch(e){fail(e)}}
 // Exclusão: confirma o login, anonimiza o catálogo, apaga o resto e por fim o login. Tudo pelo app (plano sem servidor).
@@ -195,7 +195,8 @@ async function deleteAccount(){if(!user||delBusy||!confirmOk(dconf))return;
     await run();
     step(tr('Apagando sua biblioteca…'));
     await dropAvatar(uid);
-    for(const c of ['books','sessions','notes','friends','lists','plists','shared','blocked'])for(const d of (await getDocs(collection(db,'users',uid,c))).docs)ops.push(w=>w.delete(d.ref));
+    if(pushOn())try{const m=await msgSdk();await m.deleteToken(m.getMessaging(app))}catch(e){}
+    for(const c of ['books','sessions','notes','friends','lists','plists','shared','blocked','devices','prefs'])for(const d of (await getDocs(collection(db,'users',uid,c))).docs)ops.push(w=>w.delete(d.ref));
     ops.push(w=>w.delete(doc(db,'users',uid)),w=>w.delete(doc(db,'profiles',uid)));
     await run();
     step(tr('Excluindo o login…'));
@@ -638,7 +639,7 @@ document.addEventListener('click',e=>{
   else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lsort','pbio','pnet','rtext','pnm'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
-  else if(a==='logout'){lg={mode:'',email:'',name:'',err:''};signOut(auth);return}
+  else if(a==='logout'){lg={mode:'',email:'',name:'',err:''};(pushOn()?disablePush().catch(e=>console.warn('[push]',e)):Promise.resolve()).then(()=>signOut(auth));return}
   else if(a==='lgmode'){lg.mode=v||'';lg.err=''}
   else if(a==='lgchk'){verifyCheck();return}
   else if(a==='lgsend'){if(auth.currentUser)sendEmailVerification(auth.currentUser).then(()=>msg(tr('E-mail reenviado.'),1)).catch(e=>msg(tr(authMsg(e.code))));return}
@@ -658,7 +659,8 @@ document.addEventListener('click',e=>{
   else if(a==='cshare'){const st=v==='lpcat'?lpcat:lcat;shareBook(st.res&&st.res[+t.dataset.i]);return}
   else if(a==='scanqr'){startScan('qr');return}
   else if(a==='freq'){sendReq(t.dataset.uid);return}
-  else if(a==='notif'){nOpenSeen=nseen||0;nseen=Date.now();try{localStorage.setItem('xiloSeen_'+user.uid,nseen)}catch(e){}setDoc(uref('prefs','notif'),{seen:nseen}).catch(console.error);sheet='notif'}
+  else if(a==='notif'){openNotif()}
+  else if(a==='push'){togglePush();return}
   else if(a==='nfopen'){sheet=null;tab='friends';lview=null;openFriend(t.dataset.uid);return}
   else if(a==='facc'){acceptReq(t.dataset.uid);return}
   else if(a==='fdec'){dropReq(t.dataset.id,1);return}
@@ -856,6 +858,40 @@ function navBadge(){const n=nCount(),pb=$('nav [data-v=friends] b');
     pb.parentNode.setAttribute('aria-label',NAVL.friends+(n?' · '+nLabel(n):''))}
   const bl=$('#bell');if(bl&&!sheet)bl.outerHTML=bellHTML();
   try{if(navigator.setAppBadge){if(n)navigator.setAppBadge(n);else navigator.clearAppBadge()}}catch(e){}}
+function openNotif(){nOpenSeen=nseen||0;nseen=Date.now();try{localStorage.setItem('xiloSeen_'+user.uid,nseen)}catch(e){}setDoc(uref('prefs','notif'),{seen:nseen}).catch(console.error);sheet='notif'}
+// ---------- Notificações push (Firebase Cloud Messaging) ----------
+// Por aparelho, só quando a pessoa liga em Configurações. O token fica em users/{uid}/devices/{id}; as Cloud Functions
+// (functions/) mandam o push quando chega pedido de amizade, amizade aceita, empréstimo ou correção no catálogo.
+// Um service worker só do push (push-sw.js, escopo /push/) mostra a notificação; o toque abre o sino (?notif=1).
+const VAPID='__VAPID__';
+const IOS_DEV=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const IS_STANDALONE=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushKey=()=>'xiloPush_'+(user?user.uid:'');
+const pushOn=()=>{try{return!!(user&&localStorage.getItem(pushKey()))}catch(e){return false}};
+function pushState(){if(IOS_DEV&&!IS_STANDALONE())return'install';
+  if(!VAPID||VAPID.startsWith('__')||!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))return'unsupported';
+  return pushOn()?'on':'off'}
+const msgSdk=()=>import("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js");
+function deviceLabel(){const ua=navigator.userAgent,os=/Android/.test(ua)?'Android':IOS_DEV?'iPhone/iPad':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'Aparelho',
+  br=/Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Navegador';return br+' · '+os}
+async function enablePush(){const perm=await Notification.requestPermission();
+  if(perm!=='granted'){msg(tr('As notificações estão bloqueadas para o Xilo. Libere nas configurações do navegador ou do celular e tente de novo.'));return}
+  const m=await msgSdk(),reg=await navigator.serviceWorker.register('/push-sw.js',{scope:'/push/'});
+  const token=await m.getToken(m.getMessaging(app),{vapidKey:VAPID,serviceWorkerRegistration:reg});
+  const id=crypto.randomUUID();await setDoc(doc(db,'users',user.uid,'devices',id),{token,label:deviceLabel(),at:Date.now()});
+  localStorage.setItem(pushKey(),id);msg(tr('Notificações ligadas neste aparelho.'),1)}
+async function disablePush(){const id=localStorage.getItem(pushKey());
+  try{const m=await msgSdk();await m.deleteToken(m.getMessaging(app))}catch(e){/* já não havia token */}
+  if(id)await deleteDoc(doc(db,'users',user.uid,'devices',id));localStorage.removeItem(pushKey())}
+let pushBusy=false;
+async function togglePush(){const st=pushState();if(pushBusy)return;
+  if(st==='install'){msg(tr('No iPhone, instale o app na tela de início (Compartilhar › Adicionar à Tela de Início) e abra por lá para ligar as notificações.'));return}
+  if(st==='unsupported'){msg(tr('Este navegador não recebe notificações.'));return}
+  if(!navigator.onLine){msg(tr('Sem conexão. Conecte-se para mudar as notificações.'));return}
+  pushBusy=true;renderSheet();
+  try{if(st==='on'){await disablePush();msg(tr('Notificações desligadas neste aparelho.'),1)}else await enablePush()}
+  catch(e){console.error('[push]',e);msg(tr('Não foi possível mudar as notificações. Tente de novo.'))}
+  finally{pushBusy=false;renderSheet()}}
 function notifUI(){navBadge();if(sheet==='notif')renderSheet()}
 function listenSocial(){stopSocial();if(!user)return;const u=user.uid,sk='xiloSeen_'+u;{const c=+localStorage.getItem(sk);if(c)nseen=c}const on=(q,f)=>{let n=0,un=null,t=0,live=true;const sub=()=>{un=onSnapshot(q,x=>{n=0;f(x);notifUI()},e=>{console.warn('[notificações]',e);if(live&&RETRY_CODES.has(e.code))t=setTimeout(()=>{if(live)sub()},RETRY_MS[Math.min(n++,RETRY_MS.length-1)])})};sub();nUnsub.push(()=>{live=false;clearTimeout(t);if(un)un()})};
   on(query(collection(db,'requests'),where('to','==',u)),x=>{social.inc=x.docs.map(d=>d.data())});
@@ -994,7 +1030,7 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}`}
 // Ícones do menu da conta (traço, 20px)
 const mi=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const MI={dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
+const MI={bell:mi('M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'),dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
   lock:mi('M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4'),out:mi('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 16l-4-4 4-4 M6 12h10'),del:mi('M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6'),
   edit:mi('M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4'),block:mi('M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M5.6 5.6l12.8 12.8'),ref:mi('M20 11a8 8 0 0 0-14.6-4.5L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14.6 4.5L20 16 M20 20v-4h-4'),
   gear:mi('M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z')};
@@ -1004,6 +1040,7 @@ function setSheet(){const row=(a,ic,t,x='',arrow=true,cls='')=>`<button class="m
   return`<div class="sh" data-a="close"><div><h2>${tr('Configurações')}</h2>
   <h3 class="sth">${tr('Perfil')}</h3>${row('pedit',MI.edit,tr('Editar perfil'))}${row('blist',MI.block,tr('Pessoas bloqueadas'),blocked.length?String(blocked.length):'')}
   <h3 class="sth">${tr('Conta')}</h3><p class="ba" style="margin:0 0 4px">${tr('Conectado como')} <b style="color:var(--ink)">${esc(user.email||'')}</b></p>
+  ${(()=>{const st=pushState();return row('push',MI.bell,tr('Notificações neste aparelho'),pushBusy?tr('Aguarde…'):tr({on:'Ligadas',off:'Desligadas',install:'Instale o app',unsupported:'Indisponível'}[st]),false)})()}
   ${row('export',MI.dl,tr('Baixar meus dados'))}${row('logout',MI.out,tr('Sair'),'',false)}${row('delacct',MI.del,tr('Excluir minha conta'),'',false,' red')}
   <h3 class="sth">${tr('Sobre')}</h3>${link('novidades.html',MI.new,tr('Novidades'),VERSION)}${link('termos.html',MI.doc,tr('Termos de uso'))}${link('privacidade.html',MI.lock,tr('Privacidade'))}
   ${isAdmin?`<h3 class="sth">Admin</h3>${row('kwall',MI.ref,tr('Atualizar busca do catálogo'),'',false)}`:''}
@@ -1074,6 +1111,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 render();
 // Link de convite (?add=uid): guardado até o login
 {const id=new URLSearchParams(location.search).get('add');if(id){sessionStorage.setItem('xiloAdd',id);history.replaceState(null,'',location.pathname)}}
+// Toque numa notificação push (?notif=1): abre o sino depois do login
+{const q=new URLSearchParams(location.search);if(q.get('notif')){sessionStorage.setItem('xiloNotif','1');q.delete('notif');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''))}}
 // Link de livro (?livro=cid): guardado até o login
 {const id=new URLSearchParams(location.search).get('livro');if(id&&id.length<=200&&!id.includes('/')){sessionStorage.setItem('xiloBook',id)}if(id!=null)history.replaceState(null,'',location.pathname)}
 if(sessionStorage.getItem('xiloBye')){sessionStorage.removeItem('xiloBye');setTimeout(()=>msg(tr('Sua conta foi excluída.'),1),300)}
@@ -1086,4 +1125,5 @@ let sessSeq=0;
 async function startSession(u){const mine=++sessSeq;if(u&&u.emailVerified){await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
   ready=true;tab='week';sheet=null;render();
   const inv=u&&u.emailVerified&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}
-  const bk=u&&u.emailVerified&&sessionStorage.getItem('xiloBook');if(bk){sessionStorage.removeItem('xiloBook');openShared(bk)}}
+  const bk=u&&u.emailVerified&&sessionStorage.getItem('xiloBook');if(bk){sessionStorage.removeItem('xiloBook');openShared(bk)}
+  if(u&&u.emailVerified&&sessionStorage.getItem('xiloNotif')){sessionStorage.removeItem('xiloNotif');openNotif();render()}}
