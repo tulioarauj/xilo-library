@@ -863,7 +863,7 @@ function openNotif(){nOpenSeen=nseen||0;nseen=Date.now();try{localStorage.setIte
 // Por aparelho, só quando a pessoa liga em Configurações. O token fica em users/{uid}/devices/{id}; as Cloud Functions
 // (functions/) mandam o push quando chega pedido de amizade, amizade aceita, empréstimo ou correção no catálogo.
 // Um service worker só do push (push-sw.js, escopo /push/) mostra a notificação; o toque abre o sino (?notif=1).
-const VAPID='__VAPID__';
+const VAPID='BAgFX51tMmnzEuMUlVWFk3PCgxrJP-eM-GhiTBe6OdkRsEV6u6295qAb13MlexFOfbFctdHd2UKNYIeWEOhZeIA';
 const IOS_DEV=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 const IS_STANDALONE=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const pushKey=()=>'xiloPush_'+(user?user.uid:'');
