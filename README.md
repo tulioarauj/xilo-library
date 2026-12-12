@@ -58,27 +58,31 @@ public/                 Site publicado no Firebase Hosting (só o que está aqui
   manifest.webmanifest  Manifesto do PWA
   js/account.js         Exportação e exclusão de conta
   js/safety.js          Denúncias e bloqueios
-  js/version.js         Versão do app
+  js/version.js         Versão do app (e o aviso de versão nova)
+  js/photo.js           Foto de perfil (link aceito, cópia da foto do Google)
   js/books/             Busca de livros, catálogo, ISBN, gêneros, listas e provedores externos
   *.png, *.svg, *.ico   Ícones e imagem de compartilhamento
 assets/                 Arte-fonte que não é publicada (ex.: og-image.svg)
 tests/                  Testes unitários (node --test)
+rules-tests/            Testes das regras do Firestore e do Storage (emuladores)
 tools/                  Script de povoamento do catálogo (tools/out/ fica fora do Git)
 firestore.rules         Regras de segurança do Firestore
+storage.rules           Regras de segurança do Storage (fotos de perfil)
 firestore.indexes.json  Índices do Firestore
-firebase.json           Configuração de Hosting e Firestore
+firebase.json           Configuração de Hosting (com os cabeçalhos de segurança), Firestore, Storage e emuladores
 ```
 
 ## Desenvolvimento
-Requisitos: Node.js 18 ou mais recente e, para servir e publicar, o [Firebase CLI](https://firebase.google.com/docs/cli) (`npm install -g firebase-tools`).
+Requisitos: Node.js 20 ou mais recente. O Firebase CLI vem nas dependências de desenvolvimento (`npx firebase ...`). Os testes das regras precisam de Java 21 ou mais recente, para os emuladores.
 
 | Comando | O que faz |
 |---|---|
-| `npm install` | Instala as dependências de desenvolvimento (só o `firebase-admin`, usado pelo script do catálogo) |
+| `npm install` | Instala as dependências de desenvolvimento (Firebase CLI, SDKs e o `firebase-admin` do script do catálogo) |
 | `npm test` | Roda os testes unitários |
+| `npm run test:rules` | Roda os testes das regras do Firestore e do Storage nos emuladores |
 | `npm run serve` | Serve `public/` em `http://localhost:5000` |
 | `npm run deploy` | Publica o site (Hosting) |
-| `npm run deploy:all` | Publica o site, as regras e os índices do Firestore |
+| `npm run deploy:all` | Publica o site, as regras do Firestore e do Storage e os índices |
 | `npm run seed -- <comando>` | Script do catálogo (veja [Povoar o catálogo](#povoar-o-catálogo-admin)) |
 
 Os testes também rodam no GitHub Actions a cada push em `main` e `dev` e em cada pull request (`.github/workflows/test.yml`).
@@ -88,7 +92,7 @@ Os testes também rodam no GitHub Actions a cada push em `main` e `dev` e em cad
 **Cache:** `index.html`, `public/css/` e `public/js/` vêm sempre da rede quando há conexão. Ao criar um arquivo novo nessas pastas, inclua-o na lista `SHELL` de `public/sw.js` para que funcione offline. Ícones e o manifesto ficam em cache: ao trocá-los, mude a versão `V` em `public/sw.js`.
 
 ## Configurar um projeto Firebase
-Só é preciso para criar um ambiente próprio. O plano gratuito (Spark) é suficiente.
+Só é preciso para criar um ambiente próprio. As fotos de perfil usam o Storage, que exige o plano Blaze; o resto funciona no plano gratuito (Spark).
 
 ### 1. Criar o projeto
 1. Acesse https://console.firebase.google.com e clique em **Adicionar projeto**. Pode desativar o Google Analytics.
@@ -103,6 +107,10 @@ Só é preciso para criar um ambiente próprio. O plano gratuito (Spark) é sufi
 1. **Build > Firestore Database > Criar banco de dados**.
 2. Escolha uma região (por exemplo `southamerica-east1`, São Paulo) e o **modo de produção**.
 3. Aba **Regras**: apague o conteúdo, cole o de `firestore.rules` e clique em **Publicar**. Sem isso ninguém consegue salvar. Com isso, cada pessoa só enxerga os próprios dados.
+
+### 3b. Ativar o Storage (fotos de perfil)
+1. **Build > Storage > Começar**, no modo de produção. Use a mesma região do Firestore ou uma próxima. A região não muda depois.
+2. As regras de `storage.rules` são publicadas pelo `firebase deploy`. O Storage exige o plano Blaze.
 
 ### 4. Colar a configuração no app
 1. **Configurações do projeto (engrenagem) > Seus apps > ícone web `</>`**. Dê um nome e registre o app (sem Hosting por enquanto).
@@ -152,6 +160,9 @@ A gravação usa uma chave de conta de serviço (Configurações do projeto > Co
 - Google Books: pelos termos de uso, as respostas ficam em cache só na memória e por 1 hora, e capas do Google são guardadas só como link.
 - Capas enviadas por foto são reduzidas e guardadas no próprio banco, e também vão para o catálogo compartilhado (ficam visíveis para todos). Capas do Open Library são só um link.
 - A exclusão de conta usa consultas em grupo nas subcoleções `history` e `imports` do catálogo, que precisam dos índices de `firestore.indexes.json`: publique com `firebase deploy` (ou `--only firestore`), e não só o hosting. Se a pessoa era admin, apague à mão o documento `admins/{uid}` no console.
+- **Fotos de perfil:** ficam no Storage, em `avatars/{uid}/foto.jpg`, um arquivo por pessoa. Quem entra pelo Google ganha uma cópia da foto do Google no primeiro acesso, feita pelo próprio navegador; depois disso a foto só muda em *Editar perfil*. O app recorta a foto quadrada, reduz para 512 px em JPEG (o que tira os dados de localização) e guarda o link com token no perfil. Excluir a conta apaga o arquivo.
+- **Cabeçalhos de segurança** (`firebase.json`): CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy (só a câmera, para o leitor de código de barras) e nosniff. Ao usar um serviço externo novo (API, CDN, fonte), inclua o domínio na CSP; senão o navegador bloqueia. Não use atributos `onclick`/`onerror` no HTML: a CSP bloqueia.
+- **Aviso de versão nova:** o app confere `js/version.js` ao abrir e quando volta para a tela; se a versão publicada for mais nova, oferece atualizar. Por isso, toda versão nova precisa subir o número em `js/version.js`.
 - Os dados são carregados ao entrar. Se editar em dois aparelhos ao mesmo tempo, recarregue a página para ver as mudanças.
 
 ## Licença

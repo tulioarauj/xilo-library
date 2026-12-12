@@ -144,3 +144,5 @@ nav b{position:relative}
 
 /* App, não site: sem zoom por toque duplo (o zoom de pinça é limitado no viewport do index.html) */
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.phrow{display:flex;align-items:center;gap:14px;margin:4px 0 14px}.phrow .av{font-size:28px}.phrow>div{flex:1;display:flex;flex-direction:column}
+.phbtn{display:block;text-align:center;margin-top:0;padding:10px;font-size:14px;cursor:pointer}.phbtn.ghost{margin-top:4px}

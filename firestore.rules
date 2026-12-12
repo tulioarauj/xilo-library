@@ -50,8 +50,11 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow get: if signedIn();
       allow list: if signedIn() && request.query.limit <= 10;
+      // photo: link https (cópia no Storage do app, avatars/{uid}/foto.jpg) ou vazio (sem foto)
       allow create, update: if signedIn() && me() == uid
-        && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 200));
+        && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 200))
+        && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 2000
+            && (request.resource.data.photo == '' || request.resource.data.photo.matches('^https://[^"\'<> ]*$'))));
       allow delete: if signedIn() && me() == uid;
     }
 

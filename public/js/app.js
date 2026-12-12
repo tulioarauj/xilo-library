@@ -16,6 +16,7 @@ import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}
 import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
 import{REASONS,REPORT_TEXT_MAX,reportDoc,reportId,notBlocked,reqKey,upsertReq,upsertFriend}from"./safety.js";
 import{VERSION,parseVersion,isNewer}from"./version.js";
+import{cleanPhoto,isGooglePhoto,googlePhotoLarge,avatarPath,withVersion}from"./photo.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
@@ -192,6 +193,7 @@ async function deleteAccount(){if(!user||delBusy||!confirmOk(dconf))return;
     for(const d of (await getDocs(collection(db,'users',uid,'friends'))).docs)ops.push(w=>w.delete(doc(db,'users',d.id,'friends',uid)));
     await run();
     step(tr('Apagando sua biblioteca…'));
+    await dropAvatar(uid);
     for(const c of ['books','sessions','notes','friends','lists','plists','shared','blocked'])for(const d of (await getDocs(collection(db,'users',uid,c))).docs)ops.push(w=>w.delete(d.ref));
     ops.push(w=>w.delete(doc(db,'users',uid)),w=>w.delete(doc(db,'profiles',uid)));
     await run();
@@ -564,6 +566,7 @@ function drawSheet(){
   if(sheet==='settings'){el.innerHTML=setSheet();return}
   if(sheet==='blocked'){el.innerHTML=blockedSheet();return}
   if(sheet==='prof'&&pdraft){const d=pdraft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar perfil')}</h2>
+    <div class="phrow">${av(me&&me.photo,d.name,72)}<div><label class="btn phbtn"><input type="file" data-a="phfile" accept="image/*" hidden>${tr(me&&me.photo?'Trocar foto':'Escolher foto')}</label>${me&&me.photo?`<button class="btn ghost phbtn" data-a="phrm">${tr('Remover foto')}</button>`:''}</div></div>
     <label for="pnm" style="margin-top:0">${tr('Nome')}</label><input id="pnm" data-a="pnm" maxlength="60" value="${esc(d.name)}" autocomplete="name">
     <label for="pbio">${tr('Bio')}</label><textarea id="pbio" data-a="pbio" maxlength="${BIO_MAX}" rows="3" placeholder="${tr('Ex.: Leio fantasia e clássicos. Clube do livro às quintas.')}">${esc(d.bio)}</textarea>
     <div class="ba" style="display:flex;justify-content:space-between;margin-top:6px"><span>${tr('Todo mundo no Xilo vê.')}</span><span id="pbioc">${d.bio.length}/${BIO_MAX}</span></div>
@@ -673,6 +676,7 @@ document.addEventListener('click',e=>{
   else if(a==='blist'){sheet='blocked'}
   else if(a==='pcancel'){sheet=pdraft&&pdraft.back||null;pdraft=null}
   else if(a==='psave'){saveProfile();return}
+  else if(a==='phrm'){removePhoto();return}
   else if(a==='fback'){fview=null;arm=null}
   else if(a==='flist'){if(fview){fview.list=v;scrollTo(0,0)}}
   else if(a==='flback'){if(fview)fview.list=null}
@@ -754,6 +758,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"],[data-a="esave"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='curl'){coverFromUrl(t.value);return}
+  if(t.dataset.a==='phfile'){const f=t.files[0];t.value='';pickPhoto(f);return}
   if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
   if(t.dataset.a==='lsort'){libSt=t.value;localStorage.setItem('xiloSt',libSt);const g=$('#lg');if(g)g.innerHTML=libGrid()}
   if(t.dataset.a==='note'){const b=byId(sheet);if(b){S.notes[b.id]=t.value;save()}}
@@ -770,8 +775,11 @@ const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new T
 const pdata=name=>({name,nameLower:nz(name),nw:nz(name).split(' ').filter(Boolean)});
 async function ensureProfile(){const r=doc(db,'profiles',user.uid),g=await getDoc(r),eh=await sha((user.email||'').trim().toLowerCase());
   const cur=g.exists()?g.data():null,name=(cur&&cur.name)||user.displayName||(user.email||'').split('@')[0]||'Leitor';
-  me={uid:user.uid,photo:user.photoURL||'',eh,...pdata(name)};
+  // A foto é do app (Storage); só um perfil novo começa com a do Google, que logo vira cópia (adoptGooglePhoto)
+  const photo=cur&&typeof cur.photo==='string'?cleanPhoto(cur.photo):cleanPhoto(user.photoURL);
+  me={uid:user.uid,photo,eh,...pdata(name)};
   if(!cur||cur.photo!==me.photo||cur.eh!==eh||cur.uid!==user.uid)await setDoc(r,me,{merge:true});
+  if(isGooglePhoto(me.photo))adoptGooglePhoto(me.photo);
   me.bio=normBio(cur&&cur.bio);
   try{const g2=await getDoc(linksRef(user.uid));myLinks=cleanLinks(g2.exists()?g2.data():{})}catch(e){console.error(e);myLinks={}}}
 // Redes do perfil: users/{uid}/shared/links, que só amigos leem (a bio fica no perfil público)
@@ -781,6 +789,30 @@ const netName=n=>n.name||tr('Outro link');
 function netsHTML(L){const h=NETS.map(n=>[n,linkHref(n.k,L&&L[n.k])]).filter(x=>x[1]);if(!h.length)return'';
   return`<div class="nets">${h.map(([n,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(netName(n))}" title="${esc(netName(n))}">${netIcon(n)}</a>`).join('')}</div>`}
 const bioHTML=b=>b?`<p class="bio">${esc(b)}</p>`:'';
+// ---------- Foto de perfil (Storage: avatars/{uid}/foto.jpg) ----------
+let stgMod=null,photoBusy=false;
+const stg=async()=>{if(!stgMod){const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js");stgMod={m,s:m.getStorage(app)}}return stgMod};
+/** Recorta quadrada e reduz para 512 px em JPEG (também tira os dados de localização da câmera). */
+async function squareJpeg(blob){const bmp=await createImageBitmap(blob),s=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');
+  c.width=c.height=Math.min(512,s);c.getContext('2d').drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,c.width,c.height);if(bmp.close)bmp.close();
+  return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.85))}
+async function putAvatar(blob){const{m,s}=await stg(),r=m.ref(s,avatarPath(user.uid));
+  await m.uploadBytes(r,await squareJpeg(blob),{contentType:'image/jpeg'});return withVersion(await m.getDownloadURL(r),Date.now())}
+async function setPhoto(photo){await setDoc(doc(db,'profiles',user.uid),{photo},{merge:true});if(me)me.photo=photo}
+async function dropAvatar(uid){try{const{m,s}=await stg();await m.deleteObject(m.ref(s,avatarPath(uid)))}catch(e){if(!e||e.code!=='storage/object-not-found')console.warn('[foto]',e)}}
+/** Foto ainda do Google: guarda uma cópia no Storage e passa a usar a cópia. Se a do Google não abrir, tenta no próximo acesso. */
+async function adoptGooglePhoto(url){if(photoBusy)return;photoBusy=true;try{
+    const r=await fetch(googlePhotoLarge(url),{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw new Error('HTTP '+r.status);
+    const b=await r.blob();if(!/^image\//.test(b.type))throw new Error('não é imagem');
+    if(!me||me.photo!==url)return;const photo=await putAvatar(b);if(me&&me.photo===url){await setPhoto(photo);render()}}
+  catch(e){console.warn('[foto do Google]',e)}finally{photoBusy=false}}
+async function pickPhoto(f){if(!user||!f)return;if(!/^image\//.test(f.type)){msg(tr('Escolha uma imagem.'));return}
+  if(!navigator.onLine){msg(tr('Para trocar a foto, precisa de internet.'));return}
+  if(photoBusy)return;photoBusy=true;msg(tr('Enviando foto…'),1);
+  try{await setPhoto(await putAvatar(f));msg(tr('Foto atualizada.'),1)}
+  catch(e){console.error('[foto]',e);msg(e&&e.name==='InvalidStateError'||String(e&&e.message).includes('decode')?tr('Não deu para abrir essa imagem. Tente uma foto em JPG ou PNG.'):tr('Não foi possível enviar. Verifique a conexão.'))}
+  finally{photoBusy=false;render()}}
+async function removePhoto(){if(!user||photoBusy)return;photoBusy=true;try{await setPhoto('');await dropAvatar(user.uid);msg(tr('Foto removida.'),1)}catch(e){fail(e)}finally{photoBusy=false;render()}}
 function editProfile(){pdraft={name:me&&me.name||'',bio:me&&me.bio||'',links:{...myLinks},back:sheet==='settings'?'settings':null};sheet='prof';render()}
 async function saveProfile(){if(!pdraft||!user)return;const L={},bad=[];
   for(const n of NETS){const v=normLink(n.k,pdraft.links[n.k]);if(v===null)bad.push(netName(n));else if(v)L[n.k]=v}
@@ -788,8 +820,10 @@ async function saveProfile(){if(!pdraft||!user)return;const L={},bad=[];
   const bio=normBio(pdraft.bio),name=String(pdraft.name||'').trim().slice(0,60);if(!name){msg(tr('Digite seu nome.'));return}
   const pd={bio,...(name!==me.name?pdata(name):{})};
   try{await Promise.all([setDoc(doc(db,'profiles',user.uid),pd,{merge:true}),setDoc(linksRef(user.uid),L)]);Object.assign(me,pd);myLinks=L;pdraft=null;sheet=null;msg(tr('Perfil salvo.'),1);render()}catch(e){fail(e)}}
-// Foto por cima da inicial: se a foto falhar (o link do Google expira), ela some e fica a inicial, sem ícone de imagem quebrada
-const av=(p,n,sz=44)=>`<span class="av" style="width:${sz}px;height:${sz}px;background:${ph(n||'?').bg}">${esc((n||'?')[0].toUpperCase())}${p?`<img src="${esc(p)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</span>`;
+// Foto por cima da inicial: se a foto falhar (link expirado), ela some e fica a inicial, sem ícone de imagem quebrada.
+// O "some" é um ouvinte só, no documento (a CSP não deixa atributos onerror no HTML).
+const av=(p,n,sz=44)=>`<span class="av" style="width:${sz}px;height:${sz}px;background:${ph(n||'?').bg}">${esc((n||'?')[0].toUpperCase())}${p?`<img src="${esc(p)}" alt="" referrerpolicy="no-referrer">`:''}</span>`;
+document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.parentElement&&t.parentElement.classList.contains('av'))t.remove()},true);
 const inviteURL=()=>location.origin+location.pathname+'?add='+user.uid;
 const fail=e=>{console.error(e);msg(tr('Não foi possível concluir. Tente de novo.'))};
 // Notificações sem servidor (enquanto o app está aberto): pedidos de amizade, pedidos aceitos, empréstimos para mim
