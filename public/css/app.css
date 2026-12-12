@@ -146,3 +146,14 @@ nav b{position:relative}
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .phrow{display:flex;align-items:center;gap:14px;margin:4px 0 14px}.phrow .av{font-size:28px}.phrow>div{flex:1;display:flex;flex-direction:column}
 .phbtn{display:block;text-align:center;margin-top:0;padding:10px;font-size:14px;cursor:pointer}.phbtn.ghost{margin-top:4px}
+/* Ajustar foto (js/cropper.js) */
+.crop{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.72);display:grid;place-items:center;padding:16px}
+.crop__box{background:var(--card);border-radius:22px;padding:20px;width:min(100%,380px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.crop__title{margin:0 0 4px;font-size:20px}.crop__hint{margin:0 0 14px;color:var(--mute);font-size:13px}
+.crop__frame{position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:14px;background:#111;touch-action:none;cursor:grab;user-select:none}
+.crop__frame:active{cursor:grabbing}.crop__frame:focus-visible{outline:3px solid var(--g);outline-offset:3px}
+.crop__frame img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+.crop__ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);outline:2px solid rgba(255,255,255,.85);outline-offset:-2px;pointer-events:none}
+.crop__zoom{display:flex;align-items:center;gap:12px;margin:16px 0 4px;font-size:14px;font-weight:600}.crop__zoom input{flex:1;accent-color:var(--g)}
+.crop__actions{display:flex;gap:8px;margin-top:14px}.crop__actions button{flex:1;border:0;border-radius:99px;padding:12px;font-weight:700}
+.crop__cancel{background:none;color:var(--mute)}.crop__use{background:var(--g);color:var(--on)}

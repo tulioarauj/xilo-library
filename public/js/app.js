@@ -17,6 +17,7 @@ import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js
 import{REASONS,REPORT_TEXT_MAX,reportDoc,reportId,notBlocked,reqKey,upsertReq,upsertFriend}from"./safety.js";
 import{VERSION,parseVersion,isNewer}from"./version.js";
 import{cleanPhoto,isGooglePhoto,googlePhotoLarge,avatarPath,withVersion}from"./photo.js";
+import{openCropper}from"./cropper.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
@@ -796,8 +797,9 @@ const stg=async()=>{if(!stgMod){const m=await import("https://www.gstatic.com/fi
 async function squareJpeg(blob){const bmp=await createImageBitmap(blob),s=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');
   c.width=c.height=Math.min(512,s);c.getContext('2d').drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,c.width,c.height);if(bmp.close)bmp.close();
   return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('toBlob')),'image/jpeg',.85))}
-async function putAvatar(blob){const{m,s}=await stg(),r=m.ref(s,avatarPath(user.uid));
-  await m.uploadBytes(r,await squareJpeg(blob),{contentType:'image/jpeg'});return withVersion(await m.getDownloadURL(r),Date.now())}
+// ready: já vem recortada do ajuste (JPEG quadrado); senão recorta pelo centro (cópia da foto do Google)
+async function putAvatar(blob,ready){const{m,s}=await stg(),r=m.ref(s,avatarPath(user.uid));
+  await m.uploadBytes(r,ready?blob:await squareJpeg(blob),{contentType:'image/jpeg'});return withVersion(await m.getDownloadURL(r),Date.now())}
 async function setPhoto(photo){await setDoc(doc(db,'profiles',user.uid),{photo},{merge:true});if(me)me.photo=photo}
 async function dropAvatar(uid){try{const{m,s}=await stg();await m.deleteObject(m.ref(s,avatarPath(uid)))}catch(e){if(!e||e.code!=='storage/object-not-found')console.warn('[foto]',e)}}
 /** Foto ainda do Google: guarda uma cópia no Storage e passa a usar a cópia. Se a do Google não abrir, tenta no próximo acesso. */
@@ -808,8 +810,13 @@ async function adoptGooglePhoto(url){if(photoBusy)return;photoBusy=true;try{
   catch(e){console.warn('[foto do Google]',e)}finally{photoBusy=false}}
 async function pickPhoto(f){if(!user||!f)return;if(!/^image\//.test(f.type)){msg(tr('Escolha uma imagem.'));return}
   if(!navigator.onLine){msg(tr('Para trocar a foto, precisa de internet.'));return}
-  if(photoBusy)return;photoBusy=true;msg(tr('Enviando foto…'),1);
-  try{await setPhoto(await putAvatar(f));msg(tr('Foto atualizada.'),1)}
+  if(photoBusy)return;
+  // Ajustar: a pessoa posiciona e dá zoom na foto dentro do círculo
+  let cut;try{cut=await openCropper(f,{labels:{title:tr('Ajustar foto'),hint:tr('Arraste para posicionar. Use o zoom para aproximar.'),zoom:tr('Zoom'),cancel:tr('Cancelar'),use:tr('Usar foto'),frame:tr('Foto: use as setas para mover e + ou - para o zoom')}})}
+  catch(e){msg(tr('Não deu para abrir essa imagem. Tente uma foto em JPG ou PNG.'));return}
+  if(!cut)return;
+  photoBusy=true;msg(tr('Enviando foto…'),1);
+  try{await setPhoto(await putAvatar(cut,true));msg(tr('Foto atualizada.'),1)}
   catch(e){console.error('[foto]',e);msg(e&&e.name==='InvalidStateError'||String(e&&e.message).includes('decode')?tr('Não deu para abrir essa imagem. Tente uma foto em JPG ou PNG.'):tr('Não foi possível enviar. Verifique a conexão.'))}
   finally{photoBusy=false;render()}}
 async function removePhoto(){if(!user||photoBusy)return;photoBusy=true;try{await setPhoto('');await dropAvatar(user.uid);msg(tr('Foto removida.'),1)}catch(e){fail(e)}finally{photoBusy=false;render()}}

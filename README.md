@@ -60,6 +60,7 @@ public/                 Site publicado no Firebase Hosting (só o que está aqui
   js/safety.js          Denúncias e bloqueios
   js/version.js         Versão do app (e o aviso de versão nova)
   js/photo.js           Foto de perfil (link aceito, cópia da foto do Google)
+  js/cropper.js         Ajustar a foto no círculo (arrastar e zoom)
   js/books/             Busca de livros, catálogo, ISBN, gêneros, listas e provedores externos
   *.png, *.svg, *.ico   Ícones e imagem de compartilhamento
 assets/                 Arte-fonte que não é publicada (ex.: og-image.svg)
