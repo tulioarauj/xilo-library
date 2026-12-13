@@ -1,6 +1,6 @@
 # Xilo Lib na Google Play
 
-Textos da ficha da loja e respostas dos formulários do Play Console, conferidos com o que o app faz (versão 1.1.2). Ao mudar o que o app coleta ou envia, atualize o Data safety aqui e no Play Console.
+Textos da ficha da loja e respostas dos formulários do Play Console, conferidos com o que o app faz (versão 1.7.0). Ao mudar o que o app coleta ou envia, atualize o Data safety aqui e no Play Console.
 
 - Pacote: `app.web.xilo_library` (app Android TWA, gerado no PWABuilder)
 - Imagens: ícone `public/icon-maskable-512.png` (quadrado, sem cantos: a Play arredonda) e feature graphic `assets/play/feature-graphic.png` (fonte: `feature-graphic.html`)
@@ -39,7 +39,8 @@ O Xilo Lib é o seu diário de leitura: acompanhe o que está lendo, monte a sua
 • Adicione amigos por nome, e-mail, QR code ou link de convite.
 • Veja a biblioteca e as listas dos amigos e adicione os livros deles à sua.
 • Registre empréstimos e saiba quem está com cada livro.
-• Compartilhe um livro com um link.
+• Compartilhe um livro com um link ou nos stories do Instagram, com quatro estilos de imagem.
+• Receba notificações de pedidos de amizade, amizades aceitas e empréstimos.
 • Monte seu perfil com bio e links para Instagram, TikTok, X, YouTube, Skoob e Goodreads.
 
 🌎 CATÁLOGO COMPARTILHADO
@@ -60,7 +61,7 @@ Disponível em português, inglês e espanhol.
 **Site:** `https://xilo-library.web.app`
 **Política de privacidade:** `https://xilo-library.web.app/privacidade.html`
 
-**Screenshots** (pelo menos 2; recomendado 4 a 8, em pé, do celular): Início (meta da semana), Biblioteca, ficha de um livro, Progresso, Perfil com amigos. Use uma conta com livros e capas; evite mostrar e-mails de outras pessoas.
+**Screenshots** (pelo menos 2; recomendado 4 a 8, em pé, do celular): Início (meta da semana), Biblioteca, ficha de um livro, Progresso, Perfil com amigos, a imagem dos stories. Use uma conta com livros e capas; evite mostrar e-mails de outras pessoas.
 
 ## Conteúdo do app (Política do app)
 
@@ -107,13 +108,16 @@ Todos: coletados (não compartilhados com terceiros), não processados só tempo
 | Informações pessoais | Nome | Obrigatório | Funcionalidade, Gerenciamento da conta | Perfil, busca de amigos |
 | Informações pessoais | Endereço de e-mail | Obrigatório | Gerenciamento da conta | Login; no perfil público fica só um hash, para a busca exata |
 | Informações pessoais | IDs do usuário | Obrigatório | Funcionalidade, Gerenciamento da conta | ID da conta (Firebase) |
-| Fotos e vídeos | Fotos | Opcional | Funcionalidade | Foto de capa enviada ao cadastrar ou editar um livro |
+| Fotos e vídeos | Fotos | Opcional | Funcionalidade | Foto de perfil (guardada no Firebase Storage) e foto de capa enviada ao cadastrar ou editar um livro |
+| Dispositivo ou outros IDs | Dispositivo ou outros IDs | Opcional | Funcionalidade | Token de push do aparelho (Firebase Cloud Messaging), só quando a pessoa liga as notificações, com o nome do sistema (Android, iPhone…) |
 | Atividade no app | Interações com o app | Obrigatório | Funcionalidade | Status, páginas, sessões de leitura, metas, empréstimos |
 | Atividade no app | Outro conteúdo gerado pelo usuário | Opcional | Funcionalidade | Notas, estrelas, listas, bio, redes, livros do catálogo, denúncias |
 
-Não coletados: localização, contatos, mensagens, dados financeiros, saúde, áudio, arquivos, calendário, identificadores do dispositivo, histórico de navegação.
+Não coletados: localização, contatos, mensagens, dados financeiros, saúde, áudio, arquivos, calendário, histórico de navegação.
 
 Observações:
 - A câmera (código de barras e QR code) é lida no próprio aparelho; as imagens não são enviadas.
-- A foto do perfil é a da conta Google (um link), não um envio do usuário.
+- A foto do perfil fica no Firebase Storage (`avatars/{uid}/foto.jpg`): quem entra pelo Google ganha uma cópia da foto do Google no primeiro acesso, e a pessoa pode trocar ou remover a foto no perfil.
+- **Notificações push:** o token do aparelho fica em `users/{uid}/devices` e as Cloud Functions mandam o aviso pelo Firebase Cloud Messaging (Google, como provedor do serviço, o que a Play não conta como compartilhamento). Ao desligar as notificações ou excluir a conta, o token é apagado.
+- **Stories:** a imagem é desenhada no próprio aparelho. A function `storyCover` recebe só o link da capa do livro, sem dados da pessoa. A imagem só sai do aparelho quando a pessoa escolhe compartilhar pelo menu do sistema ou baixar, o que é ação do usuário e não conta como compartilhamento.
 - **Buscas de livros:** o texto buscado ou o ISBN vai direto do aparelho para Open Library, BrasilAPI, Wikidata e Google Books, sem nome, e-mail nem ID. Pela definição da Play, dados enviados por ação do usuário que ele espera que sejam enviados (uma busca) não contam como compartilhamento; por isso não estão declarados como compartilhados. Se preferir ser mais conservador, declare "Atividade no app › Histórico de pesquisa no app" como compartilhado, para Funcionalidade do app.
