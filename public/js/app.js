@@ -1285,15 +1285,16 @@ function viewFriend(){const f=fview,B=f.books;
 const netUI=()=>{const o=$('#off');o.textContent=tr('Sem conexão. Suas mudanças serão enviadas quando voltar.');o.hidden=navigator.onLine};
 addEventListener('online',netUI);addEventListener('offline',netUI);netUI();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
-// Aviso de versão nova. O app instalado quase nunca recarrega (a pessoa sai e volta), então continuaria na versão antiga.
+// Aviso de versão nova (faixa no topo, como no GagSplit). O app instalado quase nunca recarrega (a pessoa sai e volta), então continuaria na versão antiga.
 // Ao abrir e sempre que o app volta para a tela (no máximo a cada 10 min), confere a versão publicada; se for mais nova,
 // oferece atualizar. "×" esconde até a próxima versão nesta sessão.
 {const KEY='xiloUpd';let last=0,shown=false;
   const show=v=>{if(shown||sessionStorage.getItem(KEY)===v)return;shown=true;const d=document.createElement('div');d.id='upd';d.setAttribute('role','status');
-    d.innerHTML=`<img src="icon-192.png" alt=""><div class="m"><b>${tr('Tem versão nova do Xilo Lib')}</b><div>${tr('Atualize para ver as novidades.')} <a href="novidades.html" target="_blank" rel="noopener">${tr('O que mudou')}</a><br><button class="go">${tr('Atualizar')}</button></div></div><button class="x" aria-label="${tr('Agora não')}">×</button>`;
+    d.innerHTML=`<div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>${tr('Tem versão nova do Xilo Lib.')} <a href="novidades.html" target="_blank" rel="noopener">${tr('O que mudou')}</a></span><button class="go">${tr('Atualizar')}</button><button class="x" aria-label="${tr('Agora não')}">×</button></div>`;
     d.querySelector('.x').onclick=()=>{d.remove();shown=false;try{sessionStorage.setItem(KEY,v)}catch(e){}};
     d.querySelector('.go').onclick=()=>location.reload();
-    document.body.appendChild(d)};
+    // No topo, antes da página (fora de #app, que é redesenhado a cada mudança)
+    document.body.insertBefore(d,$('#app'))};
   const check=async()=>{if(!navigator.onLine||Date.now()-last<10*60e3)return;last=Date.now();
     try{const r=await fetch('js/version.js?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=parseVersion(await r.text());if(v&&isNewer(v,VERSION))show(v)}catch(e){}};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
