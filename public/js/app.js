@@ -157,6 +157,7 @@ async function amzFill(){if(!user)return;const k='xiloAmz_'+user.uid;let tried;t
   for(const b of L){if(!user||deleting)return;const u=await amzCover(b.isbn);tried.add(b.id);if(u&&!b.cover&&byId(b.id)===b){b.cover=u;ch=true;if(b.cid&&isAdmin)await proposeCat(b,{cover:u},true)}}
   localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 // Ao abrir: liga livros antigos ao catálogo; uma vez por dia, traz as correções aprovadas para as cópias
+// (o servidor já atualiza as cópias quando o catálogo muda, functions/catalogSync.js; isto cobre o que ele não alcançou)
 async function syncCat(){if(!user)return;
   for(const b of S.books.filter(b=>!b.cid).slice(0,30))await linkFill(b);
   const k='xiloCat_'+user.uid;if(Date.now()-(+localStorage.getItem(k)||0)<864e5)return;
@@ -1167,21 +1168,11 @@ function repSheet(){const r=rep,ok=!!reportDoc({by:user.uid,kind:r.kind,target:r
   <button class="btn" style="background:#c0392b" data-a="rsend"${ok&&!r.busy?'':' disabled'}>${tr(r.busy?'Enviando…':'Enviar denúncia')}</button><button class="btn ghost" data-a="rcancel"${r.busy?' disabled':''}>${tr('Cancelar')}</button></div></div>`}
 // Rodapé do perfil de outra pessoa: denunciar e bloquear (bloquear pede um segundo toque)
 const safetyHTML=f=>`<div style="display:flex;justify-content:center;gap:22px;margin-top:14px"><button class="lnk" style="margin:0;color:var(--mute)" data-a="rep" data-k="user" data-uid="${f.uid}">${tr('Denunciar')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="blk" data-uid="${f.uid}">${tr(arm==='bl'?'Toque de novo para bloquear':'Bloquear')}</button></div>`;
-// Perfil de amigo: os dados do livro (título, autor, capa, páginas, detalhes, gêneros) vêm do catálogo, que é a versão
-// de todos; da cópia da pessoa ficam só os dela (status, nota, progresso, leituras). O que faltar no catálogo fica o da cópia.
-// Só na tela: só a própria pessoa grava na biblioteca dela, e a cópia dela se atualiza quando ela abre o app.
-async function catView(L){const need=L.filter(b=>b.cid);let ch=false;
-  for(let i=0;i<need.length;i+=30){const part=need.slice(i,i+30),ids=[...new Set(part.map(b=>b.cid))];
-    try{const g=await getDocs(query(collection(db,'catalog'),where(documentId(),'in',ids))),m=new Map(g.docs.map(d=>[d.id,d.data()]));
-      for(const b of part){const c=m.get(b.cid);if(!c)continue;
-        for(const f of CF){const x=f==='cover'?safeU(c.cover):c[f];if(x&&(Array.isArray(x)?x.length:true)&&JSON.stringify(b[f])!==JSON.stringify(x)){b[f]=x;ch=true}}
-        if(b.page>b.pages||b.status==='read')b.page=b.pages}}catch(e){console.warn('[catálogo]',e)}}
-  return ch}
 async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)return;fview={...f,books:null};arm=null;render();
   // Bio (perfil público) e redes (só amigos) chegam à parte, sem segurar a biblioteca
   Promise.all([getDoc(doc(db,'profiles',uid)).catch(()=>null),getDoc(linksRef(uid)).catch(e=>{console.warn('[redes]',e);return null})]).then(([p,l])=>{if(!fview||fview.uid!==uid)return;
     fview.bio=normBio(p&&p.exists()&&p.data().bio);fview.links=cleanLinks(l&&l.exists()?l.data():{});render()});
-  try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render();catView(fview.books).then(ch=>{if(ch&&fview&&fview.uid===uid)render()})}}catch(e){fail(e);if(fview)fview.books=[];render()}}
+  try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render()}}catch(e){fail(e);if(fview)fview.books=[];render()}}
 // Empréstimo: o dono registra; para amigos grava também loans/{dono}_{livro}, que o amigo consegue ler
 const loanRef=b=>doc(db,'loans',user.uid+'_'+b.id);
 function lendTo(b,who){b.lent=true;b.lentTo=who;b.lentAt=today();lendOther=null;save();
