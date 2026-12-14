@@ -1167,11 +1167,18 @@ function repSheet(){const r=rep,ok=!!reportDoc({by:user.uid,kind:r.kind,target:r
   <button class="btn" style="background:#c0392b" data-a="rsend"${ok&&!r.busy?'':' disabled'}>${tr(r.busy?'Enviando…':'Enviar denúncia')}</button><button class="btn ghost" data-a="rcancel"${r.busy?' disabled':''}>${tr('Cancelar')}</button></div></div>`}
 // Rodapé do perfil de outra pessoa: denunciar e bloquear (bloquear pede um segundo toque)
 const safetyHTML=f=>`<div style="display:flex;justify-content:center;gap:22px;margin-top:14px"><button class="lnk" style="margin:0;color:var(--mute)" data-a="rep" data-k="user" data-uid="${f.uid}">${tr('Denunciar')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="blk" data-uid="${f.uid}">${tr(arm==='bl'?'Toque de novo para bloquear':'Bloquear')}</button></div>`;
+// Cópia de outra pessoa sem capa (o catálogo ganhou capa depois e ela ainda não abriu o app): mostra a do catálogo, só na tela.
+// Só a própria pessoa grava na biblioteca dela; a cópia dela recebe a capa quando ela abrir o app.
+async function catCovers(L){const need=L.filter(b=>b.cid&&!safeU(b.cover));let ch=false;
+  for(let i=0;i<need.length;i+=30){const part=need.slice(i,i+30),ids=[...new Set(part.map(b=>b.cid))];
+    try{const g=await getDocs(query(collection(db,'catalog'),where(documentId(),'in',ids))),m=new Map(g.docs.map(d=>[d.id,safeU(d.data().cover)]));
+      for(const b of part){const u=m.get(b.cid);if(u){b.cover=u;ch=true}}}catch(e){console.warn('[capas]',e)}}
+  return ch}
 async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)return;fview={...f,books:null};arm=null;render();
   // Bio (perfil público) e redes (só amigos) chegam à parte, sem segurar a biblioteca
   Promise.all([getDoc(doc(db,'profiles',uid)).catch(()=>null),getDoc(linksRef(uid)).catch(e=>{console.warn('[redes]',e);return null})]).then(([p,l])=>{if(!fview||fview.uid!==uid)return;
     fview.bio=normBio(p&&p.exists()&&p.data().bio);fview.links=cleanLinks(l&&l.exists()?l.data():{});render()});
-  try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render()}}catch(e){fail(e);if(fview)fview.books=[];render()}}
+  try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render();catCovers(fview.books).then(ch=>{if(ch&&fview&&fview.uid===uid)render()})}}catch(e){fail(e);if(fview)fview.books=[];render()}}
 // Empréstimo: o dono registra; para amigos grava também loans/{dono}_{livro}, que o amigo consegue ler
 const loanRef=b=>doc(db,'loans',user.uid+'_'+b.id);
 function lendTo(b,who){b.lent=true;b.lentTo=who;b.lentAt=today();lendOther=null;save();
