@@ -62,7 +62,7 @@ async function loadAll(){
   let mig=false;for(const b of S.books)if('note' in b){if(b.note&&!S.notes[b.id])S.notes[b.id]=b.note;delete b.note;mig=true}if(mig)save();
   try{await ensureProfile()}catch(e){console.error(e)}
   try{isAdmin=(await getDoc(doc(db,'admins',user.uid))).exists()}catch(e){}
-  syncCat();loadEdits();kwOwn()}
+  syncCat().then(amzFill);loadEdits();kwOwn()}
 const saveFail=e=>{console.error(e);synced={b:{},s:{},u:'',n:{},l:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))};
 function save(){chain=chain.then(async()=>{if(!user||deleting)return;try{
   const ops=[],ids=new Set(S.books.map(b=>String(b.id)));
@@ -143,6 +143,16 @@ async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=
       // Se a gravação falhar (sem permissão, por exemplo), a cópia volta a ficar sem ligação e tenta de novo ao abrir o app
       w.commit().catch(e=>{console.error('[catálogo] não foi possível criar',k,e);if(b.cid===k){delete b.cid;delete b.cv;save()}});b.cid=k;b.cv=1}
     save()}catch(e){console.error(e)}}
+// Capa pela Amazon a partir do ISBN: o endereço da imagem traz o ISBN-10 (só existe para ISBN 978).
+// Quando não há capa, a Amazon devolve um gif de 1 pixel: só vale a imagem com largura de verdade. Fica como link.
+const amzCover=isbn=>{const i10=isbn13to10(isbn||'');if(!i10)return Promise.resolve('');const u=`https://m.media-amazon.com/images/P/${i10}.01.LZZZZZZZ.jpg`;
+  return within(new Promise(ok=>{const im=new Image();im.referrerPolicy='no-referrer';im.onload=()=>ok(im.naturalWidth>1?u:'');im.onerror=()=>ok('');im.src=u}),10000,'')};
+// Ao abrir: livros com ISBN e sem capa tentam a capa da Amazon (30 por vez; cada livro tenta uma vez por aparelho).
+// A capa vai para a cópia da pessoa; para o catálogo, quando é admin (os outros registros, o admin completa em "Catálogo sem capa").
+async function amzFill(){if(!user)return;const k='xiloAmz_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
+  const L=S.books.filter(b=>b.isbn&&!b.cover&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
+  for(const b of L){if(!user||deleting)return;const u=await amzCover(b.isbn);tried.add(b.id);if(u&&!b.cover&&byId(b.id)===b){b.cover=u;ch=true;if(b.cid&&isAdmin)await proposeCat(b,{cover:u},true)}}
+  localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 // Ao abrir: liga livros antigos ao catálogo; uma vez por dia, traz as correções aprovadas para as cópias
 async function syncCat(){if(!user)return;
   for(const b of S.books.filter(b=>!b.cid).slice(0,30))await linkFill(b);
@@ -181,7 +191,8 @@ async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add
       if(e&&byId(b.id)===b&&!b.cid){const s0=(e.from&&e.from.title)||e.source;
         if(!b.cover&&safeU(e.cover))b.cover=safeU(e.cover);if(!b.pages&&e.pages>0){b.pages=e.pages;if(b.status==='read')b.page=b.pages}
         const det=cleanDetails({sub:e.subtitle,pub:e.publisher,pyear:e.year,lang:e.language,ed:''});for(const k of DETAIL_FIELDS)if(!b[k]&&det[k])b[k]=det[k];
-        x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}}
+        x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}
+    if(!b.cover&&byId(b.id)===b&&!b.cid){const u=await amzCover(b.isbn);if(u&&!b.cover)b.cover=u}}
   if(byId(b.id)===b)await linkCat(b,b.isbn||'',x)}catch(e){console.error(e)}finally{linking.delete(b.id)}}
 // ---------- Admin: catálogo sem capa ----------
 // Lista os registros do catálogo sem capa. "Buscar nas fontes" tenta de novo, pelo ISBN, as fontes externas (um por vez).
@@ -203,7 +214,7 @@ async function setCatCover(id,url,kind){const ref=doc(db,'catalog',id),g=await g
 const ncvDrop=id=>{if(ncv&&ncv.list)ncv.list=ncv.list.filter(x=>x.id!==id)};
 async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=ncv.list.filter(x=>x.isbn);ncv.run={i:0,n:L.length,ok:0};renderSheet();
   for(const x of L){if(!ncv||sheet!=='nocov'||!user)break;
-    try{const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null),u=e&&safeU(e.cover);
+    try{const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null),u=(e&&safeU(e.cover))||await amzCover(x.isbn);
       if(u&&await setCatCover(x.id,u,'complement')){ncv.run.ok++;ncvDrop(x.id)}}catch(e){console.error('[capa]',x.id,e)}
     if(ncv&&ncv.run){ncv.run.i++;if(sheet==='nocov')renderSheet()}}
   if(ncv&&ncv.run){const{ok,n}=ncv.run;ncv.run=null;if(sheet==='nocov')renderSheet();msg(tr('Capas encontradas: {a} de {b}.',{a:ok,b:n}),1)}}
