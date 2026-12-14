@@ -131,9 +131,12 @@ const safeU=u=>/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u||'')?u:'';
 // Registro novo: grava a fonte (src), o retrato da importação (imports) e a criação no histórico (history), juntos.
 // x: { desc, src: {p,k,id}, imp: {sources, data} }
 const meName=()=>me?me.name:'';
+// Registro do catálogo de um ISBN: o de id "i"+ISBN ou um registro antigo (id por título e autor) que ganhou o ISBN depois
+async function catByIsbn(isbn){if(!isbn)return null;const g=await getDoc(doc(db,'catalog','i'+isbn));if(g.exists())return g;
+  const q=await getDocs(query(collection(db,'catalog'),where('isbn','==',isbn),limit(1)));return q.docs[0]||null}
 async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=validIsbn13(isbn);
   try{const keys=[editionKey({title:b.title,author:b.author,isbn13:isbn,pub:b.pub,year:b.pyear,ed:b.ed})];let hit=null;
-    for(const k of keys){const g=await getDoc(doc(db,'catalog',k));if(g.exists()){hit=[k,g.data()];break}}
+    const g=isbn?await catByIsbn(isbn):await getDoc(doc(db,'catalog',keys[0]));if(g&&g.exists())hit=[g.id,g.data()];
     if(hit){const[k,c]=hit;for(const f of CF)if(!b[f]&&c[f])b[f]=f==='cover'?safeU(c[f]):c[f];b.cid=k;b.cv=c.v;
       const add=missingInCatalog(c,{...b,desc:cleanDesc(x.desc)},[...CF,'desc']);if(Object.keys(add).length)proposeCat(b,add,true)}
     else{const k=keys[0],ref=doc(db,'catalog',k),w=writeBatch(db);
@@ -186,7 +189,7 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
 // O que a pessoa já tem nunca é trocado. A capa externa fica como link.
 const linking=new Set();
 async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add(b.id);try{let x={};
-  if(b.isbn&&!b.cover){let inCat=false;try{inCat=(await getDoc(doc(db,'catalog','i'+b.isbn))).exists()}catch(e){}
+  if(b.isbn&&!b.cover){let inCat=false;try{inCat=!!(await catByIsbn(b.isbn))}catch(e){}
     if(!inCat){const e=await within(books.byIsbn(b.isbn).catch(()=>null),12000,null);
       if(e&&byId(b.id)===b&&!b.cid){const s0=(e.from&&e.from.title)||e.source;
         if(!b.cover&&safeU(e.cover))b.cover=safeU(e.cover);if(!b.pages&&e.pages>0){b.pages=e.pages;if(b.status==='read')b.page=b.pages}
@@ -194,6 +197,14 @@ async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add
         x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}
     if(!b.cover&&byId(b.id)===b&&!b.cid){const u=await amzCover(b.isbn);if(u&&!b.cover)b.cover=u}}
   if(byId(b.id)===b)await linkCat(b,b.isbn||'',x)}catch(e){console.error(e)}finally{linking.delete(b.id)}}
+// Livro sem ISBN que ganha um ao editar: um registro só por edição. Se já existe outro registro com esse ISBN, o livro passa
+// para ele; senão o próprio registro do livro ganha o ISBN (com as outras mudanças da edição), e a capa que faltar vem pelo ISBN.
+async function addIsbn(b,isbn,ch){b.isbn=isbn;let g=null;try{g=await catByIsbn(isbn)}catch(e){console.error(e)}
+  if(!b.cid||(g&&g.id!==b.cid)){if(b.cid){delete b.cid;delete b.cv}await linkFill(b)}
+  else{const add={...ch,isbn,isbn10:isbn13to10(isbn)};
+    if(!b.cover){const e=await within(books.byIsbn(isbn).catch(()=>null),12000,null),u=(e&&safeU(e.cover))||await amzCover(isbn);if(u&&!b.cover){b.cover=u;add.cover=u}}
+    await proposeCat(b,add,true)}
+  save();if(!sheet||sheet===b.id)render()}
 // ---------- Admin: catálogo sem capa ----------
 // Lista os registros do catálogo sem capa. "Buscar nas fontes" tenta de novo, pelo ISBN, as fontes externas (um por vez).
 // Para o resto, os links abrem a busca no Skoob (pelo Google: o Skoob não tem busca por link) e na Amazon; a pessoa
@@ -377,7 +388,7 @@ function editsHTML(){if(!cedits.length)return'';
   return`<h3>${tr('Correções no catálogo')} · ${cedits.length}</h3>`+cedits.map(e=>`<div class="card" style="margin-bottom:10px"><div class="bt">${esc(e.title)}</div><div class="ba">${tr('sugerida por {n}',{n:esc(e.byName||'?')})}</div>${Object.keys(e.changes||{}).filter(k=>FLN[k]).map(k=>k==='cover'?`<div class="ba" style="margin-top:10px"><b>${tr('Capa')}</b></div><div style="display:flex;gap:10px;align-items:center;margin-top:4px">${thumb(e.old&&e.old.cover)}<span>→</span>${thumb(e.changes.cover)}</div>`:`<div class="ba" style="margin-top:10px"><b>${tr(FLN[k])}</b>: <s>${esc((k==='gen'?gnames((e.old||{})[k]):String((e.old||{})[k]??'')).slice(0,200))}</s> → ${esc((k==='gen'?gnames(e.changes[k]):String(e.changes[k]??'')).slice(0,400))}</div>`).join('')}<div class="two"><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="crej" data-v="${esc(e.id)}">${tr('Recusar')}</button><button class="btn" data-a="capp" data-v="${esc(e.id)}">${tr('Aprovar')}</button></div></div>`).join('')}
 // Busca no catálogo: ISBN exato, ou título/autor por palavras
 const catRes=d=>{const c=d.data();return{title:c.title,author:c.author,pages:c.pages,cover:safeU(c.cover),cid:d.id,v:c.v,isbn:c.isbn||'',sub:c.sub||'',pub:c.pub||'',publisher:c.pub||'',year:c.pyear||0,pyear:c.pyear||0,lang:c.lang||'',ed:c.ed||'',gen:cleanGenres(c.gen)}};
-async function catSearch(q,isb){try{if(isb){const g=await getDoc(doc(db,'catalog','i'+isb));return g.exists()?[catRes(g)]:[]}
+async function catSearch(q,isb){try{if(isb){const g=await catByIsbn(isb);return g?[catRes(g)]:[]}
   const n=nz(q);if(n.length<3)return[];const col=collection(db,'catalog'),toks=queryTokens(q),k=kwQueryToken(toks);
   // Começo do título (registros antigos, sem kw) + qualquer palavra do título ou do autor (kw); toda palavra digitada precisa bater.
   // Uma consulta que falhe não esconde o resultado da outra.
@@ -853,12 +864,11 @@ document.addEventListener('click',e=>{
   else if(a==='edit'){const b=byId(sheet);if(!b)return;draft={editId:b.id,title:b.title,author:b.author,pages:String(b.pages),cover:b.cover||'',sub:b.sub||'',pub:b.pub||'',pyear:b.pyear||'',lang:b.lang||'',ed:b.ed||'',gen:[...(b.gen||[])],isbn:b.isbn||'',desc:null};secOpen.det=false;loadDesc(b);sheet='edit';arm=null}
   else if(a==='ecv')draft.cover='';
   else if(a==='ecancel')sheet=draft.editId;
-  // Livro sem ISBN que ganha um: deixa o registro antigo do catálogo (sem ISBN) e liga à edição pelo ISBN, buscando capa e detalhes
   else if(a==='esave'){const b=byId(draft.editId);if(!b)return;const pg=Math.max(1,Math.round(+draft.pages)||b.pages);
     const raw=b.isbn?'':String(draft.isbn||'').trim(),ni=raw?validIsbn13(raw):'';if(raw&&!ni){msg(tr('Confira o ISBN: ele não é válido.'));return}
     const old=Object.fromEntries(CF.map(k=>[k,b[k]]));Object.assign(b,{title:draft.title.trim()||b.title,author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,...cleanDetails(draft)});{const g=cleanGenres(draft.gen);if(g.length)b.gen=g;else delete b.gen}const ch=realChanges(old,Object.fromEntries(CF.map(k=>[k,b[k]])));
-    if(draft.desc!=null&&cleanDesc(draft.desc)!==cleanDesc(draft.desc0))ch.desc=cleanDesc(draft.desc);if(ni){b.isbn=ni;delete b.cid;delete b.cv}else if(b.cid&&Object.keys(ch).length)proposeCat(b,ch);
-    if(b.page>pg||b.status==='read')b.page=pg;save();if(ni)linkFill(b).then(()=>{save();render()});
+    if(draft.desc!=null&&cleanDesc(draft.desc)!==cleanDesc(draft.desc0))ch.desc=cleanDesc(draft.desc);if(!ni&&b.cid&&Object.keys(ch).length)proposeCat(b,ch);
+    if(b.page>pg||b.status==='read')b.page=pg;save();if(ni)addIsbn(b,ni,ch);
     if(b.lentTo&&b.lentTo.uid)setDoc(loanRef(b),{title:b.title,author:b.author,cover:b.cover||''},{merge:true}).catch(fail);
     sheet=b.id;buzz(12)}
   else if(a==='plan'){const b=byId(sheet);if(!b)return;if(planY(b)===+v)delete b.plan;else b.plan=+v;save()}
