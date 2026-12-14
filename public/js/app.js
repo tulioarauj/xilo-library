@@ -683,7 +683,7 @@ function drawSheet0(){
     ${d.cover?`<button class="lnk" style="margin-top:8px" data-a="ecv">${tr('Remover capa')}</button>`:''}
     <label>${tr('Título')}</label><input data-f="title" value="${esc(d.title)}"><label>${tr('Autor')}</label><input data-f="author" value="${esc(d.author)}">
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
-    ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:false,desc:d.desc!=null}))}
+    ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!(byId(d.editId)||{}).isbn,desc:d.desc!=null}))}
     ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='notif'){el.innerHTML=notifSheet();return}
   if(sheet==='rep'&&rep){el.innerHTML=repSheet();return}
@@ -838,10 +838,12 @@ document.addEventListener('click',e=>{
   else if(a==='edit'){const b=byId(sheet);if(!b)return;draft={editId:b.id,title:b.title,author:b.author,pages:String(b.pages),cover:b.cover||'',sub:b.sub||'',pub:b.pub||'',pyear:b.pyear||'',lang:b.lang||'',ed:b.ed||'',gen:[...(b.gen||[])],isbn:b.isbn||'',desc:null};secOpen.det=false;loadDesc(b);sheet='edit';arm=null}
   else if(a==='ecv')draft.cover='';
   else if(a==='ecancel')sheet=draft.editId;
+  // Livro sem ISBN que ganha um: deixa o registro antigo do catálogo (sem ISBN) e liga à edição pelo ISBN, buscando capa e detalhes
   else if(a==='esave'){const b=byId(draft.editId);if(!b)return;const pg=Math.max(1,Math.round(+draft.pages)||b.pages);
+    const raw=b.isbn?'':String(draft.isbn||'').trim(),ni=raw?validIsbn13(raw):'';if(raw&&!ni){msg(tr('Confira o ISBN: ele não é válido.'));return}
     const old=Object.fromEntries(CF.map(k=>[k,b[k]]));Object.assign(b,{title:draft.title.trim()||b.title,author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,...cleanDetails(draft)});{const g=cleanGenres(draft.gen);if(g.length)b.gen=g;else delete b.gen}const ch=realChanges(old,Object.fromEntries(CF.map(k=>[k,b[k]])));
-    if(draft.desc!=null&&cleanDesc(draft.desc)!==cleanDesc(draft.desc0))ch.desc=cleanDesc(draft.desc);if(b.cid&&Object.keys(ch).length)proposeCat(b,ch);
-    if(b.page>pg||b.status==='read')b.page=pg;save();
+    if(draft.desc!=null&&cleanDesc(draft.desc)!==cleanDesc(draft.desc0))ch.desc=cleanDesc(draft.desc);if(ni){b.isbn=ni;delete b.cid;delete b.cv}else if(b.cid&&Object.keys(ch).length)proposeCat(b,ch);
+    if(b.page>pg||b.status==='read')b.page=pg;save();if(ni)linkFill(b).then(()=>{save();render()});
     if(b.lentTo&&b.lentTo.uid)setDoc(loanRef(b),{title:b.title,author:b.author,cover:b.cover||''},{merge:true}).catch(fail);
     sheet=b.id;buzz(12)}
   else if(a==='plan'){const b=byId(sheet);if(!b)return;if(planY(b)===+v)delete b.plan;else b.plan=+v;save()}
