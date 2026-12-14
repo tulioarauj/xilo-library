@@ -62,7 +62,7 @@ async function loadAll(){
   let mig=false;for(const b of S.books)if('note' in b){if(b.note&&!S.notes[b.id])S.notes[b.id]=b.note;delete b.note;mig=true}if(mig)save();
   try{await ensureProfile()}catch(e){console.error(e)}
   try{isAdmin=(await getDoc(doc(db,'admins',user.uid))).exists()}catch(e){}
-  syncCat();loadEdits();kwOwn()}
+  syncCat().then(amzFill);loadEdits();kwOwn()}
 const saveFail=e=>{console.error(e);synced={b:{},s:{},u:'',n:{},l:{}};msg(tr('Não foi possível salvar. Verifique a conexão.'))};
 function save(){chain=chain.then(async()=>{if(!user||deleting)return;try{
   const ops=[],ids=new Set(S.books.map(b=>String(b.id)));
@@ -131,9 +131,12 @@ const safeU=u=>/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u||'')?u:'';
 // Registro novo: grava a fonte (src), o retrato da importação (imports) e a criação no histórico (history), juntos.
 // x: { desc, src: {p,k,id}, imp: {sources, data} }
 const meName=()=>me?me.name:'';
+// Registro do catálogo de um ISBN: o de id "i"+ISBN ou um registro antigo (id por título e autor) que ganhou o ISBN depois
+async function catByIsbn(isbn){if(!isbn)return null;const g=await getDoc(doc(db,'catalog','i'+isbn));if(g.exists())return g;
+  const q=await getDocs(query(collection(db,'catalog'),where('isbn','==',isbn),limit(1)));return q.docs[0]||null}
 async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=validIsbn13(isbn);
   try{const keys=[editionKey({title:b.title,author:b.author,isbn13:isbn,pub:b.pub,year:b.pyear,ed:b.ed})];let hit=null;
-    for(const k of keys){const g=await getDoc(doc(db,'catalog',k));if(g.exists()){hit=[k,g.data()];break}}
+    const g=isbn?await catByIsbn(isbn):await getDoc(doc(db,'catalog',keys[0]));if(g&&g.exists())hit=[g.id,g.data()];
     if(hit){const[k,c]=hit;for(const f of CF)if(!b[f]&&c[f])b[f]=f==='cover'?safeU(c[f]):c[f];b.cid=k;b.cv=c.v;
       const add=missingInCatalog(c,{...b,desc:cleanDesc(x.desc)},[...CF,'desc']);if(Object.keys(add).length)proposeCat(b,add,true)}
     else{const k=keys[0],ref=doc(db,'catalog',k),w=writeBatch(db);
@@ -143,6 +146,16 @@ async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=
       // Se a gravação falhar (sem permissão, por exemplo), a cópia volta a ficar sem ligação e tenta de novo ao abrir o app
       w.commit().catch(e=>{console.error('[catálogo] não foi possível criar',k,e);if(b.cid===k){delete b.cid;delete b.cv;save()}});b.cid=k;b.cv=1}
     save()}catch(e){console.error(e)}}
+// Capa pela Amazon a partir do ISBN: o endereço da imagem traz o ISBN-10 (só existe para ISBN 978).
+// Quando não há capa, a Amazon devolve um gif de 1 pixel: só vale a imagem com largura de verdade. Fica como link.
+const amzCover=isbn=>{const i10=isbn13to10(isbn||'');if(!i10)return Promise.resolve('');const u=`https://m.media-amazon.com/images/P/${i10}.01.LZZZZZZZ.jpg`;
+  return within(new Promise(ok=>{const im=new Image();im.referrerPolicy='no-referrer';im.onload=()=>ok(im.naturalWidth>1?u:'');im.onerror=()=>ok('');im.src=u}),10000,'')};
+// Ao abrir: livros com ISBN e sem capa tentam a capa da Amazon (30 por vez; cada livro tenta uma vez por aparelho).
+// A capa vai para a cópia da pessoa; para o catálogo, quando é admin (os outros registros, o admin completa em "Catálogo sem capa").
+async function amzFill(){if(!user)return;const k='xiloAmz_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
+  const L=S.books.filter(b=>b.isbn&&!b.cover&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
+  for(const b of L){if(!user||deleting)return;const u=await amzCover(b.isbn);tried.add(b.id);if(u&&!b.cover&&byId(b.id)===b){b.cover=u;ch=true;if(b.cid&&isAdmin)await proposeCat(b,{cover:u},true)}}
+  localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 // Ao abrir: liga livros antigos ao catálogo; uma vez por dia, traz as correções aprovadas para as cópias
 async function syncCat(){if(!user)return;
   for(const b of S.books.filter(b=>!b.cid).slice(0,30))await linkFill(b);
@@ -176,13 +189,66 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
 // O que a pessoa já tem nunca é trocado. A capa externa fica como link.
 const linking=new Set();
 async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add(b.id);try{let x={};
-  if(b.isbn&&!b.cover){let inCat=false;try{inCat=(await getDoc(doc(db,'catalog','i'+b.isbn))).exists()}catch(e){}
+  if(b.isbn&&!b.cover){let inCat=false;try{inCat=!!(await catByIsbn(b.isbn))}catch(e){}
     if(!inCat){const e=await within(books.byIsbn(b.isbn).catch(()=>null),12000,null);
       if(e&&byId(b.id)===b&&!b.cid){const s0=(e.from&&e.from.title)||e.source;
         if(!b.cover&&safeU(e.cover))b.cover=safeU(e.cover);if(!b.pages&&e.pages>0){b.pages=e.pages;if(b.status==='read')b.page=b.pages}
         const det=cleanDetails({sub:e.subtitle,pub:e.publisher,pyear:e.year,lang:e.language,ed:''});for(const k of DETAIL_FIELDS)if(!b[k]&&det[k])b[k]=det[k];
-        x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}}
+        x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}
+    if(!b.cover&&byId(b.id)===b&&!b.cid){const u=await amzCover(b.isbn);if(u&&!b.cover)b.cover=u}}
   if(byId(b.id)===b)await linkCat(b,b.isbn||'',x)}catch(e){console.error(e)}finally{linking.delete(b.id)}}
+// Livro sem ISBN que ganha um ao editar: um registro só por edição. Se já existe outro registro com esse ISBN, o livro passa
+// para ele; senão o próprio registro do livro ganha o ISBN (com as outras mudanças da edição), e a capa que faltar vem pelo ISBN.
+async function addIsbn(b,isbn,ch){b.isbn=isbn;let g=null;try{g=await catByIsbn(isbn)}catch(e){console.error(e)}
+  if(!b.cid||(g&&g.id!==b.cid)){if(b.cid){delete b.cid;delete b.cv}await linkFill(b)}
+  else{const add={...ch,isbn,isbn10:isbn13to10(isbn)};
+    if(!b.cover){const e=await within(books.byIsbn(isbn).catch(()=>null),12000,null),u=(e&&safeU(e.cover))||await amzCover(isbn);if(u&&!b.cover){b.cover=u;add.cover=u}}
+    await proposeCat(b,add,true)}
+  save();if(!sheet||sheet===b.id)render()}
+// ---------- Admin: catálogo sem capa ----------
+// Lista os registros do catálogo sem capa. "Buscar nas fontes" tenta de novo, pelo ISBN, as fontes externas (um por vez).
+// Para o resto, os links abrem a busca no Skoob (pelo Google: o Skoob não tem busca por link) e na Amazon; a pessoa
+// copia o endereço da imagem e cola no campo. Grava como admin: a versão sobe, fica no histórico e as cópias das
+// pessoas recebem a capa na sincronização diária (as do próprio admin, na hora).
+// ncv: { list: null (carregando) | [{id, title, author, isbn}], run: null | {i, n, ok}, busy: {id: true} }
+let ncv=null;const NCV_MAX=200;
+async function openNoCover(){ncv={list:null,run:null,busy:{}};sheet='nocov';arm=null;render();
+  try{const g=await getDocs(query(collection(db,'catalog'),where('cover','==',''),limit(NCV_MAX)));if(!ncv)return;
+    ncv.list=g.docs.map(d=>{const c=d.data();return{id:d.id,title:c.title||'',author:c.author||'',isbn:c.isbn||''}}).sort((a,b)=>a.title.localeCompare(b.title,'pt'))}
+  catch(e){console.error(e);if(ncv)ncv.list=[];msg(tr('Não consegui carregar o catálogo.'))}
+  if(sheet==='nocov')renderSheet()}
+// Grava a capa no registro (só se ele ainda estiver sem capa) e nas cópias do próprio admin
+async function setCatCover(id,url,kind){const ref=doc(db,'catalog',id),g=await getDoc(ref);if(!g.exists())return false;const c=g.data();if(c.cover)return true;
+  const v=c.v+1,w=writeBatch(db);w.update(ref,{cover:url,v});
+  w.set(doc(collection(ref,'history')),histEntry({kind,changes:{cover:url},old:{cover:''},v,by:user.uid,byName:meName()}));await w.commit();
+  let ch=false;for(const b of S.books)if(b.cid===id&&(b.cv||0)<v){applyCat(b,{...c,cover:url});b.cv=v;ch=true}if(ch)save();return true}
+const ncvDrop=id=>{if(ncv&&ncv.list)ncv.list=ncv.list.filter(x=>x.id!==id)};
+async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=ncv.list.filter(x=>x.isbn);ncv.run={i:0,n:L.length,ok:0};renderSheet();
+  for(const x of L){if(!ncv||sheet!=='nocov'||!user)break;
+    try{const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null),u=(e&&safeU(e.cover))||await amzCover(x.isbn);
+      if(u&&await setCatCover(x.id,u,'complement')){ncv.run.ok++;ncvDrop(x.id)}}catch(e){console.error('[capa]',x.id,e)}
+    if(ncv&&ncv.run){ncv.run.i++;if(sheet==='nocov')renderSheet()}}
+  if(ncv&&ncv.run){const{ok,n}=ncv.run;ncv.run=null;if(sheet==='nocov')renderSheet();msg(tr('Capas encontradas: {a} de {b}.',{a:ok,b:n}),1)}}
+// Capa colada: confere se a imagem abre e guarda uma cópia pequena quando o site permite (senão fica o link)
+function ncvPaste(id,u){u=(u||'').trim();if(!u||!ncv||ncv.busy[id])return;
+  if(!/^https?:\/\//i.test(u)||!safeU(u)){msg(tr('Cole um link que comece com http:// ou https://.'));return}
+  ncv.busy[id]=true;const done=()=>{if(ncv)delete ncv.busy[id]},im=new Image();im.referrerPolicy='no-referrer';
+  im.onerror=()=>{done();msg(pageLink(u))};
+  im.onload=async()=>{try{const c=GCOVER.test(u)?u:await cacheCover(u);if(await setCatCover(id,c,'edit')){ncvDrop(id);msg(tr('Catálogo atualizado para todos.'),1)}}
+    catch(e){console.error(e);msg(tr('Não foi possível salvar. Verifique a conexão.'))}finally{done();if(sheet==='nocov')renderSheet()}};im.src=u}
+function ncvSheet(){const p=ncv,back=`<button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button>`,L=p.list;
+  const q=x=>encodeURIComponent(x),lk=(h,t)=>`<a class="lnk" href="${h}" target="_blank" rel="noopener">${t}</a>`;
+  const item=x=>`<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="bt">${esc(x.title)}</div><div class="ba">${esc(x.author)}${x.isbn?' · ISBN '+esc(x.isbn):''}</div>
+    <div style="display:flex;gap:16px;margin:6px 0">${lk('https://www.google.com/search?q='+q('site:skoob.com.br '+x.title+' '+x.author),tr('Procurar no Skoob'))}${lk('https://www.amazon.com.br/s?i=stripbooks&k='+q(x.isbn||x.title+' '+x.author),tr('Procurar na Amazon'))}</div>
+    <input data-a="ncurl" data-id="${esc(x.id)}" inputmode="url" placeholder="${tr('Cole o endereço da imagem')}"${p.busy[x.id]?' disabled':''}></div>`;
+  const nIsbn=L?L.filter(x=>x.isbn).length:0;
+  return`<div class="sh" data-a="close"><div>${back}<h2>${tr('Catálogo sem capa')}</h2>
+  ${L===null?`<p class="ba">${tr('Carregando…')}</p>`:!L.length?`<p class="ba">${tr('Todos os livros do catálogo têm capa.')}</p>`:`
+  <p class="ba" style="margin:-4px 0 10px">${L.length>=NCV_MAX?tr('Mostrando os primeiros {n} livros sem capa.',{n:L.length}):L.length===1?tr('1 livro sem capa.'):tr('{n} livros sem capa.',{n:L.length})} ${tr('A capa salva aqui vale para todos que têm o livro.')}</p>
+  ${nIsbn?`<button class="btn ghost" data-a="ncvauto"${p.run?' disabled':''}>${p.run?tr('Buscando… {a} de {b}',{a:p.run.i,b:p.run.n}):tr('Buscar nas fontes pelo ISBN ({n})',{n:nIsbn})}</button>`:''}
+  <p class="ba" style="margin:12px 0 0">${tr('Para os outros: abra a busca, toque e segure na capa (no computador, botão direito), copie o endereço da imagem e cole no campo.')}</p>
+  ${L.map(item).join('')}`}
+  </div></div>`}
 // ---------- Importar dados (Goodreads) ----------
 // Página com o passo a passo da exportação no Goodreads e o envio do CSV. O arquivo é lido no aparelho (js/books/goodreads.js).
 // imp: { step: 'help' | 'preview' | 'done', back, name, plan: {add, skip}, shelves, lists, err, n }
@@ -322,12 +388,15 @@ function editsHTML(){if(!cedits.length)return'';
   return`<h3>${tr('Correções no catálogo')} · ${cedits.length}</h3>`+cedits.map(e=>`<div class="card" style="margin-bottom:10px"><div class="bt">${esc(e.title)}</div><div class="ba">${tr('sugerida por {n}',{n:esc(e.byName||'?')})}</div>${Object.keys(e.changes||{}).filter(k=>FLN[k]).map(k=>k==='cover'?`<div class="ba" style="margin-top:10px"><b>${tr('Capa')}</b></div><div style="display:flex;gap:10px;align-items:center;margin-top:4px">${thumb(e.old&&e.old.cover)}<span>→</span>${thumb(e.changes.cover)}</div>`:`<div class="ba" style="margin-top:10px"><b>${tr(FLN[k])}</b>: <s>${esc((k==='gen'?gnames((e.old||{})[k]):String((e.old||{})[k]??'')).slice(0,200))}</s> → ${esc((k==='gen'?gnames(e.changes[k]):String(e.changes[k]??'')).slice(0,400))}</div>`).join('')}<div class="two"><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="crej" data-v="${esc(e.id)}">${tr('Recusar')}</button><button class="btn" data-a="capp" data-v="${esc(e.id)}">${tr('Aprovar')}</button></div></div>`).join('')}
 // Busca no catálogo: ISBN exato, ou título/autor por palavras
 const catRes=d=>{const c=d.data();return{title:c.title,author:c.author,pages:c.pages,cover:safeU(c.cover),cid:d.id,v:c.v,isbn:c.isbn||'',sub:c.sub||'',pub:c.pub||'',publisher:c.pub||'',year:c.pyear||0,pyear:c.pyear||0,lang:c.lang||'',ed:c.ed||'',gen:cleanGenres(c.gen)}};
-async function catSearch(q,isb){try{if(isb){const g=await getDoc(doc(db,'catalog','i'+isb));return g.exists()?[catRes(g)]:[]}
+async function catSearch(q,isb){try{if(isb){const g=await catByIsbn(isb);return g?[catRes(g)]:[]}
   const n=nz(q);if(n.length<3)return[];const col=collection(db,'catalog'),toks=queryTokens(q),k=kwQueryToken(toks);
   // Começo do título (registros antigos, sem kw) + qualquer palavra do título ou do autor (kw); toda palavra digitada precisa bater.
   // Uma consulta que falhe não esconde o resultado da outra.
   const gs=(await Promise.allSettled([getDocs(query(col,where('t','>=',n),where('t','<=',n+''),limit(10))),k?getDocs(query(col,where('kw','array-contains',k),limit(30))):null])).map(r=>{if(r.status==='rejected'){console.error('[catálogo]',r.reason);return null}return r.value});
-  const seen=new Set(),out=[];for(const g of gs)if(g)for(const d of g.docs)if(!seen.has(d.id)){seen.add(d.id);const r=catRes(d);if(matchesTokens(r,toks))out.push(r)}return out.slice(0,10)}catch(e){console.error(e);return[]}}
+  const seen=new Set(),out=[];for(const g of gs)if(g)for(const d of g.docs)if(!seen.has(d.id)){seen.add(d.id);const r=catRes(d);if(matchesTokens(r,toks))out.push(r)}
+  // Registro antigo sem ISBN do mesmo livro (título e autor) que outro com ISBN: fica só o com ISBN (ao ganhar ISBN, o livro muda de registro)
+  const ta=r=>nz(r.title)+'|'+nz(r.author),withIsbn=new Set(out.filter(r=>r.isbn).map(ta));
+  return out.filter(r=>r.isbn||!withIsbn.has(ta(r))).slice(0,10)}catch(e){console.error(e);return[]}}
 async function cacheCover(url){try{const r=await fetch(url,{mode:'cors',referrerPolicy:'no-referrer'});if(!r.ok)return url;const b=await r.blob();
   return await new Promise(ok=>{const im=new Image();im.onload=()=>{if(im.width<60){ok(url);return}const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);try{ok(c.toDataURL('image/jpeg',.7))}catch(e){ok(url)}};im.onerror=()=>ok(url);im.src=URL.createObjectURL(b)})}catch(e){return url}}
 // Editora · ano · idioma · fonte (a fonte é a atribuição exigida, por exemplo, pelo Google Books)
@@ -466,7 +535,8 @@ function viewWeek(){
 let lcat={q:'',res:undefined},lct;
 function libCatSearch(){const q=libQ.trim();clearTimeout(lct);if(nz(q).length<3){lcat={q:'',res:undefined};return}if(lcat.q===q)return;lcat={q,res:null};
   lct=setTimeout(async()=>{const isb=/^[\d\s-]+$/.test(q)?validIsbn13(q.replace(/\D/g,'')):'';const res=await catSearch(isb?'':q,isb||'');if(lcat.q===q){lcat.res=res;const g=$('#lg');if(g)g.innerHTML=libGrid()}},400)}
-const ownsCat=r=>S.books.some(b=>(r.cid&&b.cid===r.cid)||(r.isbn&&validIsbn13(b.isbn)===r.isbn));
+// Registro sem ISBN conta como meu se eu tenho um livro com o mesmo título e autor (por exemplo, depois de pôr o ISBN no meu)
+const ownsCat=r=>S.books.some(b=>(r.cid&&b.cid===r.cid)||(r.isbn&&validIsbn13(b.isbn)===r.isbn)||(!r.isbn&&nz(b.title)===nz(r.title)&&nz(b.author)===nz(r.author)));
 const libCatHTML=()=>catBlock(lcat,'lcat','lext');
 // Resultados do catálogo Xilo (livros que ainda não tenho); ia = ação ao tocar num resultado, ea = buscar em outras fontes
 // (sem ea, só aponta para a Biblioteca: livro novo se cadastra sempre por lá)
@@ -639,12 +709,13 @@ function drawSheet0(){
     ${d.cover?`<button class="lnk" style="margin-top:8px" data-a="ecv">${tr('Remover capa')}</button>`:''}
     <label>${tr('Título')}</label><input data-f="title" value="${esc(d.title)}"><label>${tr('Autor')}</label><input data-f="author" value="${esc(d.author)}">
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
-    ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:false,desc:d.desc!=null}))}
+    ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!(byId(d.editId)||{}).isbn,desc:d.desc!=null}))}
     ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='notif'){el.innerHTML=notifSheet();return}
   if(sheet==='rep'&&rep){el.innerHTML=repSheet();return}
   if(sheet==='settings'){el.innerHTML=setSheet();return}
   if(sheet==='imp'&&imp){el.innerHTML=impSheet();return}
+  if(sheet==='nocov'&&ncv){el.innerHTML=ncvSheet();return}
   if(sheet==='blocked'){el.innerHTML=blockedSheet();return}
   if(sheet==='prof'&&pdraft){const d=pdraft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar perfil')}</h2>
     <div class="phrow">${av(me&&me.photo,d.name,72)}<div><label class="btn phbtn"><input type="file" data-a="phfile" accept="image/*" hidden>${tr(me&&me.photo?'Trocar foto':'Escolher foto')}</label>${me&&me.photo?`<button class="btn ghost phbtn" data-a="phrm">${tr('Remover foto')}</button>`:''}</div></div>
@@ -706,9 +777,11 @@ function pickRes(r){const e=r.edition,s0=e?((e.from&&e.from.title)||e.source):nu
   secOpen.det=!!e;if(r.cover&&!r.cover.startsWith('data:')&&!GCOVER.test(r.cover))cacheCover(r.cover).then(u=>{if(draft&&draft.cover===r.cover)draft.cover=u})}
 // Edição: a descrição vem do catálogo
 function loadDesc(b){if(!b.cid)return;getDoc(doc(db,'catalog',b.cid)).then(g=>{if(draft&&draft.editId===b.id&&draft.desc==null){draft.desc=draft.desc0=(g.exists()&&g.data().desc)||'';if(sheet==='edit')renderSheet()}}).catch(console.error)}
+// Link que não abriu como imagem: se não termina em extensão de imagem, provavelmente é a página (da Amazon, por exemplo)
+const pageLink=u=>/\.(jpe?g|png|webp|gif|avif)([?#]|$)/i.test(u)?tr('Não consegui abrir essa imagem.'):tr('Esse link é de uma página, não de uma imagem. Toque e segure na capa (no computador, botão direito) e copie o endereço da imagem.');
 // Capa por link: confere se a imagem abre e guarda uma cópia pequena quando o site permite (senão fica o link)
 function coverFromUrl(u){u=(u||'').trim();if(!u)return;if(!/^https?:\/\//i.test(u)||!safeU(u)){msg(tr('Cole um link que comece com http:// ou https://.'));return}
-  const d=draft,im=new Image();im.referrerPolicy='no-referrer';im.onerror=()=>msg(tr('Não consegui abrir essa imagem.'));
+  const d=draft,im=new Image();im.referrerPolicy='no-referrer';im.onerror=()=>msg(pageLink(u));
   im.onload=async()=>{if(draft!==d)return;d.cover=u;renderSheet();const c=GCOVER.test(u)?u:await cacheCover(u);if(draft===d&&d.cover===u)d.cover=c};im.src=u}
 function resize(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);cb(c.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
 // Ícones clicáveis dentro de uma linha-botão (span role=button): Enter e espaço também ativam
@@ -722,7 +795,7 @@ document.addEventListener('click',e=>{
   if((a==='close'||a==='close2')&&delBusy)return;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
-  else if(['file','impfile','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lsort','pbio','pnet','rtext','pnm'].includes(a))return;
+  else if(['file','impfile','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lsort','pbio','pnet','rtext','pnm','ncurl'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){lg={mode:'',email:'',name:'',err:''};(pushOn()?disablePush().catch(e=>console.warn('[push]',e)):Promise.resolve()).then(()=>signOut(auth));return}
@@ -740,6 +813,8 @@ document.addEventListener('click',e=>{
   else if(a==='scan'){startScan();return}
   else if(a==='scanclose'){stopScan();return}
   else if(a==='more'){moreExt();return}
+  else if(a==='ncvopen'){openNoCover();return}
+  else if(a==='ncvauto'){ncvAuto();return}
   else if(a==='kwall'){kwFill(true).then(n=>msg(tr('Busca do catálogo atualizada: {n} livros.',{n}),1)).catch(fail);return}
   else if(a==='tab'){tab=v;fview=null;lview=null;if(v==='friends')loadSocial()}
   else if(a==='myqr'){showQR();return}
@@ -790,9 +865,10 @@ document.addEventListener('click',e=>{
   else if(a==='ecv')draft.cover='';
   else if(a==='ecancel')sheet=draft.editId;
   else if(a==='esave'){const b=byId(draft.editId);if(!b)return;const pg=Math.max(1,Math.round(+draft.pages)||b.pages);
+    const raw=b.isbn?'':String(draft.isbn||'').trim(),ni=raw?validIsbn13(raw):'';if(raw&&!ni){msg(tr('Confira o ISBN: ele não é válido.'));return}
     const old=Object.fromEntries(CF.map(k=>[k,b[k]]));Object.assign(b,{title:draft.title.trim()||b.title,author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,...cleanDetails(draft)});{const g=cleanGenres(draft.gen);if(g.length)b.gen=g;else delete b.gen}const ch=realChanges(old,Object.fromEntries(CF.map(k=>[k,b[k]])));
-    if(draft.desc!=null&&cleanDesc(draft.desc)!==cleanDesc(draft.desc0))ch.desc=cleanDesc(draft.desc);if(b.cid&&Object.keys(ch).length)proposeCat(b,ch);
-    if(b.page>pg||b.status==='read')b.page=pg;save();
+    if(draft.desc!=null&&cleanDesc(draft.desc)!==cleanDesc(draft.desc0))ch.desc=cleanDesc(draft.desc);if(!ni&&b.cid&&Object.keys(ch).length)proposeCat(b,ch);
+    if(b.page>pg||b.status==='read')b.page=pg;save();if(ni)addIsbn(b,ni,ch);
     if(b.lentTo&&b.lentTo.uid)setDoc(loanRef(b),{title:b.title,author:b.author,cover:b.cover||''},{merge:true}).catch(fail);
     sheet=b.id;buzz(12)}
   else if(a==='plan'){const b=byId(sheet);if(!b)return;if(planY(b)===+v)delete b.plan;else b.plan=+v;save()}
@@ -856,6 +932,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"],[data-a="esave"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='curl'){coverFromUrl(t.value);return}
+  if(t.dataset.a==='ncurl'){ncvPaste(t.dataset.id,t.value);return}
   if(t.dataset.a==='impfile'){const f=t.files[0];t.value='';impFile(f);return}
   if(t.dataset.a==='phfile'){const f=t.files[0];t.value='';pickPhoto(f);return}
   if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
@@ -1090,11 +1167,21 @@ function repSheet(){const r=rep,ok=!!reportDoc({by:user.uid,kind:r.kind,target:r
   <button class="btn" style="background:#c0392b" data-a="rsend"${ok&&!r.busy?'':' disabled'}>${tr(r.busy?'Enviando…':'Enviar denúncia')}</button><button class="btn ghost" data-a="rcancel"${r.busy?' disabled':''}>${tr('Cancelar')}</button></div></div>`}
 // Rodapé do perfil de outra pessoa: denunciar e bloquear (bloquear pede um segundo toque)
 const safetyHTML=f=>`<div style="display:flex;justify-content:center;gap:22px;margin-top:14px"><button class="lnk" style="margin:0;color:var(--mute)" data-a="rep" data-k="user" data-uid="${f.uid}">${tr('Denunciar')}</button><button class="lnk" style="margin:0;color:#c0392b" data-a="blk" data-uid="${f.uid}">${tr(arm==='bl'?'Toque de novo para bloquear':'Bloquear')}</button></div>`;
+// Perfil de amigo: os dados do livro (título, autor, capa, páginas, detalhes, gêneros) vêm do catálogo, que é a versão
+// de todos; da cópia da pessoa ficam só os dela (status, nota, progresso, leituras). O que faltar no catálogo fica o da cópia.
+// Só na tela: só a própria pessoa grava na biblioteca dela, e a cópia dela se atualiza quando ela abre o app.
+async function catView(L){const need=L.filter(b=>b.cid);let ch=false;
+  for(let i=0;i<need.length;i+=30){const part=need.slice(i,i+30),ids=[...new Set(part.map(b=>b.cid))];
+    try{const g=await getDocs(query(collection(db,'catalog'),where(documentId(),'in',ids))),m=new Map(g.docs.map(d=>[d.id,d.data()]));
+      for(const b of part){const c=m.get(b.cid);if(!c)continue;
+        for(const f of CF){const x=f==='cover'?safeU(c.cover):c[f];if(x&&(Array.isArray(x)?x.length:true)&&JSON.stringify(b[f])!==JSON.stringify(x)){b[f]=x;ch=true}}
+        if(b.page>b.pages||b.status==='read')b.page=b.pages}}catch(e){console.warn('[catálogo]',e)}}
+  return ch}
 async function openFriend(uid){const f=S.friends.find(x=>x.uid===uid);if(!f)return;fview={...f,books:null};arm=null;render();
   // Bio (perfil público) e redes (só amigos) chegam à parte, sem segurar a biblioteca
   Promise.all([getDoc(doc(db,'profiles',uid)).catch(()=>null),getDoc(linksRef(uid)).catch(e=>{console.warn('[redes]',e);return null})]).then(([p,l])=>{if(!fview||fview.uid!==uid)return;
     fview.bio=normBio(p&&p.exists()&&p.data().bio);fview.links=cleanLinks(l&&l.exists()?l.data():{});render()});
-  try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render()}}catch(e){fail(e);if(fview)fview.books=[];render()}}
+  try{const[g,gl]=await Promise.all([getDocs(collection(db,'users',uid,'books')),getDocs(collection(db,'users',uid,'lists')).catch(e=>{console.warn('[listas]',e);return{docs:[]}})]);if(fview&&fview.uid===uid){fview.books=g.docs.map(d=>norm(d.data())).sort((a,b)=>b.id-a.id);fview.lists=sortLists(gl.docs.map(d=>fromDoc(d.id,d.data(),false)));render();catView(fview.books).then(ch=>{if(ch&&fview&&fview.uid===uid)render()})}}catch(e){fail(e);if(fview)fview.books=[];render()}}
 // Empréstimo: o dono registra; para amigos grava também loans/{dono}_{livro}, que o amigo consegue ler
 const loanRef=b=>doc(db,'loans',user.uid+'_'+b.id);
 function lendTo(b,who){b.lent=true;b.lentTo=who;b.lentAt=today();lendOther=null;save();
@@ -1161,7 +1248,7 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}`}
 // Ícones do menu da conta (traço, 20px)
 const mi=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const MI={up:mi('M12 20V9 M7 14l5-5 5 5 M5 4h14'),bell:mi('M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'),dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
+const MI={img:mi('M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4 M21 15l-5-5L5 21'),up:mi('M12 20V9 M7 14l5-5 5 5 M5 4h14'),bell:mi('M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'),dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
   lock:mi('M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4'),out:mi('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 16l-4-4 4-4 M6 12h10'),del:mi('M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6'),
   edit:mi('M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4'),block:mi('M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M5.6 5.6l12.8 12.8'),ref:mi('M20 11a8 8 0 0 0-14.6-4.5L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14.6 4.5L20 16 M20 20v-4h-4'),
   gear:mi('M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z')};
@@ -1174,7 +1261,7 @@ function setSheet(){const row=(a,ic,t,x='',arrow=true,cls='')=>`<button class="m
   ${(()=>{const st=pushState();return row('push',MI.bell,tr('Notificações neste aparelho'),pushBusy?tr('Aguarde…'):tr({on:'Ligadas',off:'Desligadas',install:'Instale o app',unsupported:'Indisponível'}[st]),false)})()}
   ${row('impopen',MI.up,tr('Importar dados'),'Goodreads')}${row('export',MI.dl,tr('Baixar meus dados'))}${row('logout',MI.out,tr('Sair'),'',false)}${row('delacct',MI.del,tr('Excluir minha conta'),'',false,' red')}
   <h3 class="sth">${tr('Sobre')}</h3>${link('novidades.html',MI.new,tr('Novidades'),VERSION)}${link('termos.html',MI.doc,tr('Termos de uso'))}${link('privacidade.html',MI.lock,tr('Privacidade'))}
-  ${isAdmin?`<h3 class="sth">Admin</h3>${row('kwall',MI.ref,tr('Atualizar busca do catálogo'),'',false)}`:''}
+  ${isAdmin?`<h3 class="sth">Admin</h3>${row('kwall',MI.ref,tr('Atualizar busca do catálogo'),'',false)}${row('ncvopen',MI.img,tr('Catálogo sem capa'))}`:''}
   </div></div>`}
 function blockedSheet(){return`<div class="sh" data-a="close"><div><button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button><h2>${tr('Pessoas bloqueadas')}</h2>
   <p class="ba" style="margin:-4px 0 12px">${tr('Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.')}</p>
