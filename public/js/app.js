@@ -382,7 +382,10 @@ async function catSearch(q,isb){try{if(isb){const g=await getDoc(doc(db,'catalog
   // Começo do título (registros antigos, sem kw) + qualquer palavra do título ou do autor (kw); toda palavra digitada precisa bater.
   // Uma consulta que falhe não esconde o resultado da outra.
   const gs=(await Promise.allSettled([getDocs(query(col,where('t','>=',n),where('t','<=',n+''),limit(10))),k?getDocs(query(col,where('kw','array-contains',k),limit(30))):null])).map(r=>{if(r.status==='rejected'){console.error('[catálogo]',r.reason);return null}return r.value});
-  const seen=new Set(),out=[];for(const g of gs)if(g)for(const d of g.docs)if(!seen.has(d.id)){seen.add(d.id);const r=catRes(d);if(matchesTokens(r,toks))out.push(r)}return out.slice(0,10)}catch(e){console.error(e);return[]}}
+  const seen=new Set(),out=[];for(const g of gs)if(g)for(const d of g.docs)if(!seen.has(d.id)){seen.add(d.id);const r=catRes(d);if(matchesTokens(r,toks))out.push(r)}
+  // Registro antigo sem ISBN do mesmo livro (título e autor) que outro com ISBN: fica só o com ISBN (ao ganhar ISBN, o livro muda de registro)
+  const ta=r=>nz(r.title)+'|'+nz(r.author),withIsbn=new Set(out.filter(r=>r.isbn).map(ta));
+  return out.filter(r=>r.isbn||!withIsbn.has(ta(r))).slice(0,10)}catch(e){console.error(e);return[]}}
 async function cacheCover(url){try{const r=await fetch(url,{mode:'cors',referrerPolicy:'no-referrer'});if(!r.ok)return url;const b=await r.blob();
   return await new Promise(ok=>{const im=new Image();im.onload=()=>{if(im.width<60){ok(url);return}const w=200,h=Math.round(im.height*w/im.width),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);try{ok(c.toDataURL('image/jpeg',.7))}catch(e){ok(url)}};im.onerror=()=>ok(url);im.src=URL.createObjectURL(b)})}catch(e){return url}}
 // Editora · ano · idioma · fonte (a fonte é a atribuição exigida, por exemplo, pelo Google Books)
@@ -521,7 +524,8 @@ function viewWeek(){
 let lcat={q:'',res:undefined},lct;
 function libCatSearch(){const q=libQ.trim();clearTimeout(lct);if(nz(q).length<3){lcat={q:'',res:undefined};return}if(lcat.q===q)return;lcat={q,res:null};
   lct=setTimeout(async()=>{const isb=/^[\d\s-]+$/.test(q)?validIsbn13(q.replace(/\D/g,'')):'';const res=await catSearch(isb?'':q,isb||'');if(lcat.q===q){lcat.res=res;const g=$('#lg');if(g)g.innerHTML=libGrid()}},400)}
-const ownsCat=r=>S.books.some(b=>(r.cid&&b.cid===r.cid)||(r.isbn&&validIsbn13(b.isbn)===r.isbn));
+// Registro sem ISBN conta como meu se eu tenho um livro com o mesmo título e autor (por exemplo, depois de pôr o ISBN no meu)
+const ownsCat=r=>S.books.some(b=>(r.cid&&b.cid===r.cid)||(r.isbn&&validIsbn13(b.isbn)===r.isbn)||(!r.isbn&&nz(b.title)===nz(r.title)&&nz(b.author)===nz(r.author)));
 const libCatHTML=()=>catBlock(lcat,'lcat','lext');
 // Resultados do catálogo Xilo (livros que ainda não tenho); ia = ação ao tocar num resultado, ea = buscar em outras fontes
 // (sem ea, só aponta para a Biblioteca: livro novo se cadastra sempre por lá)
