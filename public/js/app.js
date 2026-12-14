@@ -22,6 +22,7 @@ import{cleanPhoto,isGooglePhoto,googlePhotoLarge,avatarPath,withVersion}from"./p
 import{openCropper}from"./cropper.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
+import{parseGoodreads,planImport,countStatus,toBook,importIds}from"./books/goodreads.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
 const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomain:"xilo-library.firebaseapp.com",projectId:"xilo-library",storageBucket:"xilo-library.firebasestorage.app",messagingSenderId:"532855880072",appId:"1:532855880072:web:3cce14ae5970884dcce23d"};
 // 2) Chave da Google Books API (opcional). Sem ela a busca no Google funciona com cota baixa.
@@ -144,7 +145,7 @@ async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=
     save()}catch(e){console.error(e)}}
 // Ao abrir: liga livros antigos ao catálogo; uma vez por dia, traz as correções aprovadas para as cópias
 async function syncCat(){if(!user)return;
-  for(const b of S.books.filter(b=>!b.cid).slice(0,30))await linkCat(b,b.isbn||'');
+  for(const b of S.books.filter(b=>!b.cid).slice(0,30))await linkFill(b);
   const k='xiloCat_'+user.uid;if(Date.now()-(+localStorage.getItem(k)||0)<864e5)return;
   const L=S.books.filter(b=>b.cid);let ch=false;
   try{for(let i=0;i<L.length;i+=30){const ids=[...new Set(L.slice(i,i+30).map(b=>b.cid))],g=await getDocs(query(collection(db,'catalog'),where(documentId(),'in',ids)));
@@ -170,6 +171,78 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
       w.set(doc(collection(ref,'history')),histEntry({kind:quiet?'complement':'edit',changes:d,old,v,by:user.uid,byName:meName()}));w.commit().catch(fail);b.cv=v;save();if(!quiet)msg(tr('Catálogo atualizado para todos.'),1)}
     else{setDoc(doc(db,'catEdits',b.cid+'_'+user.uid),{cid:b.cid,owner:c.by,by:user.uid,byName:meName(),title:c.title,changes:d,old,at:Date.now()}).catch(fail);if(!quiet)msg(tr('Correção enviada para aprovação.'),1)}
   }catch(e){console.error(e);if(!quiet)msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
+// Livro sem catálogo e sem capa (importado do Goodreads, por exemplo): se o ISBN não está no catálogo do Xilo,
+// busca a edição nas fontes externas, completa o que falta (capa, páginas, editora, ano, idioma) e então liga ao catálogo.
+// O que a pessoa já tem nunca é trocado. A capa externa fica como link.
+const linking=new Set();
+async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add(b.id);try{let x={};
+  if(b.isbn&&!b.cover){let inCat=false;try{inCat=(await getDoc(doc(db,'catalog','i'+b.isbn))).exists()}catch(e){}
+    if(!inCat){const e=await within(books.byIsbn(b.isbn).catch(()=>null),12000,null);
+      if(e&&byId(b.id)===b&&!b.cid){const s0=(e.from&&e.from.title)||e.source;
+        if(!b.cover&&safeU(e.cover))b.cover=safeU(e.cover);if(!b.pages&&e.pages>0){b.pages=e.pages;if(b.status==='read')b.page=b.pages}
+        const det=cleanDetails({sub:e.subtitle,pub:e.publisher,pyear:e.year,lang:e.language,ed:''});for(const k of DETAIL_FIELDS)if(!b[k]&&det[k])b[k]=det[k];
+        x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}}
+  if(byId(b.id)===b)await linkCat(b,b.isbn||'',x)}catch(e){console.error(e)}finally{linking.delete(b.id)}}
+// ---------- Importar dados (Goodreads) ----------
+// Página com o passo a passo da exportação no Goodreads e o envio do CSV. O arquivo é lido no aparelho (js/books/goodreads.js).
+// imp: { step: 'help' | 'preview' | 'done', back, name, plan: {add, skip}, shelves, lists, err, n }
+let imp=null,impRun=false;
+function openImport(back){imp={step:'help',back:back||null,err:''};sheet='imp';arm=null}
+function impFile(f){if(!f||!imp)return;if(f.size>20e6){imp.err=tr('Arquivo grande demais.');renderSheet();return}
+  const r=new FileReader();r.onerror=()=>{imp.err=tr('Não consegui ler o arquivo.');renderSheet()};
+  r.onload=()=>{if(!imp)return;const g=parseGoodreads(r.result);
+    if(g.error){imp.err=tr(g.error==='empty'?'O arquivo está vazio.':'Este arquivo não parece a exportação do Goodreads. Use o goodreads_library_export.csv.');renderSheet();return}
+    const plan=planImport(g.items,S.books),used=new Set(plan.add.flatMap(it=>it.shelves));
+    Object.assign(imp,{step:'preview',name:f.name,plan,shelves:g.shelves.filter(s=>used.has(s)),lists:true,err:''});renderSheet()};
+  r.readAsText(f)}
+function impGo(){const p=imp;if(!p||!p.plan||!p.plan.add.length)return;
+  const add=p.plan.add,ids=importIds(add,S.books.map(b=>b.id)),t=today();
+  const nb=add.map((it,i)=>toBook(it,{id:ids[i],today:t,unknown:tr('Autor desconhecido')}));
+  add.forEach((it,i)=>{if(it.note)S.notes[nb[i].id]=it.note});
+  if(p.lists){const by=new Map(S.lists.map(L=>[nz(L.name),L]));let at=Date.now();
+    add.forEach((it,i)=>{for(const s of it.shelves){let L=by.get(nz(s));if(!L){L={id:newListId(at),name:s,priv:false,at:at++,books:[]};S.lists.push(L);by.set(nz(s),L)}if(!hasBook(L,nb[i].id))L.books.push(nb[i].id)}})}
+  S.books=[...nb,...S.books].sort((a,b)=>b.id-a.id);save();
+  imp={step:'done',back:p.back,n:nb.length,lists:p.lists?p.shelves.length:0};renderSheet();fillImported(nb.map(b=>b.id))}
+// Em segundo plano, um por vez: capa, detalhes e catálogo dos livros importados (o que faltar continua ao abrir o app, 30 por vez)
+async function fillImported(ids){if(impRun)return;impRun=true;let n=0;
+  try{for(const id of ids){if(!user||deleting)break;const b=byId(id);if(!b||b.cid)continue;await linkFill(b);if(++n%15===0&&!sheet)render()}}
+  finally{impRun=false;if(!sheet)render()}}
+function impSheet(){const p=imp,back=p.back==='settings'?`<button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button>`:'';
+  const GR='https://www.goodreads.com/review/import';
+  if(p.step==='done')return`<div class="sh" data-a="close"><div>${back}<h2>${tr('Importar dados')}</h2>
+    <p style="font-size:17px;font-weight:700;margin:6px 0">✓ ${p.n===1?tr('1 livro importado.'):tr('{n} livros importados.',{n:p.n})}</p>
+    ${p.lists?`<p class="ba">${p.lists===1?tr('1 estante virou lista.'):tr('{n} estantes viraram listas.',{n:p.lists})}</p>`:''}
+    <p class="ba">${tr('As capas e os detalhes das edições são buscados aos poucos, em segundo plano. Deixe o app aberto um pouco; o que faltar continua da próxima vez.')}</p>
+    <button class="btn" data-a="impok">${tr('Ver minha biblioteca')}</button></div></div>`;
+  if(p.step==='preview'){const A=p.plan.add,c=countStatus(A),sk=p.plan.skip.length;
+    const chip=(n,t)=>n?`<span class="chip" style="cursor:default">${t}: <b>${n}</b></span>`:'';
+    return`<div class="sh" data-a="close"><div>${back}<h2>${tr('Importar dados')}</h2>
+    <p class="ba" style="margin:-4px 0 10px">${esc(p.name)}</p>
+    ${A.length?`<p style="font-weight:700;margin:0 0 8px">${A.length===1?tr('1 livro para importar'):tr('{n} livros para importar',{n:A.length})}</p>
+    <div class="chips" style="margin:0">${chip(c.read,tr('Lidos'))}${chip(c.reading,tr('Lendo'))}${chip(c.want,tr('Quero ler'))}${chip(c.dropped,tr('Abandonados'))}</div>`
+    :`<p class="empty">${tr('Todos os livros deste arquivo já estão na sua biblioteca.')}</p>`}
+    ${sk&&A.length?`<p class="ba">${sk===1?tr('1 livro já está na sua biblioteca e será pulado.'):tr('{n} livros já estão na sua biblioteca e serão pulados.',{n:sk})}</p>`:''}
+    ${A.length?`<p class="ba">${tr('Vêm junto: estrelas, datas de leitura, releituras e formato. A resenha e as notas privadas do Goodreads vão para as Notas do livro, que só você vê.')}</p>
+    ${p.shelves.length?`<label>${tr('Estantes do Goodreads')}</label><button class="chip ${p.lists?'on':''}" data-a="impls" aria-pressed="${p.lists}">${p.lists?'✓ ':''}${tr('Criar listas a partir das estantes')}</button>
+      <p class="ba" style="margin:6px 0 0">${p.shelves.slice(0,12).map(esc).join(', ')}${p.shelves.length>12?'…':''}</p>`:''}
+    <button class="btn" data-a="impgo">${A.length===1?tr('Importar 1 livro'):tr('Importar {n} livros',{n:A.length})}</button>`:''}
+    <button class="btn ghost" data-a="impre">${tr('Escolher outro arquivo')}</button></div></div>`}
+  const st=(n,t)=>`<li style="margin:0 0 10px">${t}</li>`;
+  return`<div class="sh" data-a="close"><div>${back}<h2>${tr('Importar dados')}</h2>
+  <p class="ba" style="margin:-4px 0 14px">${tr('Traga sua biblioteca do Goodreads: livros, estantes, estrelas, notas e datas de leitura.')}</p>
+  <h3 class="sth">${tr('1. Exporte do Goodreads')}</h3>
+  <ol style="padding-left:20px;margin:6px 0 4px;line-height:1.45">
+  ${st(1,tr('Entre em {s} pelo navegador, no computador ou no celular. O app do Goodreads não exporta.',{s:'<b>goodreads.com</b>'}))}
+  ${st(2,tr('Abra {a} e, na coluna da esquerda, em {b}, toque em {c}.',{a:'<b>My Books</b>',b:'<b>Tools</b>',c:'<b>Import and export</b>'}))}
+  ${st(3,tr('Toque em {a}. O Goodreads prepara o arquivo, o que pode levar alguns minutos (recarregue a página).',{a:'<b>Export Library</b>'}))}
+  ${st(4,tr('Quando aparecer o link {a}, toque nele para baixar o arquivo {f}.',{a:'<b>Your export from…</b>',f:'<b>goodreads_library_export.csv</b>'}))}
+  </ol>
+  <a class="lnk" style="margin:0 0 6px" href="${GR}" target="_blank" rel="noopener">${tr('Abrir a página de exportação do Goodreads')} ›</a>
+  <h3 class="sth">${tr('2. Envie o arquivo aqui')}</h3>
+  <label class="btn" style="text-align:center"><input type="file" accept=".csv,text/csv" data-a="impfile" hidden>${tr('Escolher arquivo CSV')}</label>
+  <p id="imperr" role="alert" style="color:#c0392b;margin:8px 0 0;min-height:1em">${esc(p.err||'')}</p>
+  <p class="ba" style="margin:4px 0 0">${tr('O arquivo é lido no seu aparelho. Livros que você já tem são pulados, então dá para importar de novo sem duplicar.')}</p>
+  </div></div>`}
 // ---------- Seus dados (LGPD) ----------
 async function exportMine(){if(!user)return;try{
   const[pr,lo,lb,bl,rp,dv]=await Promise.all([getDoc(doc(db,'profiles',user.uid)),getDocs(query(collection(db,'loans'),where('owner','==',user.uid))),getDocs(query(collection(db,'loans'),where('borrower','==',user.uid))),getDocs(collection(db,'users',user.uid,'blocked')),getDocs(query(collection(db,'reports'),where('by','==',user.uid))),getDocs(collection(db,'users',user.uid,'devices'))]);
@@ -407,7 +480,7 @@ function lpCatSearch(){const q=lpq.trim();clearTimeout(lpct);if(nz(q).length<3){
 function libGrid(){const q=nz(libQ);
   const L=S.books.filter(b=>(!filt||(filt==='x'?!b.fmts.length:b.fmts.includes(filt)))&&(!libSt||b.status===libSt)&&(!q||nz(b.title+' '+b.author).includes(q)));
   return L.length?`<div class="grid">${L.map(b=>`<button class="bk" data-a="open" data-id="${b.id}">${cover(b,badges(b))}<div class="bt">${b.fav?'<span style="color:#d64545">♥</span> ':''}${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}</button>`).join('')}</div>`
-    +libCatHTML():(q&&lcat.q?'':'<p class="empty">'+tr(q||filt||libSt?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>')+libCatHTML()}
+    +libCatHTML():(q&&lcat.q?'':'<p class="empty">'+tr(q||filt||libSt?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>'+(q||filt||libSt||S.books.length?'':`<p style="text-align:center"><button class="lnk" data-a="impopen">${tr('Vem do Goodreads? Importe sua biblioteca')}</button></p>`))+libCatHTML()}
 function viewLib(){
   return`<h1>${tr('Biblioteca')}</h1><input type="search" data-a="ls" placeholder="${tr('Buscar na biblioteca')}" aria-label="${tr('Buscar na biblioteca')}" value="${esc(libQ)}" autocomplete="off" style="margin-bottom:12px">
   <div style="display:flex;gap:8px;align-items:flex-start"><div class="chips" style="flex:1">${Object.keys(FM).map(k=>`<button class="chip ${filt===k?'on':''}" data-a="filt" data-v="${k}" aria-pressed="${filt===k}">${FM[k][1]}</button>`).join('')}<button class="chip ${filt==='x'?'on':''}" data-a="filt" data-v="x" aria-pressed="${filt==='x'}">${tr('Não tenho')}</button></div>
@@ -571,6 +644,7 @@ function drawSheet0(){
   if(sheet==='notif'){el.innerHTML=notifSheet();return}
   if(sheet==='rep'&&rep){el.innerHTML=repSheet();return}
   if(sheet==='settings'){el.innerHTML=setSheet();return}
+  if(sheet==='imp'&&imp){el.innerHTML=impSheet();return}
   if(sheet==='blocked'){el.innerHTML=blockedSheet();return}
   if(sheet==='prof'&&pdraft){const d=pdraft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar perfil')}</h2>
     <div class="phrow">${av(me&&me.photo,d.name,72)}<div><label class="btn phbtn"><input type="file" data-a="phfile" accept="image/*" hidden>${tr(me&&me.photo?'Trocar foto':'Escolher foto')}</label>${me&&me.photo?`<button class="btn ghost phbtn" data-a="phrm">${tr('Remover foto')}</button>`:''}</div></div>
@@ -648,7 +722,7 @@ document.addEventListener('click',e=>{
   if((a==='close'||a==='close2')&&delBusy)return;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
-  else if(['file','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lsort','pbio','pnet','rtext','pnm'].includes(a))return;
+  else if(['file','impfile','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lsort','pbio','pnet','rtext','pnm'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){lg={mode:'',email:'',name:'',err:''};(pushOn()?disablePush().catch(e=>console.warn('[push]',e)):Promise.resolve()).then(()=>signOut(auth));return}
@@ -656,6 +730,11 @@ document.addEventListener('click',e=>{
   else if(a==='lgchk'){verifyCheck();return}
   else if(a==='lgsend'){if(auth.currentUser)sendEmailVerification(auth.currentUser).then(()=>msg(tr('E-mail reenviado.'),1)).catch(e=>msg(tr(authMsg(e.code))));return}
   else if(a==='export'){exportMine();return}
+  else if(a==='impopen'){openImport(sheet==='settings'?'settings':null)}
+  else if(a==='impls'){if(imp)imp.lists=!imp.lists}
+  else if(a==='impre'){if(imp)Object.assign(imp,{step:'help',plan:null,err:''})}
+  else if(a==='impgo'){impGo();return}
+  else if(a==='impok'){sheet=null;imp=null;tab='lib';filt='';libQ=''}
   else if(a==='delacct'){dconf='';delStep='';sheet='delacct';arm=null}
   else if(a==='delgo'){deleteAccount();return}
   else if(a==='scan'){startScan();return}
@@ -777,6 +856,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"],[data-a="esave"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.a==='curl'){coverFromUrl(t.value);return}
+  if(t.dataset.a==='impfile'){const f=t.files[0];t.value='';impFile(f);return}
   if(t.dataset.a==='phfile'){const f=t.files[0];t.value='';pickPhoto(f);return}
   if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
   if(t.dataset.a==='lsort'){libSt=t.value;localStorage.setItem('xiloSt',libSt);const g=$('#lg');if(g)g.innerHTML=libGrid()}
@@ -1081,7 +1161,7 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   ${sec(tr('Emprestei'),lentOut.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('para {n}',{n:esc(b.lentTo&&b.lentTo.name||tr('alguém'))})}${b.lentAt?' · '+tr('desde {d}',{d:fd(b.lentAt)}):''}</div></div></button>`).join(''))}`}
 // Ícones do menu da conta (traço, 20px)
 const mi=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-const MI={bell:mi('M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'),dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
+const MI={up:mi('M12 20V9 M7 14l5-5 5 5 M5 4h14'),bell:mi('M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'),dl:mi('M12 4v11 M7 10l5 5 5-5 M5 20h14'),new:mi('M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6-4.5-4.1 6-.7z'),doc:mi('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6'),
   lock:mi('M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z M8 11V7a4 4 0 0 1 8 0v4'),out:mi('M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3 M10 16l-4-4 4-4 M6 12h10'),del:mi('M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6'),
   edit:mi('M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4'),block:mi('M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M5.6 5.6l12.8 12.8'),ref:mi('M20 11a8 8 0 0 0-14.6-4.5L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14.6 4.5L20 16 M20 20v-4h-4'),
   gear:mi('M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z')};
@@ -1092,7 +1172,7 @@ function setSheet(){const row=(a,ic,t,x='',arrow=true,cls='')=>`<button class="m
   <h3 class="sth">${tr('Perfil')}</h3>${row('pedit',MI.edit,tr('Editar perfil'))}${row('blist',MI.block,tr('Pessoas bloqueadas'),blocked.length?String(blocked.length):'')}
   <h3 class="sth">${tr('Conta')}</h3><p class="ba" style="margin:0 0 4px">${tr('Conectado como')} <b style="color:var(--ink)">${esc(user.email||'')}</b></p>
   ${(()=>{const st=pushState();return row('push',MI.bell,tr('Notificações neste aparelho'),pushBusy?tr('Aguarde…'):tr({on:'Ligadas',off:'Desligadas',install:'Instale o app',unsupported:'Indisponível'}[st]),false)})()}
-  ${row('export',MI.dl,tr('Baixar meus dados'))}${row('logout',MI.out,tr('Sair'),'',false)}${row('delacct',MI.del,tr('Excluir minha conta'),'',false,' red')}
+  ${row('impopen',MI.up,tr('Importar dados'),'Goodreads')}${row('export',MI.dl,tr('Baixar meus dados'))}${row('logout',MI.out,tr('Sair'),'',false)}${row('delacct',MI.del,tr('Excluir minha conta'),'',false,' red')}
   <h3 class="sth">${tr('Sobre')}</h3>${link('novidades.html',MI.new,tr('Novidades'),VERSION)}${link('termos.html',MI.doc,tr('Termos de uso'))}${link('privacidade.html',MI.lock,tr('Privacidade'))}
   ${isAdmin?`<h3 class="sth">Admin</h3>${row('kwall',MI.ref,tr('Atualizar busca do catálogo'),'',false)}`:''}
   </div></div>`}
