@@ -1,0 +1,51 @@
+name: Deploy do site
+
+# Roda à mão (Actions › Deploy do site › Run workflow, também pelo app do GitHub no celular).
+# Publica o hosting da main no Firebase e cria a tag release_X.Y.Z com a versão do package.json.
+# Login no Google sem chave (Workload Identity Federation): o GitHub prova que é este repositório, na main,
+# e o Google deixa agir como a conta de serviço github-deploy (papel "Administrador do Firebase Hosting").
+# Nada a guardar em Secrets. O pool "github" e o provedor "xilo-library" só aceitam tulioarauj/xilo-library na main.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Versão e tag
+        id: v
+        run: |
+          v=$(node -p "require('./package.json').version")
+          grep -q "VERSION = '$v'" public/js/version.js || { echo "version.js não está em $v"; exit 1; }
+          echo "tag=release_$v" >> "$GITHUB_OUTPUT"
+      - uses: google-github-actions/auth@v2
+        with:
+          # 532855880072 = número do projeto xilo-library
+          workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library
+          service_account: github-deploy@xilo-library.iam.gserviceaccount.com
+      - run: npx firebase deploy --only hosting --project xilo-library --non-interactive
+      - name: Tag da versão
+        run: |
+          t=${{ steps.v.outputs.tag }}
+          if git ls-remote --exit-code --tags origin "$t" >/dev/null; then echo "Tag $t já existe"; exit 0; fi
+          git tag "$t" "$GITHUB_SHA" && git push origin "$t"
