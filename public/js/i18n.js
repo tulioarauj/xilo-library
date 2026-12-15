@@ -84,3 +84,4 @@ Object.assign(DICT.en,{"Confira o ISBN: ele não é válido.": "Check the ISBN: 
 Object.assign(DICT.es,{"Confira o ISBN: ele não é válido.": "Revisa el ISBN: no es válido."});
 Object.assign(DICT.en,{"Tem versão nova do Xilo Lib.": "A new version of Xilo Lib is available."});
 Object.assign(DICT.es,{"Tem versão nova do Xilo Lib.": "Hay una nueva versión de Xilo Lib."});
+Object.assign(DICT.en,{'Continua no catálogo do Xilo Lib':'Stays in the Xilo Lib catalog'});Object.assign(DICT.es,{'Continua no catálogo do Xilo Lib':'Sigue en el catálogo de Xilo Lib'});
