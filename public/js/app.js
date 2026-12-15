@@ -12,7 +12,7 @@ import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETA
 import{importSnapshot,sourceLabel}from"./books/normalizer.js";
 import*as ST from"./story.js";
 import{enableSheetDrag}from"./sheetdrag.js";
-import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.js";
+import{editionKey,checkDuplicates,validIsbn13,findOwned,coverByText}from"./books/duplicates.js";
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
 import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
@@ -150,11 +150,15 @@ async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=
 // Quando não há capa, a Amazon devolve um gif de 1 pixel: só vale a imagem com largura de verdade. Fica como link.
 const amzCover=isbn=>{const i10=isbn13to10(isbn||'');if(!i10)return Promise.resolve('');const u=`https://m.media-amazon.com/images/P/${i10}.01.LZZZZZZZ.jpg`;
   return within(new Promise(ok=>{const im=new Image();im.referrerPolicy='no-referrer';im.onload=()=>ok(im.naturalWidth>1?u:'');im.onerror=()=>ok('');im.src=u}),10000,'')};
-// Ao abrir: livros com ISBN e sem capa tentam a capa da Amazon (30 por vez; cada livro tenta uma vez por aparelho).
-// A capa vai para a cópia da pessoa; para o catálogo, quando é admin (os outros registros, o admin completa em "Catálogo sem capa").
-async function amzFill(){if(!user)return;const k='xiloAmz_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
-  const L=S.books.filter(b=>b.isbn&&!b.cover&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
-  for(const b of L){if(!user||deleting)return;const u=await amzCover(b.isbn);tried.add(b.id);if(u&&!b.cover&&byId(b.id)===b){b.cover=u;ch=true;if(b.cid&&isAdmin)await proposeCat(b,{cover:u},true)}}
+// Capa pelo título e autor nas fontes externas (livro sem ISBN, ou com ISBN que nenhuma fonte conhece). Fica como link.
+const textCover=b=>within(books.byText(b.title+' '+b.author).then(L=>coverByText(L,b)).catch(()=>''),15000,'');
+// Ao abrir: livros sem capa tentam a capa da Amazon (com ISBN) e depois a busca por título e autor
+// (30 por vez; cada livro tenta uma vez por aparelho). A capa vai para a cópia da pessoa e para o registro do catálogo
+// quando ela é a dona do registro ou admin: o servidor leva a capa às outras cópias (functions/catalogSync.js).
+async function amzFill(){if(!user)return;const k='xiloCov_'+user.uid;let tried;try{localStorage.removeItem('xiloAmz_'+user.uid);tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
+  const L=S.books.filter(b=>!b.cover&&!tried.has(b.id)&&!linking.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
+  for(const b of L){if(!user||deleting)return;const u=(b.isbn&&await amzCover(b.isbn))||await textCover(b);tried.add(b.id);
+    if(u&&!b.cover&&byId(b.id)===b){b.cover=u;ch=true;if(b.cid)await proposeCat(b,{cover:u},true,true)}}
   localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 // Ao abrir: liga livros antigos ao catálogo; uma vez por dia, traz as correções aprovadas para as cópias
 // (o servidor já atualiza as cópias quando o catálogo muda, functions/catalogSync.js; isto cobre o que ele não alcançou)
@@ -178,7 +182,8 @@ function kwOwn(){const k='xiloKw_'+user.uid;if(Date.now()-(+localStorage.getItem
 function applyCat(b,c){for(const f of CF){if(f==='cover')b.cover=safeU(c.cover);else if(c[f])b[f]=c[f]}if(b.page>b.pages||b.status==='read')b.page=b.pages}
 // Edição de um livro ligado ao catálogo: dono/admin muda direto; os outros mandam sugestão
 // quiet: complemento automático (sem aviso). Dona/admin: grava direto e registra no histórico.
-async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=await getDoc(ref);if(!g.exists())return;const c=g.data(),d={};
+// direct: só grava quando é dona/admin (sem mandar sugestão para aprovação)
+async function proposeCat(b,ch,quiet,direct){try{const ref=doc(db,'catalog',b.cid),g=await getDoc(ref);if(!g.exists())return;const c=g.data(),d={};if(direct&&c.by!==user.uid&&!isAdmin)return;
     for(const[f,v]of Object.entries(realChanges(c,ch)))d[f]=f==='cover'?safeU(v):v;if(!Object.keys(d).length)return;
     const old=Object.fromEntries(Object.keys(d).map(f=>[f,c[f]??'']));about[b.cid]=undefined;
     if(c.by===user.uid||isAdmin){const v=c.v+1,w=writeBatch(db);w.set(ref,{...d,t:nz(d.title||c.title),kw:kwOf(d.title||c.title,'author' in d?d.author:c.author),v},{merge:true});
@@ -187,6 +192,7 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
   }catch(e){console.error(e);if(!quiet)msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
 // Livro sem catálogo e sem capa (importado do Goodreads, por exemplo): se o ISBN não está no catálogo do Xilo,
 // busca a edição nas fontes externas, completa o que falta (capa, páginas, editora, ano, idioma) e então liga ao catálogo.
+// Sem ISBN, ou sem capa pelo ISBN, a capa vem da busca por título e autor. Ao ligar, a capa nova completa o registro.
 // O que a pessoa já tem nunca é trocado. A capa externa fica como link.
 const linking=new Set();
 async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add(b.id);try{let x={};
@@ -197,6 +203,9 @@ async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add
         const det=cleanDetails({sub:e.subtitle,pub:e.publisher,pyear:e.year,lang:e.language,ed:''});for(const k of DETAIL_FIELDS)if(!b[k]&&det[k])b[k]=det[k];
         x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}
     if(!b.cover&&byId(b.id)===b&&!b.cid){const u=await amzCover(b.isbn);if(u&&!b.cover)b.cover=u}}
+  // Sem ISBN (ou nenhuma fonte achou pelo ISBN): procura pelo título e autor
+  if(!b.cover&&byId(b.id)===b&&!b.cid){let c=null;if(b.isbn){try{const g=await catByIsbn(b.isbn);c=g&&g.data()}catch(e){}}
+    if(!(c&&safeU(c.cover))){const u=await textCover(b);if(u&&!b.cover&&byId(b.id)===b)b.cover=u}}
   if(byId(b.id)===b)await linkCat(b,b.isbn||'',x)}catch(e){console.error(e)}finally{linking.delete(b.id)}}
 // Livro sem ISBN que ganha um ao editar: um registro só por edição. Se já existe outro registro com esse ISBN, o livro passa
 // para ele; senão o próprio registro do livro ganha o ISBN (com as outras mudanças da edição), e a capa que faltar vem pelo ISBN.
@@ -207,7 +216,7 @@ async function addIsbn(b,isbn,ch){b.isbn=isbn;let g=null;try{g=await catByIsbn(i
     await proposeCat(b,add,true)}
   save();if(!sheet||sheet===b.id)render()}
 // ---------- Admin: catálogo sem capa ----------
-// Lista os registros do catálogo sem capa. "Buscar nas fontes" tenta de novo, pelo ISBN, as fontes externas (um por vez).
+// Lista os registros do catálogo sem capa. "Buscar nas fontes" tenta de novo as fontes externas, um por vez: pelo ISBN (e a Amazon) e, sem capa assim, pelo título e autor.
 // Para o resto, os links abrem a busca no Skoob (pelo Google: o Skoob não tem busca por link) e na Amazon; a pessoa
 // copia o endereço da imagem e cola no campo. Grava como admin: a versão sobe, fica no histórico e as cópias das
 // pessoas recebem a capa na sincronização diária (as do próprio admin, na hora).
@@ -224,9 +233,10 @@ async function setCatCover(id,url,kind){const ref=doc(db,'catalog',id),g=await g
   w.set(doc(collection(ref,'history')),histEntry({kind,changes:{cover:url},old:{cover:''},v,by:user.uid,byName:meName()}));await w.commit();
   let ch=false;for(const b of S.books)if(b.cid===id&&(b.cv||0)<v){applyCat(b,{...c,cover:url});b.cv=v;ch=true}if(ch)save();return true}
 const ncvDrop=id=>{if(ncv&&ncv.list)ncv.list=ncv.list.filter(x=>x.id!==id)};
-async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=ncv.list.filter(x=>x.isbn);ncv.run={i:0,n:L.length,ok:0};renderSheet();
+async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=[...ncv.list];ncv.run={i:0,n:L.length,ok:0};renderSheet();
   for(const x of L){if(!ncv||sheet!=='nocov'||!user)break;
-    try{const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null),u=(e&&safeU(e.cover))||await amzCover(x.isbn);
+    try{let u='';if(x.isbn){const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null);u=(e&&safeU(e.cover))||await amzCover(x.isbn)}
+      if(!u)u=await textCover(x);
       if(u&&await setCatCover(x.id,u,'complement')){ncv.run.ok++;ncvDrop(x.id)}}catch(e){console.error('[capa]',x.id,e)}
     if(ncv&&ncv.run){ncv.run.i++;if(sheet==='nocov')renderSheet()}}
   if(ncv&&ncv.run){const{ok,n}=ncv.run;ncv.run=null;if(sheet==='nocov')renderSheet();msg(tr('Capas encontradas: {a} de {b}.',{a:ok,b:n}),1)}}
@@ -242,11 +252,11 @@ function ncvSheet(){const p=ncv,back=`<button class="lnk" style="margin:0 0 10px
   const item=x=>`<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="bt">${esc(x.title)}</div><div class="ba">${esc(x.author)}${x.isbn?' · ISBN '+esc(x.isbn):''}</div>
     <div style="display:flex;gap:16px;margin:6px 0">${lk('https://www.google.com/search?q='+q('site:skoob.com.br '+x.title+' '+x.author),tr('Procurar no Skoob'))}${lk('https://www.amazon.com.br/s?i=stripbooks&k='+q(x.isbn||x.title+' '+x.author),tr('Procurar na Amazon'))}</div>
     <input data-a="ncurl" data-id="${esc(x.id)}" inputmode="url" placeholder="${tr('Cole o endereço da imagem')}"${p.busy[x.id]?' disabled':''}></div>`;
-  const nIsbn=L?L.filter(x=>x.isbn).length:0;
+  const nIsbn=L?L.length:0;
   return`<div class="sh" data-a="close"><div>${back}<h2>${tr('Catálogo sem capa')}</h2>
   ${L===null?`<p class="ba">${tr('Carregando…')}</p>`:!L.length?`<p class="ba">${tr('Todos os livros do catálogo têm capa.')}</p>`:`
   <p class="ba" style="margin:-4px 0 10px">${L.length>=NCV_MAX?tr('Mostrando os primeiros {n} livros sem capa.',{n:L.length}):L.length===1?tr('1 livro sem capa.'):tr('{n} livros sem capa.',{n:L.length})} ${tr('A capa salva aqui vale para todos que têm o livro.')}</p>
-  ${nIsbn?`<button class="btn ghost" data-a="ncvauto"${p.run?' disabled':''}>${p.run?tr('Buscando… {a} de {b}',{a:p.run.i,b:p.run.n}):tr('Buscar nas fontes pelo ISBN ({n})',{n:nIsbn})}</button>`:''}
+  ${nIsbn?`<button class="btn ghost" data-a="ncvauto"${p.run?' disabled':''}>${p.run?tr('Buscando… {a} de {b}',{a:p.run.i,b:p.run.n}):tr('Buscar nas fontes ({n})',{n:nIsbn})}</button>`:''}
   <p class="ba" style="margin:12px 0 0">${tr('Para os outros: abra a busca, toque e segure na capa (no computador, botão direito), copie o endereço da imagem e cole no campo.')}</p>
   ${L.map(item).join('')}`}
   </div></div>`}

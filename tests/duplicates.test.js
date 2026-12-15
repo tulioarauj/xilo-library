@@ -79,3 +79,21 @@ test('findOwned: acha meu exemplar por catálogo, ISBN ou título e autor', asyn
   assert.equal(findOwned(mine, { title: 'a hora da estrela', author: 'CLARICE LISPECTOR' }).id, 1);
   assert.equal(findOwned(mine, { title: 'Flores para Algernon', author: 'Daniel Keyes' }), null);
 });
+
+test('coverByText: só aceita a mesma obra e o mesmo autor', async () => {
+  const { coverByText } = await import('../public/js/books/duplicates.js');
+  const ed = (title, authors, cover, subtitle = '') => ({ title, subtitle, authors, cover });
+  const book = { title: 'Torto Arado', author: 'Itamar Vieira Junior' };
+  assert.equal(coverByText([ed('Torto arado', ['Itamar Vieira Júnior'], 'https://x/1.jpg')], book), 'https://x/1.jpg');
+  // Primeiro resultado sem capa é pulado
+  assert.equal(coverByText([ed('Torto Arado', ['Itamar Vieira Junior'], ''), ed('Torto Arado', ['Itamar Vieira'], 'https://x/2.jpg')], book), 'https://x/2.jpg');
+  // Outro título ou outro autor: nada
+  assert.equal(coverByText([ed('Torto Arado: edição comentada de estudo', ['Fulano'], 'https://x/3.jpg')], book), '');
+  assert.equal(coverByText([ed('Salvar o Fogo', ['Itamar Vieira Junior'], 'https://x/4.jpg')], book), '');
+  assert.equal(coverByText([ed('Torto Arado', ['Outra Pessoa'], 'https://x/5.jpg')], book), '');
+  // Subtítulo: no título do livro ou separado na fonte
+  assert.equal(coverByText([ed('Sapiens', ['Yuval Noah Harari'], 'https://x/6.jpg')], { title: 'Sapiens: Uma breve história da humanidade', author: 'Yuval Noah Harari' }), 'https://x/6.jpg');
+  assert.equal(coverByText([ed('Sapiens', ['Yuval Noah Harari'], 'https://x/7.jpg', 'Uma breve história da humanidade')], { title: 'Sapiens: Uma breve história da humanidade', author: 'Harari, Yuval' }), 'https://x/7.jpg');
+  assert.equal(coverByText([], book), '');
+  assert.equal(coverByText([ed('Torto Arado', ['Itamar'], 'https://x/8.jpg')], { title: 'Torto Arado', author: '' }), '');
+});

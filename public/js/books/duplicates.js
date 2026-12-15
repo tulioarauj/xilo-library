@@ -68,3 +68,20 @@ export function findOwned(mine, b) {
   const isb = validIsbn13(b.isbn), k = tKey(b.title, b.author);
   return mine.find(x => (b.cid && x.cid === b.cid) || (isb && validIsbn13(x.isbn) === isb) || tKey(x.title, x.author) === k) || null;
 }
+
+// Capa pelo título e autor, para livro sem ISBN (ou cujo ISBN nenhuma fonte conhece), como os importados do Goodreads.
+// editions: resultado de books.byText; book: { title, author }. Só aceita a mesma obra: título igual (normalizado),
+// com ou sem subtítulo, e um nome do autor em comum. Devolve a URL da primeira capa que passa, ou ''.
+export function coverByText(editions, book) {
+  const t = nz(book && book.title), t0 = nz(String((book && book.title) || '').split(':')[0]), a = nz(book && book.author);
+  if (!t || !a) return '';
+  const wa = new Set(a.split(' ').filter(w => w.length >= 3));
+  for (const e of editions || []) {
+    if (!e || !e.cover) continue;
+    const et = nz(e.title), ets = nz((e.title || '') + ' ' + (e.subtitle || ''));
+    if (!et || !(t === et || t === ets || t0 === et)) continue;
+    const ea = nz((e.authors || []).join(' '));
+    if (ea.split(' ').some(w => w.length >= 3 && wa.has(w))) return e.cover;
+  }
+  return '';
+}
