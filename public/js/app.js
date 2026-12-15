@@ -238,6 +238,13 @@ async function setCatCover(id,url,kind){const ref=doc(db,'catalog',id),g=await g
   w.set(doc(collection(ref,'history')),histEntry({kind,changes:{cover:url},old:{cover:''},v,by:user.uid,byName:meName()}));await w.commit();
   let ch=false;for(const b of S.books)if(b.cid===id&&(b.cv||0)<v){applyCat(b,{...c,cover:url});b.cv=v;ch=true}if(ch)save();return true}
 const ncvDrop=id=>{if(ncv&&ncv.list)ncv.list=ncv.list.filter(x=>x.id!==id)};
+// Liga ao catálogo, pelo servidor, as cópias de todas as bibliotecas que ficaram fora dele (functions/index.js, linkCopies)
+async function ncvLink(){if(!ncv||ncv.linking||!isAdmin)return;ncv.linking=true;renderSheet();
+  try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");
+    const r=(await m.httpsCallable(m.getFunctions(app,'us-central1'),'linkCopies',{timeout:300000})()).data||{};
+    msg(r.linked===1?tr('1 livro ligado ao catálogo.'):tr('{n} livros ligados ao catálogo.',{n:r.linked||0}),1);if(sheet==='nocov'){await openNoCover();return}}
+  catch(e){console.error(e);msg(tr('Não foi possível ligar os livros. Tente de novo.'))}
+  finally{if(ncv){ncv.linking=false;if(sheet==='nocov')renderSheet()}}}
 async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=[...ncv.list];ncv.run={i:0,n:L.length,ok:0};renderSheet();
   for(const x of L){if(!ncv||sheet!=='nocov'||!user)break;
     try{let u='';if(x.isbn){const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null);u=(e&&safeU(e.cover))||await amzCover(x.isbn)}
@@ -259,6 +266,8 @@ function ncvSheet(){const p=ncv,back=`<button class="lnk" style="margin:0 0 10px
     <input data-a="ncurl" data-id="${esc(x.id)}" inputmode="url" placeholder="${tr('Cole o endereço da imagem')}"${p.busy[x.id]?' disabled':''}></div>`;
   const nIsbn=L?L.length:0;
   return`<div class="sh" data-a="close"><div>${back}<h2>${tr('Catálogo sem capa')}</h2>
+  <button class="btn ghost" data-a="ncvlink"${p.linking||p.run?' disabled':''}>${p.linking?tr('Ligando…'):tr('Ligar livros fora do catálogo')}</button>
+  <p class="ba" style="margin:4px 0 14px">${tr('Livros que ficaram fora do catálogo (de qualquer pessoa) entram nele e passam a aparecer aqui se não tiverem capa.')}</p>
   ${L===null?`<p class="ba">${tr('Carregando…')}</p>`:!L.length?`<p class="ba">${tr('Todos os livros do catálogo têm capa.')}</p>`:`
   <p class="ba" style="margin:-4px 0 10px">${L.length>=NCV_MAX?tr('Mostrando os primeiros {n} livros sem capa.',{n:L.length}):L.length===1?tr('1 livro sem capa.'):tr('{n} livros sem capa.',{n:L.length})} ${tr('A capa salva aqui vale para todos que têm o livro.')}</p>
   ${nIsbn?`<button class="btn ghost" data-a="ncvauto"${p.run?' disabled':''}>${p.run?tr('Buscando… {a} de {b}',{a:p.run.i,b:p.run.n}):tr('Buscar nas fontes ({n})',{n:nIsbn})}</button>`:''}
@@ -830,6 +839,7 @@ document.addEventListener('click',e=>{
   else if(a==='more'){moreExt();return}
   else if(a==='ncvopen'){openNoCover();return}
   else if(a==='ncvauto'){ncvAuto();return}
+  else if(a==='ncvlink'){ncvLink();return}
   else if(a==='kwall'){kwFill(true).then(n=>msg(tr('Busca do catálogo atualizada: {n} livros.',{n}),1)).catch(fail);return}
   else if(a==='tab'){tab=v;fview=null;lview=null;if(v==='friends')loadSocial()}
   else if(a==='myqr'){showQR();return}
