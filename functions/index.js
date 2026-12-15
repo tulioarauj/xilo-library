@@ -11,6 +11,7 @@ import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/fire
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { bigCover, coverPath, coverUrlOk, fetchCover } from './cover.js';
 import { acceptedPush, editPush, loanPush, requestPush } from './notify.js';
+import { copyPatch } from './catalogSync.js';
 
 initializeApp();
 // us-central1: junto do Firestore (nam5). maxInstances baixo limita o custo de um bug ou abuso.
@@ -92,5 +93,52 @@ export const cacheCovers = onRequest({ invoker: 'private', timeoutSeconds: 540, 
   await Promise.all(Array.from({ length: 8 }, worker));
   const out = { total: urls.length, done, failed, left: urls.length - done - failed };
   logger.info('capas copiadas', out);
+  res.json(out);
+});
+
+// ---------- Cópias dos livros seguem o catálogo ----------
+// Registro do catálogo corrigido (a versão sobe): as cópias ligadas a ele, em todas as bibliotecas, recebem os dados
+// na hora (título, autor, capa, páginas, detalhes, gêneros). O que é da pessoa não muda. Ver catalogSync.js.
+/** Aplica `cat` às cópias de `books` que estão atrás. Devolve quantas mudaram. */
+async function applyToCopies(docs, cat, oldCat) {
+  const db = getFirestore();
+  let w = db.batch(), k = 0, n = 0;
+  for (const d of docs) {
+    const up = copyPatch(d.data(), cat, oldCat);
+    if (!up) continue;
+    w.update(d.ref, up); n++;
+    if (++k === 400) { await w.commit(); w = db.batch(); k = 0; }
+  }
+  if (k) await w.commit();
+  return n;
+}
+
+export const onCatalogUpdate = onDocumentWritten('catalog/{id}', async e => {
+  const before = e.data?.before?.data(), after = e.data?.after?.data();
+  // Só correções (a versão sobe); mudar só as palavras de busca não sobe a versão
+  if (!before || !after || !(after.v > (before.v || 0))) return;
+  const snap = await getFirestore().collectionGroup('books').where('cid', '==', e.params.id).get();
+  const n = await applyToCopies(snap.docs, after, before);
+  logger.info('cópias atualizadas', { id: e.params.id, v: after.v, copies: snap.size, changed: n });
+});
+
+// Acerto geral: todas as cópias ligadas ao catálogo que estão atrás da versão do registro. Privada (token do gcloud).
+// Para depois de instalar a atualização automática, ou se ela falhar. Pode ser chamada de novo.
+export const syncAllCopies = onRequest({ invoker: 'private', timeoutSeconds: 540, memory: '512MiB' }, async (req, res) => {
+  const db = getFirestore();
+  const books = (await db.collectionGroup('books').get()).docs.filter(d => typeof d.get('cid') === 'string' && d.get('cid'));
+  const byCid = new Map();
+  for (const d of books) { const c = d.get('cid'); if (!byCid.has(c)) byCid.set(c, []); byCid.get(c).push(d); }
+  const cids = [...byCid.keys()];
+  let changed = 0, missing = 0;
+  for (let i = 0; i < cids.length; i += 100) {
+    const snaps = await db.getAll(...cids.slice(i, i + 100).map(c => db.doc('catalog/' + c)));
+    for (const s of snaps) {
+      if (!s.exists) { missing++; continue; }
+      changed += await applyToCopies(byCid.get(s.id), s.data(), null);
+    }
+  }
+  const out = { copies: books.length, records: cids.length, missing, changed };
+  logger.info('acerto das cópias', out);
   res.json(out);
 });
