@@ -163,8 +163,12 @@ const covMark=id=>{if(!user)return;const t=covTried();t.add(id);localStorage.set
 // Capa de link externo vira uma imagem pequena guardada no livro (200 px, como no cadastro): abre na hora, sem baixar
 // a imagem grande de outro site (a da Amazon chega a vários MB). Sem CORS no site ou em caso de erro, fica o link.
 const small=async u=>u&&/^https?:/.test(u)&&!GCOVER.test(u)?await within(cacheCover(u),15000,u):u;
-async function coverFill(b){if(b.cover)return false;const u=await small((b.isbn&&await amzCover(b.isbn))||await textCover(b));covMark(b.id);
-  if(!u||b.cover||byId(b.id)!==b)return false;b.cover=u;save();if(b.cid)await proposeCat(b,{cover:u},true,true);return true}
+// Guarda o link original da capa que virou imagem pequena (bigSrc), para os stories usarem a capa grande.
+// bigFp: final da imagem pequena; se a capa mudar depois (correção no catálogo), o link antigo deixa de valer.
+const setCover=(b,orig,c)=>{b.cover=c;if(c!==orig&&c.startsWith('data:')){b.bigSrc=orig;b.bigFp=c.slice(-32)}else{delete b.bigSrc;delete b.bigFp}};
+const bigOf=b=>b.bigSrc&&b.bigFp&&String(b.cover||'').slice(-32)===b.bigFp?b.bigSrc:b.cover;
+async function coverFill(b){if(b.cover)return false;const o=(b.isbn&&await amzCover(b.isbn))||await textCover(b),u=await small(o);covMark(b.id);
+  if(!u||b.cover||byId(b.id)!==b)return false;setCover(b,o,u);save();if(b.cid)await proposeCat(b,{cover:u},true,true);return true}
 // Faz fn em cada item, n por vez
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length)await fn(items[i++])}))}
 // Ao abrir: capas que são link de outro site viram imagem pequena (30 por vez; cada livro tenta uma vez por aparelho).
@@ -172,7 +176,7 @@ async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Mat
 async function thumbFill(){if(!user)return;const k='xiloThumb_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
   const L=S.books.filter(b=>/^https?:/.test(b.cover||'')&&!GCOVER.test(b.cover)&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
   await pool(L,4,async b=>{if(!user||deleting)return;const u=b.cover,c=await small(u);tried.add(b.id);
-    if(c.startsWith('data:')&&b.cover===u&&byId(b.id)===b){b.cover=c;ch=true;if(b.cid)await proposeCat(b,{cover:c},true,true)}});
+    if(c.startsWith('data:')&&b.cover===u&&byId(b.id)===b){setCover(b,u,c);ch=true;if(b.cid)await proposeCat(b,{cover:c},true,true)}});
   localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 async function amzFill(){if(!user)return;const tried=covTried();
   const L=S.books.filter(b=>!b.cover&&!tried.has(b.id)&&!linking.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
@@ -216,7 +220,7 @@ async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add
   if(b.isbn&&!b.cover){let inCat=false;try{inCat=!!(await catByIsbn(b.isbn))}catch(e){}
     if(!inCat){const e=await within(books.byIsbn(b.isbn).catch(()=>null),12000,null);
       if(e&&byId(b.id)===b&&!b.cid){const s0=(e.from&&e.from.title)||e.source;
-        if(!b.cover&&safeU(e.cover)){const u=await small(safeU(e.cover));if(!b.cover)b.cover=u}if(!b.pages&&e.pages>0){b.pages=e.pages;if(b.status==='read')b.page=b.pages}
+        if(!b.cover&&safeU(e.cover)){const o=safeU(e.cover),u=await small(o);if(!b.cover)setCover(b,o,u)}if(!b.pages&&e.pages>0){b.pages=e.pages;if(b.status==='read')b.page=b.pages}
         const det=cleanDetails({sub:e.subtitle,pub:e.publisher,pyear:e.year,lang:e.language,ed:''});for(const k of DETAIL_FIELDS)if(!b[k]&&det[k])b[k]=det[k];
         x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}
   }
@@ -1238,8 +1242,8 @@ async function storyCover(u){if(!u)return null;
   try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");const r=await m.httpsCallable(m.getFunctions(app,'us-central1'),'storyCover',{timeout:20000})({url:u});
     return await imgLoad(`data:${r.data.type};base64,${r.data.data}`)}catch(e){console.warn('[capa]',e);return null}}
 async function storyURL(){const s=story;if(!s)return;const b=byId(s.bid),st=s.style;if(!b||s.urls[st])return;
-  try{const d=ST.storyData(b,{name:me?me.name:'',lang:LG,tr});await Promise.all(ST.FONTS.map(f=>document.fonts.load(f)));
-    s.imgP=s.imgP||storyCover(d.cover);const img=await s.imgP;
+  try{const d=ST.storyData({...b,cover:bigOf(b)},{name:me?me.name:'',lang:LG,tr});await Promise.all(ST.FONTS.map(f=>document.fonts.load(f)));
+    s.imgP=s.imgP||storyCover(d.cover).then(i=>i||(d.cover!==b.cover&&String(b.cover||'').startsWith('data:')?imgLoad(b.cover):null));const img=await s.imgP;
     const cv=document.createElement('canvas');cv.width=ST.W;cv.height=ST.H;ST.drawStory(cv.getContext('2d'),st,d,img);
     const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.92));if(!blob)throw new Error('imagem');if(story!==s)return;s.blobs[st]=blob;s.urls[st]=URL.createObjectURL(blob)}
   catch(e){console.error(e);if(story===s)msg(tr('Não foi possível montar a imagem.'))}
