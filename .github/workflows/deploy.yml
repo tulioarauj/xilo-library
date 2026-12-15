@@ -8,6 +8,11 @@ name: Deploy do site
 
 on:
   workflow_dispatch:
+    inputs:
+      functions:
+        description: 'Cloud Functions para publicar junto, separadas por vírgula (ex.: linkCopies). Vazio = só o site.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -44,6 +49,14 @@ jobs:
           workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library
           service_account: github-deploy@xilo-library.iam.gserviceaccount.com
       - run: npx firebase deploy --only hosting --project xilo-library --non-interactive
+      - name: Cloud Functions
+        if: inputs.functions != ''
+        env:
+          FNS: ${{ inputs.functions }}
+        run: |
+          [[ "$FNS" =~ ^[A-Za-z0-9,]+$ ]] || { echo "Nomes inválidos: $FNS"; exit 1; }
+          npm ci --prefix functions
+          npx firebase deploy --only "$(echo "$FNS" | sed 's/[^,]*/functions:&/g')" --project xilo-library --non-interactive --force
       - name: Tag da versão
         run: |
           t=${{ steps.v.outputs.tag }}

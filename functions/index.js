@@ -12,6 +12,7 @@ import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { bigCover, coverPath, coverUrlOk, fetchCover } from './cover.js';
 import { acceptedPush, editPush, loanPush, requestPush } from './notify.js';
 import { copyPatch } from './catalogSync.js';
+import { copyKey, linkPatch, recordFromCopy, validIsbn13 } from './catalogLink.js';
 
 initializeApp();
 // us-central1: junto do Firestore (nam5). maxInstances baixo limita o custo de um bug ou abuso.
@@ -141,4 +142,53 @@ export const syncAllCopies = onRequest({ invoker: 'private', timeoutSeconds: 540
   const out = { copies: books.length, records: cids.length, missing, changed };
   logger.info('acerto das cópias', out);
   res.json(out);
+});
+
+// ---------- Admin: ligar ao catálogo as cópias que ficaram fora dele ----------
+// O app liga os livros de cada pessoa no aparelho dela. Quando isso não aconteceu (importação do Goodreads com o app
+// fechado cedo, por exemplo), o admin liga daqui: usa o registro que já existe (mesmo ISBN ou mesma edição) ou cria um
+// em nome da dona da cópia. Depois os livros sem capa aparecem em "Catálogo sem capa", e a capa salva lá chega a todos.
+const lite = o => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, typeof x === 'string' && x.startsWith('data:') ? '(foto)' : x]));
+async function isAdminUid(uid) { return !!uid && (await getFirestore().doc(`admins/${uid}`).get()).exists; }
+
+export const linkCopies = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async req => {
+  if (!req.auth || !(await isAdminUid(req.auth.uid))) throw new HttpsError('permission-denied', 'admin');
+  const db = getFirestore();
+  const all = (await db.collectionGroup('books').get()).docs.filter(d => !d.get('cid') && d.ref.parent.parent);
+  const names = new Map(), recs = new Map();
+  const nameOf = async uid => { if (!names.has(uid)) { const p = await db.doc(`profiles/${uid}`).get(); names.set(uid, (p.exists && p.get('name')) || ''); } return names.get(uid); };
+  // Registro de uma chave: o de id igual à chave ou, com ISBN, um registro antigo que ganhou esse ISBN depois
+  const recOf = async (key, isbn) => {
+    if (recs.has(key)) return recs.get(key);
+    let s = await db.doc(`catalog/${key}`).get();
+    if (!s.exists && isbn) { const q = await db.collection('catalog').where('isbn', '==', isbn).limit(1).get(); s = q.docs[0] || s; }
+    const r = s.exists ? { id: s.id, data: s.data() } : null; recs.set(key, r); return r;
+  };
+  let linked = 0, created = 0, completed = 0, skipped = 0;
+  for (const d of all) {
+    const b = d.data(), uid = d.ref.parent.parent.id, key = copyKey(b);
+    if (!key) { skipped++; continue; }
+    try {
+      const rec = await recOf(key, validIsbn13(b.isbn));
+      if (!rec) {
+        const name = await nameOf(uid), r = recordFromCopy(b, { uid, name }), ref = db.doc(`catalog/${key}`), w = db.batch();
+        w.create(ref, r);
+        w.set(ref.collection('history').doc(), { kind: 'create', changes: {}, old: {}, v: 1, by: uid, byName: r.byName, from: '', at: Date.now() });
+        w.update(d.ref, { cid: key, cv: 1 });
+        await w.commit(); recs.set(key, { id: key, data: r }); created++; linked++; continue;
+      }
+      const { copy, cat } = linkPatch(b, rec.id, rec.data);
+      if (Object.keys(cat).length) {
+        // Completa o registro com o que a cópia tem e ele não (a versão sobe e as outras cópias recebem)
+        const v = (rec.data.v || 1) + 1, ref = db.doc(`catalog/${rec.id}`), w = db.batch();
+        w.update(ref, { ...cat, v });
+        w.set(ref.collection('history').doc(), { kind: 'complement', changes: lite(cat), old: Object.fromEntries(Object.keys(cat).map(k => [k, rec.data[k] ?? ''])), v, by: req.auth.uid, byName: '', from: uid, at: Date.now() });
+        await w.commit(); rec.data = { ...rec.data, ...cat, v }; copy.cv = v; completed++;
+      }
+      await d.ref.update(copy); linked++;
+    } catch (e) { logger.warn('cópia não ligada', { uid, id: d.id, key, why: String(e.message || e) }); skipped++; }
+  }
+  const out = { found: all.length, linked, created, completed, skipped };
+  logger.info('cópias ligadas pelo admin', out);
+  return out;
 });
