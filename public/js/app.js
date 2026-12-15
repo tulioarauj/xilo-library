@@ -12,7 +12,7 @@ import{kwOf,queryTokens,kwQueryToken,matchesTokens,createCatalogFirstSearch,DETA
 import{importSnapshot,sourceLabel}from"./books/normalizer.js";
 import*as ST from"./story.js";
 import{enableSheetDrag}from"./sheetdrag.js";
-import{editionKey,checkDuplicates,validIsbn13,findOwned}from"./books/duplicates.js";
+import{editionKey,checkDuplicates,validIsbn13,findOwned,coverByText}from"./books/duplicates.js";
 import{sortedGenres,MAX_GENRES,cleanGenres,genreName}from"./books/genres.js";
 import{anonPatch,chunks,exportData,confirmOk,CONFIRM_WORD,checkAuthForm,authMsg}from"./account.js";
 import{NETS,BIO_MAX,netIcon,normLink,linkHref,cleanLinks,normBio}from"./links.js";
@@ -150,11 +150,15 @@ async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=
 // Quando não há capa, a Amazon devolve um gif de 1 pixel: só vale a imagem com largura de verdade. Fica como link.
 const amzCover=isbn=>{const i10=isbn13to10(isbn||'');if(!i10)return Promise.resolve('');const u=`https://m.media-amazon.com/images/P/${i10}.01.LZZZZZZZ.jpg`;
   return within(new Promise(ok=>{const im=new Image();im.referrerPolicy='no-referrer';im.onload=()=>ok(im.naturalWidth>1?u:'');im.onerror=()=>ok('');im.src=u}),10000,'')};
-// Ao abrir: livros com ISBN e sem capa tentam a capa da Amazon (30 por vez; cada livro tenta uma vez por aparelho).
-// A capa vai para a cópia da pessoa; para o catálogo, quando é admin (os outros registros, o admin completa em "Catálogo sem capa").
-async function amzFill(){if(!user)return;const k='xiloAmz_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
-  const L=S.books.filter(b=>b.isbn&&!b.cover&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
-  for(const b of L){if(!user||deleting)return;const u=await amzCover(b.isbn);tried.add(b.id);if(u&&!b.cover&&byId(b.id)===b){b.cover=u;ch=true;if(b.cid&&isAdmin)await proposeCat(b,{cover:u},true)}}
+// Capa pelo título e autor nas fontes externas (livro sem ISBN, ou com ISBN que nenhuma fonte conhece). Fica como link.
+const textCover=b=>within(books.byText(b.title+' '+b.author).then(L=>coverByText(L,b)).catch(()=>''),15000,'');
+// Ao abrir: livros sem capa tentam a capa da Amazon (com ISBN) e depois a busca por título e autor
+// (30 por vez; cada livro tenta uma vez por aparelho). A capa vai para a cópia da pessoa e para o registro do catálogo
+// quando ela é a dona do registro ou admin: o servidor leva a capa às outras cópias (functions/catalogSync.js).
+async function amzFill(){if(!user)return;const k='xiloCov_'+user.uid;let tried;try{localStorage.removeItem('xiloAmz_'+user.uid);tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
+  const L=S.books.filter(b=>!b.cover&&!tried.has(b.id)&&!linking.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
+  for(const b of L){if(!user||deleting)return;const u=(b.isbn&&await amzCover(b.isbn))||await textCover(b);tried.add(b.id);
+    if(u&&!b.cover&&byId(b.id)===b){b.cover=u;ch=true;if(b.cid)await proposeCat(b,{cover:u},true,true)}}
   localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 // Ao abrir: liga livros antigos ao catálogo; uma vez por dia, traz as correções aprovadas para as cópias
 // (o servidor já atualiza as cópias quando o catálogo muda, functions/catalogSync.js; isto cobre o que ele não alcançou)
@@ -178,7 +182,8 @@ function kwOwn(){const k='xiloKw_'+user.uid;if(Date.now()-(+localStorage.getItem
 function applyCat(b,c){for(const f of CF){if(f==='cover')b.cover=safeU(c.cover);else if(c[f])b[f]=c[f]}if(b.page>b.pages||b.status==='read')b.page=b.pages}
 // Edição de um livro ligado ao catálogo: dono/admin muda direto; os outros mandam sugestão
 // quiet: complemento automático (sem aviso). Dona/admin: grava direto e registra no histórico.
-async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=await getDoc(ref);if(!g.exists())return;const c=g.data(),d={};
+// direct: só grava quando é dona/admin (sem mandar sugestão para aprovação)
+async function proposeCat(b,ch,quiet,direct){try{const ref=doc(db,'catalog',b.cid),g=await getDoc(ref);if(!g.exists())return;const c=g.data(),d={};if(direct&&c.by!==user.uid&&!isAdmin)return;
     for(const[f,v]of Object.entries(realChanges(c,ch)))d[f]=f==='cover'?safeU(v):v;if(!Object.keys(d).length)return;
     const old=Object.fromEntries(Object.keys(d).map(f=>[f,c[f]??'']));about[b.cid]=undefined;
     if(c.by===user.uid||isAdmin){const v=c.v+1,w=writeBatch(db);w.set(ref,{...d,t:nz(d.title||c.title),kw:kwOf(d.title||c.title,'author' in d?d.author:c.author),v},{merge:true});
@@ -187,6 +192,7 @@ async function proposeCat(b,ch,quiet){try{const ref=doc(db,'catalog',b.cid),g=aw
   }catch(e){console.error(e);if(!quiet)msg(tr('Sem conexão: a correção não foi enviada ao catálogo.'))}}
 // Livro sem catálogo e sem capa (importado do Goodreads, por exemplo): se o ISBN não está no catálogo do Xilo,
 // busca a edição nas fontes externas, completa o que falta (capa, páginas, editora, ano, idioma) e então liga ao catálogo.
+// Sem ISBN, ou sem capa pelo ISBN, a capa vem da busca por título e autor. Ao ligar, a capa nova completa o registro.
 // O que a pessoa já tem nunca é trocado. A capa externa fica como link.
 const linking=new Set();
 async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add(b.id);try{let x={};
@@ -197,6 +203,9 @@ async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add
         const det=cleanDetails({sub:e.subtitle,pub:e.publisher,pyear:e.year,lang:e.language,ed:''});for(const k of DETAIL_FIELDS)if(!b[k]&&det[k])b[k]=det[k];
         x={desc:e.description,src:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:undefined,imp:importSnapshot(e)}}}
     if(!b.cover&&byId(b.id)===b&&!b.cid){const u=await amzCover(b.isbn);if(u&&!b.cover)b.cover=u}}
+  // Sem ISBN (ou nenhuma fonte achou pelo ISBN): procura pelo título e autor
+  if(!b.cover&&byId(b.id)===b&&!b.cid){let c=null;if(b.isbn){try{const g=await catByIsbn(b.isbn);c=g&&g.data()}catch(e){}}
+    if(!(c&&safeU(c.cover))){const u=await textCover(b);if(u&&!b.cover&&byId(b.id)===b)b.cover=u}}
   if(byId(b.id)===b)await linkCat(b,b.isbn||'',x)}catch(e){console.error(e)}finally{linking.delete(b.id)}}
 // Livro sem ISBN que ganha um ao editar: um registro só por edição. Se já existe outro registro com esse ISBN, o livro passa
 // para ele; senão o próprio registro do livro ganha o ISBN (com as outras mudanças da edição), e a capa que faltar vem pelo ISBN.
