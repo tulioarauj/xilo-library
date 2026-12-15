@@ -1,0 +1,53 @@
+name: Deploy do site
+
+# Roda à mão (Actions › Deploy do site › Run workflow, também pelo app do GitHub no celular).
+# Publica o hosting da main no Firebase e cria a tag release_X.Y.Z com a versão do package.json.
+# Precisa do segredo FIREBASE_SERVICE_ACCOUNT (Settings › Secrets and variables › Actions):
+# o JSON de uma conta de serviço do projeto xilo-library com o papel "Administrador do Firebase Hosting".
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Versão e tag
+        id: v
+        run: |
+          v=$(node -p "require('./package.json').version")
+          grep -q "VERSION = '$v'" public/js/version.js || { echo "version.js não está em $v"; exit 1; }
+          echo "tag=release_$v" >> "$GITHUB_OUTPUT"
+      - name: Credencial do Firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          [ -n "$SA" ] || { echo "Falta o segredo FIREBASE_SERVICE_ACCOUNT"; exit 1; }
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - run: npx firebase deploy --only hosting --project xilo-library --non-interactive
+      - name: Tag da versão
+        run: |
+          t=${{ steps.v.outputs.tag }}
+          if git ls-remote --exit-code --tags origin "$t" >/dev/null; then echo "Tag $t já existe"; exit 0; fi
+          git tag "$t" "$GITHUB_SHA" && git push origin "$t"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
