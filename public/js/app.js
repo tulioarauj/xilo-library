@@ -216,7 +216,7 @@ async function addIsbn(b,isbn,ch){b.isbn=isbn;let g=null;try{g=await catByIsbn(i
     await proposeCat(b,add,true)}
   save();if(!sheet||sheet===b.id)render()}
 // ---------- Admin: catálogo sem capa ----------
-// Lista os registros do catálogo sem capa. "Buscar nas fontes" tenta de novo, pelo ISBN, as fontes externas (um por vez).
+// Lista os registros do catálogo sem capa. "Buscar nas fontes" tenta de novo as fontes externas, um por vez: pelo ISBN (e a Amazon) e, sem capa assim, pelo título e autor.
 // Para o resto, os links abrem a busca no Skoob (pelo Google: o Skoob não tem busca por link) e na Amazon; a pessoa
 // copia o endereço da imagem e cola no campo. Grava como admin: a versão sobe, fica no histórico e as cópias das
 // pessoas recebem a capa na sincronização diária (as do próprio admin, na hora).
@@ -233,9 +233,10 @@ async function setCatCover(id,url,kind){const ref=doc(db,'catalog',id),g=await g
   w.set(doc(collection(ref,'history')),histEntry({kind,changes:{cover:url},old:{cover:''},v,by:user.uid,byName:meName()}));await w.commit();
   let ch=false;for(const b of S.books)if(b.cid===id&&(b.cv||0)<v){applyCat(b,{...c,cover:url});b.cv=v;ch=true}if(ch)save();return true}
 const ncvDrop=id=>{if(ncv&&ncv.list)ncv.list=ncv.list.filter(x=>x.id!==id)};
-async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=ncv.list.filter(x=>x.isbn);ncv.run={i:0,n:L.length,ok:0};renderSheet();
+async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=[...ncv.list];ncv.run={i:0,n:L.length,ok:0};renderSheet();
   for(const x of L){if(!ncv||sheet!=='nocov'||!user)break;
-    try{const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null),u=(e&&safeU(e.cover))||await amzCover(x.isbn);
+    try{let u='';if(x.isbn){const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null);u=(e&&safeU(e.cover))||await amzCover(x.isbn)}
+      if(!u)u=await textCover(x);
       if(u&&await setCatCover(x.id,u,'complement')){ncv.run.ok++;ncvDrop(x.id)}}catch(e){console.error('[capa]',x.id,e)}
     if(ncv&&ncv.run){ncv.run.i++;if(sheet==='nocov')renderSheet()}}
   if(ncv&&ncv.run){const{ok,n}=ncv.run;ncv.run=null;if(sheet==='nocov')renderSheet();msg(tr('Capas encontradas: {a} de {b}.',{a:ok,b:n}),1)}}
@@ -251,11 +252,11 @@ function ncvSheet(){const p=ncv,back=`<button class="lnk" style="margin:0 0 10px
   const item=x=>`<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="bt">${esc(x.title)}</div><div class="ba">${esc(x.author)}${x.isbn?' · ISBN '+esc(x.isbn):''}</div>
     <div style="display:flex;gap:16px;margin:6px 0">${lk('https://www.google.com/search?q='+q('site:skoob.com.br '+x.title+' '+x.author),tr('Procurar no Skoob'))}${lk('https://www.amazon.com.br/s?i=stripbooks&k='+q(x.isbn||x.title+' '+x.author),tr('Procurar na Amazon'))}</div>
     <input data-a="ncurl" data-id="${esc(x.id)}" inputmode="url" placeholder="${tr('Cole o endereço da imagem')}"${p.busy[x.id]?' disabled':''}></div>`;
-  const nIsbn=L?L.filter(x=>x.isbn).length:0;
+  const nIsbn=L?L.length:0;
   return`<div class="sh" data-a="close"><div>${back}<h2>${tr('Catálogo sem capa')}</h2>
   ${L===null?`<p class="ba">${tr('Carregando…')}</p>`:!L.length?`<p class="ba">${tr('Todos os livros do catálogo têm capa.')}</p>`:`
   <p class="ba" style="margin:-4px 0 10px">${L.length>=NCV_MAX?tr('Mostrando os primeiros {n} livros sem capa.',{n:L.length}):L.length===1?tr('1 livro sem capa.'):tr('{n} livros sem capa.',{n:L.length})} ${tr('A capa salva aqui vale para todos que têm o livro.')}</p>
-  ${nIsbn?`<button class="btn ghost" data-a="ncvauto"${p.run?' disabled':''}>${p.run?tr('Buscando… {a} de {b}',{a:p.run.i,b:p.run.n}):tr('Buscar nas fontes pelo ISBN ({n})',{n:nIsbn})}</button>`:''}
+  ${nIsbn?`<button class="btn ghost" data-a="ncvauto"${p.run?' disabled':''}>${p.run?tr('Buscando… {a} de {b}',{a:p.run.i,b:p.run.n}):tr('Buscar nas fontes ({n})',{n:nIsbn})}</button>`:''}
   <p class="ba" style="margin:12px 0 0">${tr('Para os outros: abra a busca, toque e segure na capa (no computador, botão direito), copie o endereço da imagem e cole no campo.')}</p>
   ${L.map(item).join('')}`}
   </div></div>`}
