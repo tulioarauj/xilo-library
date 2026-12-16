@@ -19,6 +19,7 @@ A documentação completa está em [docs/](docs/README.md):
 - [Catálogo](docs/catalogo.md): registros, cópias, ISBN, correções, capas e fontes externas
 - [Cloud Functions](docs/functions.md)
 - [Desenvolvimento](docs/desenvolvimento.md): comandos, fluxo de PR, versões, CI e deploy
+- [Testes](docs/testes.md): unidade, regras e ponta a ponta (Playwright)
 - [Ferramentas de admin](docs/ferramentas.md): seed e manutenção do catálogo
 
 ## Começar
@@ -27,6 +28,7 @@ A documentação completa está em [docs/](docs/README.md):
 npm install
 npm test             # testes de unidade
 npm run test:rules   # regras do Firestore e do Storage (precisa de Java 21+)
+npm run test:e2e     # ponta a ponta com Playwright nos emuladores (Java 21+)
 npm run serve        # http://localhost:5000
 ```
 
@@ -47,6 +49,7 @@ public/                 Site publicado no Firebase Hosting (só o que está aqui
   termos.html           Termos de uso
 functions/              Cloud Functions
 tests/                  Testes de unidade (node --test)
+tests/e2e/              Testes de ponta a ponta (Playwright)
 rules-tests/            Testes das regras (emuladores)
 tools/                  Seed do catálogo (tools/out/ fica fora do Git)
 docs/                   Documentação
@@ -55,6 +58,7 @@ firestore.rules         Regras do Firestore
 storage.rules           Regras do Storage
 firestore.indexes.json  Índices do Firestore
 firebase.json           Hosting (cabeçalhos de segurança), Firestore, Storage, Functions e emuladores
+playwright.config.js    Configuração dos testes de ponta a ponta
 ```
 
 ## Licença

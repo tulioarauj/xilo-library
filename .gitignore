@@ -32,3 +32,7 @@ serviceAccount*.json
 
 # Saída do script de povoamento do catálogo
 tools/out/
+
+# Testes de ponta a ponta (Playwright): resultados e relatório
+test-results/
+playwright-report/
