@@ -489,8 +489,10 @@ const detHTML=(d,o)=>`<label style="margin-top:6px">${tr('Subtítulo')}</label><
 let about={};
 const langName=c=>{if(!c)return'';try{return new Intl.DisplayNames([LG],{type:'language'}).of(c)||c}catch(e){return c}};
 const srcName=s=>!s||!s.p||s.p==='manual'?tr('cadastro manual'):sourceLabel({p:s.p,kind:s.k||''});
-async function loadAbout(cid){about[cid]='l';let a={desc:'',src:null,byName:'',at:0,isbn:''};
-  try{const g=await getDoc(doc(db,'catalog',cid));if(g.exists()){const c=g.data();a={desc:c.desc||'',src:c.src||null,byName:c.byName||'',at:c.at||0,isbn:c.isbn||''}}}catch(e){console.error(e)}
+// Quem grava direto no catálogo (sem aprovação): admin ou quem cadastrou o registro (o dono vem de loadAbout)
+const catDirect=cid=>isAdmin||!!(user&&about[cid]&&about[cid]!=='l'&&about[cid].by===user.uid);
+async function loadAbout(cid){about[cid]='l';let a={desc:'',src:null,byName:'',at:0,isbn:'',by:''};
+  try{const g=await getDoc(doc(db,'catalog',cid));if(g.exists()){const c=g.data();a={desc:c.desc||'',src:c.src||null,byName:c.byName||'',at:c.at||0,isbn:c.isbn||'',by:c.by||''}}}catch(e){console.error(e)}
   about[cid]=a;const b=typeof sheet==='number'&&byId(sheet);if(b&&b.cid===cid)renderSheet()}
 function aboutHTML(b){const a=b.cid?about[b.cid]:null;if(b.cid&&a===undefined)loadAbout(b.cid);
   const kv=[[tr('Gêneros'),gnames(b.gen)],[tr('Subtítulo'),b.sub],[tr('Editora'),b.pub],[tr('Ano'),b.pyear||''],[tr('Edição'),b.ed],[tr('Idioma'),langName(b.lang)],['ISBN',b.isbn||(a&&a.isbn)]].filter(x=>x[1]);
@@ -823,7 +825,7 @@ function drawSheet0(){
     <label>${tr('Título')}</label><input data-f="title" value="${esc(d.title)}"><label>${tr('Autor')}</label><input data-f="author" value="${esc(d.author)}">
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
     ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!(byId(d.editId)||{}).isbn,desc:d.desc!=null}))}
-    ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
+    ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${catDirect((byId(d.editId)||{}).cid)?tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para todos que têm este livro.'):tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='notif'){el.innerHTML=notifSheet();return}
   if(sheet==='rep'&&rep){el.innerHTML=repSheet();return}
   if(sheet==='settings'){el.innerHTML=setSheet();return}
