@@ -1,0 +1,81 @@
+# Desenvolvimento, CI e publicação
+
+## Requisitos e comandos
+
+Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase ...`). Os testes das regras precisam de Java 21+ para os emuladores.
+
+| Comando | O que faz |
+|---|---|
+| `npm install` | Instala as dependências de desenvolvimento |
+| `npm test` | Testes de unidade (`tests/`, `node --test`) |
+| `npm run test:rules` | Testes das regras do Firestore e do Storage nos emuladores (`rules-tests/`) |
+| `npm run serve` | Serve `public/` em `http://localhost:5000` |
+| `npm run seed -- <comando>` | Script do catálogo (ver [ferramentas.md](ferramentas.md)) |
+
+## Fluxo de trabalho
+
+1. Crie uma branch `dev_<assunto>` a partir da `main`.
+2. Abra um pull request para a `main`. Cada PR roda o workflow **Preview do PR**:
+   - primeiro os testes (`test / test`);
+   - depois, se passarem, publica o site do PR num canal de preview próprio e comenta o link no PR.
+3. Depois do merge, publique pelo workflow **Deploy do site**.
+
+> ⚠️ O preview usa o Firestore, o Storage, o Auth e as Functions **de produção**. Só o HTML, o CSS e o JS são do PR. O que for salvo no preview vale de verdade. Regras e Functions alteradas no PR não entram no preview.
+
+## Versões
+
+Versão nova de funcionalidade sobe o número do meio (1.10.0); correção sobe o último (1.10.3). Ao lançar uma versão:
+
+1. `package.json`: `"version"`.
+2. `public/js/version.js`: `VERSION`. Um teste confere que é igual ao `package.json`.
+3. `public/sw.js`: a versão do cache, `V` (`xilo-vNN`).
+4. `public/novidades.html`: seção nova no topo, com a tag **Atual** (tirada da versão anterior).
+
+O deploy cria a tag `release_X.Y.Z` no commit publicado.
+
+## Workflows (`.github/workflows/`)
+
+| Workflow | Quando roda | O que faz |
+|---|---|---|
+| `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | `npm test` e `npm run test:rules` |
+| `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica o canal `pr-<n>` (vence em 7 dias), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork só rodam os testes |
+| `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras (`rules = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
+
+Pelo terminal:
+
+```sh
+gh workflow run deploy.yml --ref main                                        # só o site
+gh workflow run deploy.yml --ref main -f rules=true                          # site + regras
+gh workflow run deploy.yml --ref main -f functions=onCatalogUpdate,syncAllCopies
+```
+
+### Login do GitHub no Google Cloud
+
+Os workflows entram no Google Cloud sem chave guardada, por Workload Identity Federation: o GitHub prova de qual repositório e evento vem, e o Google deixa agir como a conta de serviço `github-deploy`.
+
+| Provedor (pool `github`) | Aceita |
+|---|---|
+| `xilo-library` | `tulioarauj/xilo-library`, só na `main` (deploy) |
+| `xilo-library-pr` | `tulioarauj/xilo-library`, só eventos `pull_request` (preview) |
+
+## Cuidados
+
+- **Cache offline:** arquivo novo em `public/css/` ou `public/js/` entra na lista `SHELL` de `public/sw.js`.
+- **CSP:** serviço externo novo (API, CDN, fonte) entra na CSP de `firebase.json`. Não use `onclick` nem `onerror` no HTML.
+- **Traduções:** texto novo na tela passa por `tr()` e ganha a versão em inglês e em espanhol em `public/js/i18n.js`.
+- **Regras:** mudou `firestore.rules`? Inclua teste em `rules-tests/` e publique com `rules = true`.
+- **Functions:** mudou uma Function? Publique listando o nome dela.
+
+## Configurar um projeto Firebase do zero
+
+Só é preciso para um ambiente próprio. O Storage (fotos de perfil e capas dos stories) e as Functions exigem o plano Blaze.
+
+1. **Projeto:** no [console do Firebase](https://console.firebase.google.com), **Adicionar projeto**.
+2. **Login:** em **Authentication › Sign-in method**, ative **Google** e **E-mail/senha** (com a vinculação de contas de mesmo e-mail, que é o padrão).
+3. **Firestore:** crie o banco no modo de produção.
+4. **Storage:** ative no modo de produção, na mesma região do Firestore ou numa próxima.
+5. **App web:** em **Configurações do projeto › Seus apps**, registre um app web e copie os valores para `firebaseConfig`, no início de `public/js/app.js`.
+6. **Push:** em **Cloud Messaging › Certificados push da Web**, gere a chave e cole em `VAPID`, no `app.js`.
+7. **Publicar:** `npx firebase deploy` publica site, regras, índices e Functions.
+
+O domínio `SEU-PROJETO.web.app` já vem autorizado para o login. Outro domínio precisa ser incluído em **Authentication › Settings › Domínios autorizados**.
