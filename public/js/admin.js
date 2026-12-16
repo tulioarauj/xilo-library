@@ -83,7 +83,9 @@ function home(A, h) {
   <h3 class="sth">Moderação</h3><div class="agrid">
     ${tile(h, s.reports, 'denúncias abertas', 'reports', 1)}${tile(h, s.edits, 'correções pendentes', 'edits', 1)}
   </div>` : loading(A, h);
-  return `${at}${grid}
+  const PART = { auth: 'contas (Authentication)', profiles: 'perfis', books: 'bibliotecas', catalog: 'catálogo', nocover: 'catálogo sem capa', reports: 'denúncias', edits: 'correções', imports: 'importações' };
+  const warn = A.data?.warn?.length ? `<p class="ba" style="margin:0 0 12px;color:#c0392b">Não consegui ler: ${A.data.warn.map(w => `${PART[w.part] || h.esc(w.part)} (${h.esc(w.msg)})`).join('; ')}.${A.data.noAuth ? ' As pessoas aparecem pelos perfis, sem e-mail nem datas.' : ''}</p>` : '';
+  return `${at}${warn}${grid}
   <h3 class="sth">Seções</h3>
   ${['people:Pessoas', 'cover:Livros sem capa ou sem ISBN', 'search:Buscar no catálogo', 'reports:Denúncias', 'imports:Importações do Goodreads', 'tools:Ferramentas'].map(x => { const [v, t] = x.split(':'); return `<button class="mrow" data-a="admgo" data-v="${v}"><span>${t}</span><i>›</i></button>`; }).join('')}`;
 }
@@ -93,7 +95,7 @@ function people(A, h) {
   const L = filterPeople(A.data.people, A.pq, A.pmode), shown = L.slice(0, 100), now = Date.now();
   const row = p => `<div class="arow"><div class="bt">${h.esc(p.name || '(sem nome)')}${p.created >= now - 7 * DAY ? ' <span class="abadge">nova</span>' : ''}${p.verified ? '' : ' <span class="abadge mute">e-mail não confirmado</span>'}${p.disabled ? ' <span class="abadge mute">desativada</span>' : ''}</div>
     <div class="ba">${h.esc(p.email)}</div>
-    <div class="ba">Entrou em ${day(p.created)} · último acesso ${ago(p.last, now)} · ${p.books === 1 ? '1 livro' : `${p.books} livros`}${p.out ? ` (${p.out} fora do catálogo)` : ''}</div></div>`;
+    <div class="ba">${p.created ? `Entrou em ${day(p.created)} · último acesso ${ago(p.last, now)} · ` : ''}${p.books === 1 ? '1 livro' : `${p.books} livros`}${p.out ? ` (${p.out} fora do catálogo)` : ''}</div></div>`;
   return `${seg([['new', `Novas em 30 dias (${filterPeople(A.data.people, '', 'new', now).length})`], ['all', `Todas (${A.data.people.length})`]], A.pmode, 'admpm')}
   ${search(h, 'admpq', A.pq, 'Buscar por nome ou e-mail')}
   ${L.length ? shown.map(row).join('') + more(L.length, shown.length) : '<p class="empty">Ninguém por aqui.</p>'}`;

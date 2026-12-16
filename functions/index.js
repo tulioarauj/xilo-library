@@ -201,6 +201,15 @@ export const linkCopies = onCall({ timeoutSeconds: 300, memory: '512MiB' }, asyn
 // op 'overview': números, pessoas e registros do catálogo sem capa ou sem ISBN. op 'copies': quantas cópias usam um registro.
 export const adminData = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async req => {
   if (!req.auth || !(await isAdminUid(req.auth.uid))) throw new HttpsError('permission-denied', 'admin');
+  // Erro inesperado vai com o motivo para o painel (só admins chegam aqui), em vez de um "internal" sem explicação
+  try { return await adminWork(req); }
+  catch (err) {
+    if (err instanceof HttpsError) throw err;
+    logger.error('painel admin', { err: String(err?.stack || err) });
+    throw new HttpsError('internal', String(err?.code || err?.message || err).slice(0, 300));
+  }
+});
+async function adminWork(req) {
   const db = getFirestore(), op = req.data?.op;
   if (op === 'copies') {
     const cid = req.data?.cid;
@@ -208,30 +217,40 @@ export const adminData = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async
     return { copies: (await db.collectionGroup('books').where('cid', '==', cid).count().get()).data().count };
   }
   if (op !== 'overview') throw new HttpsError('invalid-argument', 'op');
-  const users = [];
-  let page;
-  do { const r = await getAuth().listUsers(1000, page); users.push(...r.users); page = r.pageToken; } while (page && users.length < 20000);
+  // Cada parte é lida à parte: se uma falhar (ex.: a conta de serviço sem permissão no Authentication),
+  // o painel mostra o resto e diz o que faltou (warn), em vez de não abrir.
+  const warn = [];
+  const part = async (name, fn, empty) => {
+    try { return await fn(); }
+    catch (err) { logger.error('painel admin', { part: name, err: String(err?.message || err) }); warn.push({ part: name, msg: String(err?.code || err?.message || err).slice(0, 200) }); return empty; }
+  };
+  const users = await part('auth', async () => {
+    const out = []; let page;
+    do { const r = await getAuth().listUsers(1000, page); out.push(...r.users.map(u => u.toJSON())); page = r.pageToken; } while (page && out.length < 20000);
+    return out;
+  }, null);
+  const count = q => q.count().get().then(r => r.data().count);
   const [profiles, copies, cat, noCov, reports, edits, imports] = await Promise.all([
-    db.collection('profiles').select('name').get(),
-    db.collectionGroup('books').select('cid').get(),
-    db.collection('catalog').select('title', 'author', 'isbn', 'at', 'byName').get(),
-    db.collection('catalog').where('cover', '==', '').select().get(),
-    db.collection('reports').count().get(),
-    db.collection('catEdits').count().get(),
-    db.collection('importLog').where('at', '>=', Date.now() - 30 * 86400000).count().get(),
+    part('profiles', () => db.collection('profiles').select('name').get().then(s => s.docs), []),
+    part('books', () => db.collectionGroup('books').select('cid').get().then(s => s.docs), []),
+    part('catalog', () => db.collection('catalog').select('title', 'author', 'isbn', 'at', 'byName').get().then(s => s.docs), []),
+    part('nocover', () => db.collection('catalog').where('cover', '==', '').select().get().then(s => s.docs), []),
+    part('reports', () => count(db.collection('reports')), null),
+    part('edits', () => count(db.collection('catEdits')), null),
+    part('imports', () => count(db.collection('importLog').where('at', '>=', Date.now() - 30 * 86400000)), null),
   ]);
-  const names = new Map(profiles.docs.map(d => [d.id, d.get('name') || '']));
-  const books = booksByUser(copies.docs.filter(d => d.ref.parent.parent).map(d => ({ uid: d.ref.parent.parent.id, cid: d.get('cid') })));
-  const people = peopleList(users.map(u => u.toJSON()), names, books), noCover = new Set(noCov.docs.map(d => d.id));
-  const gaps = catalogGaps(cat.docs.map(d => ({ item: recItem(d.id, d.data()), hasCover: !noCover.has(d.id) })));
+  const names = new Map(profiles.map(d => [d.id, d.get('name') || '']));
+  const books = booksByUser(copies.filter(d => d.ref.parent.parent).map(d => ({ uid: d.ref.parent.parent.id, cid: d.get('cid') })));
+  // Sem o Authentication: as pessoas saem dos perfis (sem e-mail nem datas)
+  const people = peopleList(users || profiles.map(d => ({ uid: d.id, emailVerified: true })), names, books), noCover = new Set(noCov.map(d => d.id));
+  const gaps = catalogGaps(cat.map(d => ({ item: recItem(d.id, d.data()), hasCover: !noCover.has(d.id) })));
   return {
-    at: Date.now(),
-    stats: { ...peopleStats(people), books: copies.size, out: copies.docs.filter(d => !d.get('cid')).length,
-      catalog: gaps.total, noCover: gaps.noCover, noIsbn: gaps.noIsbn,
-      reports: reports.data().count, edits: edits.data().count, imports30: imports.data().count },
+    at: Date.now(), warn, noAuth: !users,
+    stats: { ...peopleStats(people), books: copies.length, out: copies.filter(d => !d.get('cid')).length,
+      catalog: gaps.total, noCover: gaps.noCover, noIsbn: gaps.noIsbn, reports, edits, imports30: imports },
     people, noCover: gaps.noCoverList, noIsbn: gaps.noIsbnList,
   };
-});
+}
 
 // Importação do Goodreads: o app grava importLog/{id} ao terminar; cada admin recebe um push
 export const onImportLog = onDocumentCreated('importLog/{id}', async e => {

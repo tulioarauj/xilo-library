@@ -100,3 +100,13 @@ test('motivo da denúncia e telas do painel escapam o texto', () => {
   for (const view of ['people', 'cover', 'isbn', 'search', 'imports', 'tools', 'rec'])
     assert.equal(typeof adminSheet({ view, data: { at: NOW, stats: { noCover: 0, noIsbn: 0, out: 0 }, people: [], noCover: [], noIsbn: [] }, cres: null, imports: [], rec: null, pq: '', bq: '', cq: '' }, h), 'string');
 });
+
+test('painel mostra o que o servidor não conseguiu ler', () => {
+  const h = { esc: s => String(s), tr: s => s, back: '' };
+  const html = adminSheet({ view: 'home', data: { at: NOW, noAuth: true, warn: [{ part: 'auth', msg: 'insufficient-permission' }], stats: { users: 2, reports: null } } }, h);
+  assert.ok(html.includes('Não consegui ler: contas (Authentication) (insufficient-permission)'));
+  assert.ok(html.includes('sem e-mail nem datas'));
+  assert.ok(html.includes('<b>–</b><span>denúncias abertas</span>'));
+  const ppl = adminSheet({ view: 'people', pmode: 'all', pq: '', data: { people: [{ uid: 'a', name: 'Ana', email: '', created: 0, last: 0, books: 2, out: 0, verified: true }] } }, h);
+  assert.ok(!ppl.includes('Entrou em'));
+});
