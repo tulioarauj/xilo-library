@@ -140,4 +140,38 @@ describe('empréstimos e denúncias', () => {
     await seed(d => setDoc(doc(d, 'admins/root'), {}));
     await assertSucceeds(getDoc(doc(db('root'), 'reports/ana_user_bia')));
   });
+
+  test('painel admin: admin lista e resolve denúncias; os outros não listam', async () => {
+    await seed(async d => {
+      await setDoc(doc(d, 'admins/root'), {});
+      await setDoc(doc(d, 'reports/ana_user_bia'), { by: 'ana', kind: 'user', target: 'bia', name: 'Bia', reason: 'spam', text: '', at: 1 });
+    });
+    await assertSucceeds(getDocs(query(collection(db('root'), 'reports'), limit(100))));
+    await assertFails(getDocs(query(collection(db('bia'), 'reports'), limit(100))));
+    await assertSucceeds(deleteDoc(doc(db('root'), 'reports/ana_user_bia')));
+  });
+
+  test('importação do Goodreads: cada um registra a própria; só admin lista; a pessoa lê e apaga as dela', async () => {
+    const r = { by: 'ana', byName: 'Ana', n: 120, lists: 3, at: 1 };
+    await assertSucceeds(setDoc(doc(db('ana'), 'importLog/i1'), r));
+    await assertFails(setDoc(doc(db('ana'), 'importLog/i2'), { ...r, by: 'bia' }));
+    await assertFails(setDoc(doc(db('ana'), 'importLog/i3'), { ...r, n: 0 }));
+    await assertFails(setDoc(doc(db('ana'), 'importLog/i4'), { ...r, extra: 1 }));
+    await assertFails(setDoc(doc(db('ana'), 'importLog/i5'), { ...r, byName: 'x'.repeat(81) }));
+    await assertFails(setDoc(doc(db('ana', false), 'importLog/i6'), r));
+    await assertFails(updateDoc(doc(db('ana'), 'importLog/i1'), { n: 5 }));
+    await assertFails(getDocs(query(collection(db('bia'), 'importLog'), limit(50))));
+    await assertFails(getDoc(doc(db('bia'), 'importLog/i1')));
+    await assertSucceeds(getDocs(query(collection(db('ana'), 'importLog'), where('by', '==', 'ana'))));
+    await seed(d => setDoc(doc(d, 'admins/root'), {}));
+    await assertSucceeds(getDocs(query(collection(db('root'), 'importLog'), limit(50))));
+    await assertSucceeds(deleteDoc(doc(db('ana'), 'importLog/i1')));
+  });
+
+  test('admin apaga e edita registro do catálogo; os outros não apagam', async () => {
+    await seed(async d => { await setDoc(doc(d, 'admins/root'), {}); await setDoc(doc(d, 'catalog/c1'), book); });
+    await assertFails(deleteDoc(doc(db('ana'), 'catalog/c1')));
+    await assertSucceeds(setDoc(doc(db('root'), 'catalog/c1'), { isbn: '9788535914849', v: 2 }, { merge: true }));
+    await assertSucceeds(deleteDoc(doc(db('root'), 'catalog/c1')));
+  });
 });

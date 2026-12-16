@@ -200,3 +200,10 @@ body[data-tab=lib]:has(nav:not([hidden])) #app{--w:1000px}
 .rmv.arm{background:#c0392b;color:#fff}.rmv.arm b{background:rgba(255,255,255,.2)}.rmv.arm small{color:#fde3e0}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .rmv:not(.arm){color:#e05a4b}:root:not([data-theme="light"]) .rmv b{background:rgba(231,76,60,.16)}}
 :root[data-theme="dark"] .rmv:not(.arm){color:#e05a4b}:root[data-theme="dark"] .rmv b{background:rgba(231,76,60,.16)}
+/* Painel admin (js/admin.js) */
+.agrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0 4px}
+.atile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left}
+.atile b{font-size:22px;line-height:1.1}.atile span{font-size:12px;color:var(--mute);font-weight:600}
+.atile.warn b{color:#c0392b}.atile:disabled{opacity:1}
+.arow{padding:11px 0;border-top:1px solid var(--line)}
+.abadge{display:inline-block;font-size:11px;font-weight:700;color:var(--g);border:1.5px solid currentColor;border-radius:99px;padding:0 7px;vertical-align:1px}.abadge.mute{color:var(--mute)}

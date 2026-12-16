@@ -23,6 +23,7 @@ import{openCropper}from"./cropper.js";
 import{FAV,cleanName,newListId,fromDoc,sortLists,hasBook,toggleBook,dropBook,booksOf,listDocs}from"./books/lists.js";
 import{DICT}from"./i18n.js";
 import{parseGoodreads,planImport,countStatus,toBook,importIds}from"./books/goodreads.js";
+import{adminSheet,importLog,recChanges}from"./admin.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
 const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomain:"xilo-library.firebaseapp.com",projectId:"xilo-library",storageBucket:"xilo-library.firebasestorage.app",messagingSenderId:"532855880072",appId:"1:532855880072:web:3cce14ae5970884dcce23d"};
 // 2) Chave da Google Books API (opcional). Sem ela a busca no Google funciona com cota baixa.
@@ -243,7 +244,7 @@ async function addIsbn(b,isbn,ch){b.isbn=isbn;let g=null;try{g=await catByIsbn(i
 // pessoas recebem a capa na sincronização diária (as do próprio admin, na hora).
 // ncv: { list: null (carregando) | [{id, title, author, isbn}], run: null | {i, n, ok}, busy: {id: true} }
 let ncv=null;const NCV_MAX=200;
-async function openNoCover(){ncv={list:null,run:null,busy:{}};sheet='nocov';arm=null;render();
+async function openNoCover(from){ncv={list:null,run:null,busy:{},from:from||(ncv&&ncv.from)||''};sheet='nocov';arm=null;render();
   try{const g=await getDocs(query(collection(db,'catalog'),where('cover','==',''),limit(NCV_MAX)));if(!ncv)return;
     ncv.list=g.docs.map(d=>{const c=d.data();return{id:d.id,title:c.title||'',author:c.author||'',isbn:c.isbn||''}}).sort((a,b)=>a.title.localeCompare(b.title,'pt'))}
   catch(e){console.error(e);if(ncv)ncv.list=[];msg(tr('Não consegui carregar o catálogo.'))}
@@ -275,7 +276,73 @@ function ncvPaste(id,u){u=(u||'').trim();if(!u||!ncv||ncv.busy[id])return;
   im.onerror=()=>{done();msg(pageLink(u))};
   im.onload=async()=>{try{const c=GCOVER.test(u)?u:await cacheCover(u);if(await setCatCover(id,c,'edit',u)){ncvDrop(id);msg(tr('Catálogo atualizado para todos.'),1)}}
     catch(e){console.error(e);msg(tr('Não foi possível salvar. Verifique a conexão.'))}finally{done();if(sheet==='nocov')renderSheet()}};im.src=u}
-function ncvSheet(){const p=ncv,back=`<button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button>`,L=p.list;
+// ---------- Painel admin (public/js/admin.js) ----------
+// Números, pessoas e listas do catálogo vêm do servidor (adminData, só para admins); denúncias, importações e
+// registros do catálogo o app lê direto (as regras só deixam admins lerem denúncias e importações).
+let adm=null,admLinking=false,admT=0;
+const callFn=async(name,data,timeout=120000)=>{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");return(await m.httpsCallable(m.getFunctions(app,'us-central1'),name,{timeout})(data)).data};
+const admDraw=()=>{if(sheet==='admin')renderSheet()};
+function openAdmin(view){if(!isAdmin)return;if(!adm){adm={view:'home',data:null,err:'',pq:'',pmode:'new',bq:'',cq:'',cres:null,reports:null,imports:null,rec:null,recFrom:'home',arm:null};admLoad()}
+  sheet='admin';arm=null;if(view)admGo(view);else render()}
+async function admLoad(){if(!adm)return;adm.err='';adm.data=null;admDraw();
+  try{const d=await callFn('adminData',{op:'overview'});if(adm)adm.data=d}
+  catch(e){console.error('[admin]',e);if(adm)adm.err=tr('Não consegui carregar o painel. Verifique a conexão.')}admDraw()}
+async function admReports(){adm.reports=null;admDraw();
+  try{const g=await getDocs(query(collection(db,'reports'),orderBy('at','desc'),limit(100))),L=g.docs.map(d=>({...d.data(),id:d.id})),names={};
+    await Promise.all([...new Set(L.map(r=>r.by))].map(async u=>{try{const p=await getDoc(doc(db,'profiles',u));names[u]=p.exists()?p.data().name||'':''}catch(e){}}));
+    if(adm)adm.reports=L.map(r=>({...r,byName:names[r.by]||''}))}
+  catch(e){console.error('[admin]',e);if(adm)adm.reports=[];msg(tr('Não consegui carregar as denúncias.'))}admDraw()}
+async function admImports(){adm.imports=null;admDraw();
+  try{const g=await getDocs(query(collection(db,'importLog'),orderBy('at','desc'),limit(50)));if(adm)adm.imports=g.docs.map(d=>d.data())}
+  catch(e){console.error('[admin]',e);if(adm)adm.imports=[];msg(tr('Não consegui carregar as importações.'))}admDraw()}
+function admGo(v){if(!adm)return;adm.arm=null;
+  if(v==='edits'){openNotif();render();return}
+  if(v==='new'){adm.pmode='new';v='people'}
+  adm.view=v;if(v==='reports')admReports();else if(v==='imports')admImports();render()}
+// Registro do catálogo: dados, histórico e quantas pessoas têm o livro (servidor)
+async function admRec(id){if(!adm||!id)return;if(adm.view!=='rec')adm.recFrom=adm.view;adm.view='rec';const R=adm.rec={id,c:null,hist:null,copies:null,form:{},busy:false,arm:false};render();
+  try{const ref=doc(db,'catalog',id),g=await getDoc(ref);if(adm.rec!==R)return;
+    if(!g.exists()){R.err=tr('Este registro não existe mais no catálogo.');admDraw();return}
+    R.c=g.data();const c=R.c;R.form={title:c.title||'',author:c.author||'',isbn:c.isbn||'',pages:c.pages||'',cover:String(c.cover||'').startsWith('data:')?'':c.cover||''};admDraw();
+    getDocs(query(collection(ref,'history'),orderBy('at','desc'),limit(30))).then(h=>{R.hist=h.docs.map(d=>d.data());admDraw()}).catch(e=>{console.error(e);R.hist=[];admDraw()});
+    callFn('adminData',{op:'copies',cid:id}).then(r=>{R.copies=r.copies;admDraw()}).catch(e=>{console.error(e)})}
+  catch(e){console.error('[admin]',e);R.err=tr('Não consegui abrir o registro.');admDraw()}}
+async function admSave(){const R=adm&&adm.rec;if(!R||!R.c||R.busy)return;const ch=recChanges(R.c,R.form);
+  if(!ch){msg(tr('Confira os campos: título obrigatório, ISBN com 10 ou 13 dígitos, capa com link http(s).'));return}
+  if(!Object.keys(ch).length){msg(tr('Nada mudou.'));return}
+  R.busy=true;admDraw();
+  try{if(ch.isbn){const o=await getDocs(query(collection(db,'catalog'),where('isbn','==',ch.isbn),limit(2)));if(o.docs.some(d=>d.id!==R.id)){msg(tr('Outro registro do catálogo já tem esse ISBN.'));return}}
+    if(ch.cover&&/^https?:/.test(ch.cover)){const o=ch.cover,sm=await small(o);if(sm){ch.cover=sm;if(sm!==o&&sm.startsWith('data:'))Object.assign(ch,{bigSrc:o,bigFp:sm.slice(-32)})}}
+    const ref=doc(db,'catalog',R.id),g=await getDoc(ref);if(!g.exists())throw new Error('sumiu');const c=g.data(),v=c.v+1,old={};for(const k in ch)old[k]=c[k]??'';
+    const w=writeBatch(db);w.set(ref,{...ch,t:nz(ch.title||c.title),kw:kwOf(ch.title||c.title,'author' in ch?ch.author:c.author),v},{merge:true});
+    w.set(doc(collection(ref,'history')),histEntry({kind:'edit',changes:ch,old,v,by:user.uid,byName:meName()}));await w.commit();about[R.id]=undefined;
+    let mine=false;for(const b of S.books)if(b.cid===R.id){applyCat(b,{...c,...ch});b.cv=v;mine=true}if(mine)save();
+    if(adm.data){const it=x=>x.id!==R.id;if(ch.cover)adm.data.noCover=adm.data.noCover.filter(it);if(ch.isbn)adm.data.noIsbn=adm.data.noIsbn.filter(it)}
+    msg(tr('Registro salvo. As cópias das pessoas recebem a mudança.'),1);if(adm.rec===R)await admRec(R.id);return}
+  catch(e){console.error('[admin]',e);msg(tr('Não foi possível salvar. Verifique a conexão.'))}
+  finally{R.busy=false;admDraw()}}
+// Apagar do catálogo: só registro que ninguém tem (o servidor contou as cópias)
+async function admDel(){const R=adm&&adm.rec;if(!R||R.copies!==0)return;if(!R.arm){R.arm=true;admDraw();return}
+  try{const n=(await callFn('adminData',{op:'copies',cid:R.id})).copies;if(n){R.copies=n;R.arm=false;admDraw();msg(tr('Alguém tem este livro agora; o registro ficou.'));return}
+    await deleteDoc(doc(db,'catalog',R.id));
+    if(adm.data){const it=x=>x.id!==R.id;adm.data.noCover=adm.data.noCover.filter(it);adm.data.noIsbn=adm.data.noIsbn.filter(it)}
+    if(Array.isArray(adm.cres))adm.cres=adm.cres.filter(x=>x.id!==R.id);
+    adm.view=adm.recFrom||'home';adm.rec=null;msg(tr('Registro apagado do catálogo.'),1);render()}
+  catch(e){console.error('[admin]',e);msg(tr('Não foi possível apagar.'))}}
+async function admResolve(id){if(!adm||!adm.reports)return;if(adm.arm!==id){adm.arm=id;admDraw();return}
+  try{await deleteDoc(doc(db,'reports',id));adm.reports=adm.reports.filter(r=>r.id!==id);adm.arm=null;if(adm.data)adm.data.stats.reports=Math.max(0,adm.data.stats.reports-1);msg(tr('Denúncia resolvida.'),1);admDraw()}
+  catch(e){console.error('[admin]',e);msg(tr('Não foi possível resolver.'))}}
+async function admLink(){if(admLinking)return;admLinking=true;admDraw();
+  try{const r=await callFn('linkCopies',{},300000)||{};msg(r.linked===1?tr('1 livro ligado ao catálogo.'):tr('{n} livros ligados ao catálogo.',{n:r.linked||0}),1);admLoad()}
+  catch(e){console.error(e);msg(tr('Não foi possível ligar os livros. Tente de novo.'))}
+  finally{admLinking=false;admDraw()}}
+// Busca no catálogo do painel (mesma busca do app: ISBN exato, ou título e autor)
+function admSearch(q){clearTimeout(admT);const n=q.trim();if(nz(n).length<3&&!isb13(n)){adm.cres=null;admDraw();return}
+  admT=setTimeout(async()=>{if(!adm)return;adm.cres='busy';admDraw();const isb=isb13(n),r=await catSearch(n,isb);if(!adm||adm.cq!==q)return;
+    adm.cres=r.map(x=>({id:x.cid,title:x.title,author:x.author,isbn:x.isbn}));admDraw()},350)}
+// Redesenha a folha sem perder o foco do campo de busca
+function admType(a){renderSheet();const i=$(`[data-a="${a}"]`);if(i){i.focus();const n=i.value.length;try{i.setSelectionRange(n,n)}catch(e){}}}
+function ncvSheet(){const p=ncv,back=p.from==='admin'?`<button class="lnk" style="margin:0 0 10px" data-a="admopen">‹ ${tr('Painel admin')}</button>`:`<button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button>`,L=p.list;
   const q=x=>encodeURIComponent(x),lk=(h,t)=>`<a class="lnk" href="${h}" target="_blank" rel="noopener">${t}</a>`;
   const item=x=>`<div style="padding:12px 0;border-top:1px solid var(--line)"><div class="bt">${esc(x.title)}</div><div class="ba">${esc(x.author)}${x.isbn?' · ISBN '+esc(x.isbn):''}</div>
     <div style="display:flex;gap:16px;margin:6px 0">${lk('https://www.google.com/search?q='+q('site:skoob.com.br '+x.title+' '+x.author),tr('Procurar no Skoob'))}${lk('https://www.amazon.com.br/s?i=stripbooks&k='+q(x.isbn||x.title+' '+x.author),tr('Procurar na Amazon'))}</div>
@@ -309,7 +376,9 @@ function impGo(){const p=imp;if(!p||!p.plan||!p.plan.add.length)return;
   if(p.lists){const by=new Map(S.lists.map(L=>[nz(L.name),L]));let at=Date.now();
     add.forEach((it,i)=>{for(const s of it.shelves){let L=by.get(nz(s));if(!L){L={id:newListId(at),name:s,priv:false,at:at++,books:[]};S.lists.push(L);by.set(nz(s),L)}if(!hasBook(L,nb[i].id))L.books.push(nb[i].id)}})}
   S.books=[...nb,...S.books].sort((a,b)=>b.id-a.id);save();
-  imp={step:'done',back:p.back,n:nb.length,lists:p.lists?p.shelves.length:0};renderSheet();fillImported(nb.map(b=>b.id))}
+  imp={step:'done',back:p.back,n:nb.length,lists:p.lists?p.shelves.length:0};renderSheet();fillImported(nb.map(b=>b.id));
+  // Registro da importação: aparece no painel admin e o servidor avisa os admins por push (functions/index.js, onImportLog)
+  setDoc(doc(collection(db,'importLog')),importLog({by:user.uid,byName:meName(),n:nb.length,lists:imp.lists})).catch(e=>console.warn('[importação]',e))}
 // Em segundo plano, um por vez: capa, detalhes e catálogo dos livros importados (o que faltar continua ao abrir o app, 30 por vez)
 async function fillImported(ids){if(impRun)return;impRun=true;let n=0;
   try{await pool(ids,4,async id=>{if(!user||deleting)return;const b=byId(id);if(!b||b.cid)return;await linkFill(b);if(++n%15===0&&!sheet)render()})}
@@ -371,7 +440,7 @@ async function deleteAccount(){if(!user||delBusy||!confirmOk(dconf))return;
     const seen=new Set();for(const g of an)for(const d of g.docs){if(seen.has(d.ref.path))continue;seen.add(d.ref.path);const p=anonPatch(d.data(),uid);if(p)ops.push(w=>w.update(d.ref,p))}
     await run();
     step(tr('Apagando amizades, pedidos, empréstimos e sugestões…'));
-    const del=await Promise.all([query(collection(db,'catEdits'),where('by','==',uid)),query(collection(db,'catEdits'),where('owner','==',uid)),query(collection(db,'loans'),where('owner','==',uid)),query(collection(db,'loans'),where('borrower','==',uid)),query(collection(db,'requests'),where('from','==',uid)),query(collection(db,'requests'),where('to','==',uid)),query(collection(db,'reports'),where('by','==',uid))].map(q=>getDocs(q)));
+    const del=await Promise.all([query(collection(db,'catEdits'),where('by','==',uid)),query(collection(db,'catEdits'),where('owner','==',uid)),query(collection(db,'loans'),where('owner','==',uid)),query(collection(db,'loans'),where('borrower','==',uid)),query(collection(db,'requests'),where('from','==',uid)),query(collection(db,'requests'),where('to','==',uid)),query(collection(db,'reports'),where('by','==',uid)),query(collection(db,'importLog'),where('by','==',uid))].map(q=>getDocs(q)));
     for(const g of del)for(const d of g.docs)ops.push(w=>w.delete(d.ref));
     for(const d of (await getDocs(collection(db,'users',uid,'friends'))).docs)ops.push(w=>w.delete(doc(db,'users',d.id,'friends',uid)));
     await run();
@@ -757,6 +826,7 @@ function drawSheet0(){
   if(sheet==='settings'){el.innerHTML=setSheet();return}
   if(sheet==='imp'&&imp){el.innerHTML=impSheet();return}
   if(sheet==='nocov'&&ncv){el.innerHTML=ncvSheet();return}
+  if(sheet==='admin'&&adm){el.innerHTML=adminSheet(adm,{esc,tr,back:`<button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button>`},{linking:admLinking});return}
   if(sheet==='blocked'){el.innerHTML=blockedSheet();return}
   if(sheet==='prof'&&pdraft){const d=pdraft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar perfil')}</h2>
     <div class="phrow">${av(me&&me.photo,d.name,72)}<div><label class="btn phbtn"><input type="file" data-a="phfile" accept="image/*" hidden>${tr(me&&me.photo?'Trocar foto':'Escolher foto')}</label>${me&&me.photo?`<button class="btn ghost phbtn" data-a="phrm">${tr('Remover foto')}</button>`:''}</div></div>
@@ -853,7 +923,17 @@ document.addEventListener('click',e=>{
   else if(a==='scan'){startScan();return}
   else if(a==='scanclose'){stopScan();return}
   else if(a==='more'){moreExt();return}
-  else if(a==='ncvopen'){openNoCover();return}
+  else if(a==='ncvopen'){openNoCover(sheet==='admin'?'admin':'');return}
+  else if(a==='admopen'){openAdmin();return}
+  else if(a==='admgo'){admGo(v);return}
+  else if(a==='admback'){if(adm){adm.arm=null;if(adm.view==='rec'){adm.view=adm.recFrom||'home';adm.rec=null}else adm.view='home'}}
+  else if(a==='admload'){admLoad();return}
+  else if(a==='admpm'){if(adm)adm.pmode=v}
+  else if(a==='admrec'){admRec(t.dataset.id);return}
+  else if(a==='admsave'){admSave();return}
+  else if(a==='admdel'){admDel();return}
+  else if(a==='admres'){admResolve(t.dataset.id);return}
+  else if(a==='admlink'){admLink();return}
   else if(a==='ncvauto'){ncvAuto();return}
   else if(a==='ncvlink'){ncvLink();return}
   else if(a==='kwall'){kwFill(true).then(n=>msg(tr('Busca do catálogo atualizada: {n} livros.',{n}),1)).catch(fail);return}
@@ -965,6 +1045,10 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='ls'){libQ=e.target.value;libCatSearch();const g=$('#lg');if(g)g.innerHTML=libGrid();return}
   if(ia==='note'){const b=byId(sheet);if(b)S.notes[b.id]=e.target.value;return}
   if(ia==='ps'){searchPeople(e.target.value);return}
+  if(adm&&ia==='admpq'){adm.pq=e.target.value;admType(ia);return}
+  if(adm&&ia==='admbq'){adm.bq=e.target.value;admType(ia);return}
+  if(adm&&ia==='admcq'){adm.cq=e.target.value;admSearch(adm.cq);return}
+  if(adm&&ia==='admf'&&adm.rec){adm.rec.form[e.target.dataset.k]=e.target.value;return}
   if(ia==='rtext'&&rep){rep.text=e.target.value;const ok=!!reportDoc({by:user.uid,kind:rep.kind,target:rep.target,reason:rep.reason,text:rep.text}),sb=$('[data-a=rsend]');if(sb)sb.disabled=!ok||rep.busy;return}
   if(ia==='pnm'&&pdraft){pdraft.name=e.target.value;return}
   if(ia==='pbio'&&pdraft){pdraft.bio=e.target.value;const c=$('#pbioc');if(c)c.textContent=e.target.value.length+'/'+BIO_MAX;return}
@@ -1292,7 +1376,7 @@ function setSheet(){const row=(a,ic,t,x='',arrow=true,cls='')=>`<button class="m
   ${(()=>{const st=pushState();return row('push',MI.bell,tr('Notificações neste aparelho'),pushBusy?tr('Aguarde…'):tr({on:'Ligadas',off:'Desligadas',install:'Instale o app',unsupported:'Indisponível'}[st]),false)})()}
   ${row('impopen',MI.up,tr('Importar dados'),'Goodreads')}${row('export',MI.dl,tr('Baixar meus dados'))}${row('logout',MI.out,tr('Sair'),'',false)}${row('delacct',MI.del,tr('Excluir minha conta'),'',false,' red')}
   <h3 class="sth">${tr('Sobre')}</h3>${link('novidades.html',MI.new,tr('Novidades'),VERSION)}${link('termos.html',MI.doc,tr('Termos de uso'))}${link('privacidade.html',MI.lock,tr('Privacidade'))}
-  ${isAdmin?`<h3 class="sth">Admin</h3>${row('kwall',MI.ref,tr('Atualizar busca do catálogo'),'',false)}${row('ncvopen',MI.img,tr('Catálogo sem capa'))}`:''}
+  ${isAdmin?`<h3 class="sth">Admin</h3>${row('admopen',MI.lock,tr('Painel admin'))}`:''}
   </div></div>`}
 function blockedSheet(){return`<div class="sh" data-a="close"><div><button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button><h2>${tr('Pessoas bloqueadas')}</h2>
   <p class="ba" style="margin:-4px 0 12px">${tr('Quem você bloqueia não consegue mandar pedidos de amizade e não é avisado.')}</p>
@@ -1361,6 +1445,8 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 render();
 // Link de convite (?add=uid): guardado até o login
 {const id=new URLSearchParams(location.search).get('add');if(id){sessionStorage.setItem('xiloAdd',id);history.replaceState(null,'',location.pathname)}}
+// Toque no push de importação (?admin=imp): abre o painel admin nas importações depois do login
+{const q=new URLSearchParams(location.search);if(q.get('admin')){sessionStorage.setItem('xiloAdmin',q.get('admin')==='imp'?'imports':'home');q.delete('admin');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''))}}
 // Toque numa notificação push (?notif=1): abre o sino depois do login
 {const q=new URLSearchParams(location.search);if(q.get('notif')){sessionStorage.setItem('xiloNotif','1');q.delete('notif');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:''))}}
 // Link de livro (?livro=cid): guardado até o login
@@ -1376,8 +1462,9 @@ let sessSeq=0;
 // Na volta do login por redirecionamento, espera o resultado antes de concluir que ninguém entrou.
 async function startSession(u){const mine=++sessSeq;
   if(!u&&sessionStorage.getItem('xiloRedir')){sessionStorage.removeItem('xiloRedir');try{await getRedirectResult(auth)}catch(e){console.warn('[login]',e)}if(mine!==sessSeq||auth.currentUser)return}
-  if(u&&u.emailVerified){sessionStorage.removeItem('xiloRedir');if(user?.uid!==u.uid&&ready){ready=false;render()}await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){me=null;try{navBadge()}catch(e){}try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false}
+  if(u&&u.emailVerified){sessionStorage.removeItem('xiloRedir');if(user?.uid!==u.uid&&ready){ready=false;render()}await freshToken(u);if(mine!==sessSeq)return}user=u;stopSocial();if(u&&u.emailVerified){me=null;try{navBadge()}catch(e){}try{await loadAll();listenSocial();loadEdits()}catch(e){console.error(e);msg(tr('Não foi possível carregar seus dados.'))}}else{S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]};me=null;social={inc:[],out:[],loans:[],res:undefined};fview=null;qrImg='';isAdmin=false;cedits=[];editsNoted=false;adm=null}
   ready=true;tab='week';sheet=null;render();
   const inv=u&&u.emailVerified&&sessionStorage.getItem('xiloAdd');if(inv){sessionStorage.removeItem('xiloAdd');openInvite(inv)}
   const bk=u&&u.emailVerified&&sessionStorage.getItem('xiloBook');if(bk){sessionStorage.removeItem('xiloBook');openShared(bk)}
-  if(u&&u.emailVerified&&sessionStorage.getItem('xiloNotif')){sessionStorage.removeItem('xiloNotif');openNotif();render()}}
+  if(u&&u.emailVerified&&sessionStorage.getItem('xiloNotif')){sessionStorage.removeItem('xiloNotif');openNotif();render()}
+  if(u&&u.emailVerified&&sessionStorage.getItem('xiloAdmin')){const v=sessionStorage.getItem('xiloAdmin');sessionStorage.removeItem('xiloAdmin');if(isAdmin)openAdmin(v==='home'?null:v)}}

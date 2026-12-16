@@ -10,7 +10,9 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { bigCover, coverPath, coverUrlOk, fetchCover } from './cover.js';
-import { acceptedPush, editPush, loanPush, requestPush } from './notify.js';
+import { acceptedPush, editPush, importPush, loanPush, requestPush } from './notify.js';
+import { booksByUser, catalogGaps, peopleList, peopleStats, recItem } from './admin.js';
+import { getAuth } from 'firebase-admin/auth';
 import { copyPatch } from './catalogSync.js';
 import { copyKey, linkPatch, recordFromCopy, validIsbn13 } from './catalogLink.js';
 
@@ -191,4 +193,49 @@ export const linkCopies = onCall({ timeoutSeconds: 300, memory: '512MiB' }, asyn
   const out = { found: all.length, linked, created, completed, skipped };
   logger.info('cópias ligadas pelo admin', out);
   return out;
+});
+
+// ---------- Painel admin ----------
+// Tudo que o painel precisa ler dos outros (pessoas, livros de todas as bibliotecas, catálogo inteiro) passa por aqui,
+// e só quem tem admins/{uid} recebe. As regras do Firestore continuam sem deixar ninguém ler os dados dos outros.
+// op 'overview': números, pessoas e registros do catálogo sem capa ou sem ISBN. op 'copies': quantas cópias usam um registro.
+export const adminData = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async req => {
+  if (!req.auth || !(await isAdminUid(req.auth.uid))) throw new HttpsError('permission-denied', 'admin');
+  const db = getFirestore(), op = req.data?.op;
+  if (op === 'copies') {
+    const cid = req.data?.cid;
+    if (typeof cid !== 'string' || !cid || cid.length > 200 || cid.includes('/')) throw new HttpsError('invalid-argument', 'cid');
+    return { copies: (await db.collectionGroup('books').where('cid', '==', cid).count().get()).data().count };
+  }
+  if (op !== 'overview') throw new HttpsError('invalid-argument', 'op');
+  const users = [];
+  let page;
+  do { const r = await getAuth().listUsers(1000, page); users.push(...r.users); page = r.pageToken; } while (page && users.length < 20000);
+  const [profiles, copies, cat, noCov, reports, edits, imports] = await Promise.all([
+    db.collection('profiles').select('name').get(),
+    db.collectionGroup('books').select('cid').get(),
+    db.collection('catalog').select('title', 'author', 'isbn', 'at', 'byName').get(),
+    db.collection('catalog').where('cover', '==', '').select().get(),
+    db.collection('reports').count().get(),
+    db.collection('catEdits').count().get(),
+    db.collection('importLog').where('at', '>=', Date.now() - 30 * 86400000).count().get(),
+  ]);
+  const names = new Map(profiles.docs.map(d => [d.id, d.get('name') || '']));
+  const books = booksByUser(copies.docs.filter(d => d.ref.parent.parent).map(d => ({ uid: d.ref.parent.parent.id, cid: d.get('cid') })));
+  const people = peopleList(users.map(u => u.toJSON()), names, books), noCover = new Set(noCov.docs.map(d => d.id));
+  const gaps = catalogGaps(cat.docs.map(d => ({ item: recItem(d.id, d.data()), hasCover: !noCover.has(d.id) })));
+  return {
+    at: Date.now(),
+    stats: { ...peopleStats(people), books: copies.size, out: copies.docs.filter(d => !d.get('cid')).length,
+      catalog: gaps.total, noCover: gaps.noCover, noIsbn: gaps.noIsbn,
+      reports: reports.data().count, edits: edits.data().count, imports30: imports.data().count },
+    people, noCover: gaps.noCoverList, noIsbn: gaps.noIsbnList,
+  };
+});
+
+// Importação do Goodreads: o app grava importLog/{id} ao terminar; cada admin recebe um push
+export const onImportLog = onDocumentCreated('importLog/{id}', async e => {
+  const log = e.data?.data();
+  const admins = await getFirestore().collection('admins').get();
+  await Promise.all(admins.docs.map(a => send(importPush(log, a.id))));
 });
