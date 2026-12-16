@@ -103,11 +103,11 @@ export const cacheCovers = onRequest({ invoker: 'private', timeoutSeconds: 540, 
 // Registro do catálogo corrigido (a versão sobe): as cópias ligadas a ele, em todas as bibliotecas, recebem os dados
 // na hora (título, autor, capa, páginas, detalhes, gêneros). O que é da pessoa não muda. Ver catalogSync.js.
 /** Aplica `cat` às cópias de `books` que estão atrás. Devolve quantas mudaram. */
-async function applyToCopies(docs, cat, oldCat) {
+async function applyToCopies(docs, cat, oldCat, opt) {
   const db = getFirestore();
   let w = db.batch(), k = 0, n = 0;
   for (const d of docs) {
-    const up = copyPatch(d.data(), cat, oldCat);
+    const up = copyPatch(d.data(), cat, oldCat, opt);
     if (!up) continue;
     w.update(d.ref, up); n++;
     if (++k === 400) { await w.commit(); w = db.batch(); k = 0; }
@@ -127,8 +127,9 @@ export const onCatalogUpdate = onDocumentWritten('catalog/{id}', async e => {
 
 // Acerto geral: todas as cópias ligadas ao catálogo que estão atrás da versão do registro. Privada (token do gcloud).
 // Para depois de instalar a atualização automática, ou se ela falhar. Pode ser chamada de novo.
+// ?force=1 confere também as cópias já na versão do registro (ex.: quando um campo passa a ser sincronizado, como o ISBN).
 export const syncAllCopies = onRequest({ invoker: 'private', timeoutSeconds: 540, memory: '512MiB' }, async (req, res) => {
-  const db = getFirestore();
+  const db = getFirestore(), force = req.query.force === '1';
   const books = (await db.collectionGroup('books').get()).docs.filter(d => typeof d.get('cid') === 'string' && d.get('cid'));
   const byCid = new Map();
   for (const d of books) { const c = d.get('cid'); if (!byCid.has(c)) byCid.set(c, []); byCid.get(c).push(d); }
@@ -138,7 +139,7 @@ export const syncAllCopies = onRequest({ invoker: 'private', timeoutSeconds: 540
     const snaps = await db.getAll(...cids.slice(i, i + 100).map(c => db.doc('catalog/' + c)));
     for (const s of snaps) {
       if (!s.exists) { missing++; continue; }
-      changed += await applyToCopies(byCid.get(s.id), s.data(), null);
+      changed += await applyToCopies(byCid.get(s.id), s.data(), null, { force });
     }
   }
   const out = { copies: books.length, records: cids.length, missing, changed };

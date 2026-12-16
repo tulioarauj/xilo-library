@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyPatch } from '../functions/catalogSync.js';
+import { copyPatch, isbn13 } from '../functions/catalogSync.js';
 
 const cat = { v: 3, title: 'Duna', author: 'Frank Herbert', pages: 680, cover: 'https://x/c.jpg', pub: 'Aleph', pyear: 2017, gen: ['ficcao'] };
 
@@ -36,4 +36,25 @@ test('páginas: lido fica no fim; progresso não passa do total', () => {
 test('capa com link inválido no catálogo não entra', () => {
   const p = copyPatch({ cv: 1, cover: 'https://ok/a.jpg' }, { ...cat, cover: 'javascript:alert(1)' });
   assert.equal('cover' in p, false);
+});
+
+test('ISBN é do registro: a cópia recebe o do catálogo, em 13 dígitos', () => {
+  assert.equal(copyPatch({ cv: 1, isbn: '' }, { v: 2, isbn: '9788571262508' }).isbn, '9788571262508');
+  assert.equal(copyPatch({ cv: 1, isbn: '9788571262577' }, { v: 2, isbn: '8571262500' }).isbn, '9788571262508');
+  assert.equal('isbn' in copyPatch({ cv: 1, isbn: '9788571262508' }, { v: 2, isbn: '' }), false);
+  assert.equal('isbn' in copyPatch({ cv: 1, isbn: '9788571262508' }, { v: 2, isbn: 'lixo' }), false);
+});
+
+test('isbn13: converte ISBN-10 e recusa dígito errado', () => {
+  assert.equal(isbn13('85-7126-250-0'), '9788571262508');
+  assert.equal(isbn13('9788571262508'), '9788571262508');
+  assert.equal(isbn13('9788571262509'), '');
+  assert.equal(isbn13('8571262501'), '');
+});
+
+test('force: confere a cópia que já está na versão, sem mexer se nada muda', () => {
+  const c = { v: 2, title: 'A ameaça interna', isbn: '9788571262508' };
+  assert.equal(copyPatch({ cv: 2, title: 'A ameaça interna', isbn: '' }, c), null);
+  assert.deepEqual(copyPatch({ cv: 2, title: 'A ameaça interna', isbn: '' }, c, null, { force: true }), { isbn: '9788571262508', cv: 2 });
+  assert.equal(copyPatch({ cv: 2, title: 'A ameaça interna', isbn: '9788571262508' }, c, null, { force: true }), null);
 });

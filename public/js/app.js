@@ -121,7 +121,7 @@ async function verifyCheck(){const u=auth.currentUser;if(!u)return;try{await u.r
 // b.cid liga a cópia ao catálogo e b.cv diz qual versão do catálogo ela tem.
 // Quem cadastrou (by) ou um admin (admins/{uid}) muda o catálogo direto; os outros mandam uma sugestão (catEdits) para aprovação.
 // Campos copiados do catálogo para o livro de cada pessoa (e corrigíveis). A descrição (desc) fica só no catálogo.
-const CF=['title','author','pages','cover',...DETAIL_FIELDS,'gen','bigSrc','bigFp'],FLN={gen:'Gêneros',title:'Título',author:'Autor',pages:'Páginas',cover:'Capa',sub:'Subtítulo',pub:'Editora',pyear:'Ano',lang:'Idioma',ed:'Edição',desc:'Descrição'};
+const CF=['title','author','pages','cover','isbn',...DETAIL_FIELDS,'gen','bigSrc','bigFp'],FLN={gen:'Gêneros',title:'Título',author:'Autor',pages:'Páginas',cover:'Capa',sub:'Subtítulo',pub:'Editora',pyear:'Ano',lang:'Idioma',ed:'Edição',desc:'Descrição'};
 // Capas vêm de outras pessoas: só aceita http(s) ou imagem embutida, sem aspas ou sinais que quebrem o HTML
 const safeU=u=>/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u||'')?u:'';
 // Liga um livro ao catálogo: usa o registro que já existe ou cria um novo com os dados deste livro.
@@ -138,7 +138,7 @@ async function catByIsbn(isbn){if(!isbn)return null;const g=await getDoc(doc(db,
 async function linkCat(b,isbn,x={}){if(!user||b.cid||!slug(b.title))return;isbn=validIsbn13(isbn);
   try{const keys=[editionKey({title:b.title,author:b.author,isbn13:isbn,pub:b.pub,year:b.pyear,ed:b.ed})];let hit=null;
     const g=isbn?await catByIsbn(isbn):await getDoc(doc(db,'catalog',keys[0]));if(g&&g.exists())hit=[g.id,g.data()];
-    if(hit){const[k,c]=hit;for(const f of CF)if(!b[f]&&c[f])b[f]=f==='cover'?safeU(c[f]):c[f];b.cid=k;b.cv=c.v;
+    if(hit){const[k,c]=hit;for(const f of CF)if(!b[f]&&c[f])b[f]=f==='cover'?safeU(c[f]):f==='isbn'?isb13(c[f]):c[f];b.cid=k;b.cv=c.v;
       const add=missingInCatalog(c,{...b,desc:cleanDesc(x.desc)},[...CF,'desc']);if(Object.keys(add).length)proposeCat(b,add,true)}
     else{const k=keys[0],ref=doc(db,'catalog',k),w=writeBatch(db);
       w.set(ref,catRecord({...b,cover:safeU(b.cover)},{isbn,isbn10:isbn?isbn13to10(isbn):'',desc:x.desc,src:x.src,uid:user.uid,name:meName()}));
@@ -203,7 +203,7 @@ async function kwFill(all){const col=collection(db,'catalog');let n=0,last=null;
     if(!all||g.docs.length<300)break;last=g.docs[g.docs.length-1]}
   return n}
 function kwOwn(){const k='xiloKw_'+user.uid;if(Date.now()-(+localStorage.getItem(k)||0)<6048e5)return;kwFill(false).then(()=>localStorage.setItem(k,String(Date.now()))).catch(console.error)}
-function applyCat(b,c){for(const f of CF){if(f==='cover')b.cover=safeU(c.cover);else if(c[f])b[f]=c[f]}if(b.page>b.pages||b.status==='read')b.page=b.pages}
+function applyCat(b,c){for(const f of CF){if(f==='cover')b.cover=safeU(c.cover);else if(f==='isbn'){const i=isb13(c.isbn||'');if(i)b.isbn=i}else if(c[f])b[f]=c[f]}if(b.page>b.pages||b.status==='read')b.page=b.pages}
 // Edição de um livro ligado ao catálogo: dono/admin muda direto; os outros mandam sugestão
 // quiet: complemento automático (sem aviso). Dona/admin: grava direto e registra no histórico.
 // direct: só grava quando é dona/admin (sem mandar sugestão para aprovação)
@@ -233,7 +233,10 @@ async function linkFill(b){if(!user||b.cid||linking.has(b.id))return;linking.add
 // para ele; senão o próprio registro do livro ganha o ISBN (com as outras mudanças da edição), e a capa que faltar vem pelo ISBN.
 async function addIsbn(b,isbn,ch){b.isbn=isbn;let g=null;try{g=await catByIsbn(isbn)}catch(e){console.error(e)}
   if(!b.cid||(g&&g.id!==b.cid)){if(b.cid){delete b.cid;delete b.cv}await linkFill(b)}
-  else{const add={...ch,isbn,isbn10:isbn13to10(isbn)};
+  else{// O ISBN é da edição: se o registro já tem outro, este é outra edição e a cópia vai para o registro dela
+    let ci='';try{const r=await getDoc(doc(db,'catalog',b.cid));ci=r.exists()?isb13(r.data().isbn||''):''}catch(e){console.error(e)}
+    if(ci&&ci!==isbn){delete b.cid;delete b.cv;await linkFill(b);save();if(!sheet||sheet===b.id)render();return}
+    const add={...ch,isbn,isbn10:isbn13to10(isbn)};
     if(!b.cover){const e=await within(books.byIsbn(isbn).catch(()=>null),12000,null),u=(e&&safeU(e.cover))||await amzCover(isbn);if(u&&!b.cover){b.cover=u;add.cover=u}}
     await proposeCat(b,add,true)}
   save();if(!sheet||sheet===b.id)render()}
