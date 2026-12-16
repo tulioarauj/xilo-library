@@ -1,9 +1,11 @@
 name: Testes
 
+# Nos PRs, os testes rodam dentro do workflow "Preview do PR" (preview.yml), antes do preview:
+# assim os dois não rodam em paralelo e o preview só sai se os testes passarem.
 on:
   push:
     branches: [main, dev]
-  pull_request:
+  workflow_call:
 
 jobs:
   test:

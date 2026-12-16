@@ -1,6 +1,6 @@
 name: Preview do PR
 
-# A cada PR aberto (e a cada push nele), publica o site do PR num canal de preview do Firebase Hosting
+# A cada PR aberto (e a cada push nele), roda os testes (test.yml) e, só se passarem, publica o site do PR num canal de preview do Firebase Hosting
 # (endereço próprio, tipo https://xilo-library--pr-12-xxxx.web.app) e comenta o link no PR.
 # O canal vence 7 dias depois do último push e é apagado quando o PR é fechado ou mergeado.
 # Produção não muda: o site principal só sai pelo workflow "Deploy do site".
@@ -18,8 +18,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
-  pull-requests: write
 
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
@@ -30,9 +28,23 @@ env:
   PROJECT: xilo-library
 
 jobs:
+  # Primeiro os testes (também em PRs de fork). Ao fechar o PR não há o que testar.
+  test:
+    if: github.event.action != 'closed'
+    uses: ./.github/workflows/test.yml
+
   preview:
-    # PRs vindos de fork não recebem token do Google; só branches deste repositório
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: test
+    # Só depois dos testes passarem (ou, ao fechar o PR, para apagar o canal).
+    # PRs vindos de fork não recebem token do Google; só branches deste repositório.
+    if: >-
+      always() &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' || needs.test.result == 'success')
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
