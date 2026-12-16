@@ -4,7 +4,7 @@
 // (status, nota, leituras, formatos, empréstimo) nunca muda.
 
 /** Campos do livro que vêm do catálogo (os mesmos de CF em public/js/app.js). */
-export const CAT_FIELDS = ['title', 'author', 'pages', 'cover', 'sub', 'pub', 'pyear', 'lang', 'ed', 'gen'];
+export const CAT_FIELDS = ['title', 'author', 'pages', 'cover', 'sub', 'pub', 'pyear', 'lang', 'ed', 'gen', 'bigSrc', 'bigFp'];
 
 const safeU = u => (/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u || '') ? u : '');
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

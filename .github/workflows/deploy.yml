@@ -13,6 +13,11 @@ on:
         description: 'Cloud Functions para publicar junto, separadas por vírgula (ex.: linkCopies). Vazio = só o site.'
         required: false
         default: ''
+      rules:
+        description: 'Publicar também as regras do Firestore'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -49,6 +54,9 @@ jobs:
           workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library
           service_account: github-deploy@xilo-library.iam.gserviceaccount.com
       - run: npx firebase deploy --only hosting --project xilo-library --non-interactive
+      - name: Regras do Firestore
+        if: inputs.rules
+        run: npx firebase deploy --only firestore:rules --project xilo-library --non-interactive
       - name: Cloud Functions
         if: inputs.functions != ''
         env:

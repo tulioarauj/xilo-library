@@ -43,3 +43,14 @@ test('linkPatch: completa a cópia e o registro sem trocar nada', () => {
   const r2 = linkPatch({ title: 'T', author: 'A', cover: '' }, 'k', { ...c, cover: 'https://x/2.jpg' });
   assert.equal(r2.copy.cover, 'https://x/2.jpg'); assert.deepEqual(r2.cat, {});
 });
+
+test('link original da capa grande vai junto para o registro e para as cópias', async () => {
+  const { copyPatch, CAT_FIELDS } = await import('../functions/catalogSync.js');
+  assert.ok(CAT_FIELDS.includes('bigSrc') && CAT_FIELDS.includes('bigFp'));
+  const b = { title: 'T', author: 'A', cover: 'data:image/jpeg;base64,XYZ', bigSrc: 'https://x/big.jpg', bigFp: 'XYZ' };
+  const r = recordFromCopy(b, { uid: 'u', now: 1 }), app = C.catRecord(b, { uid: 'u', now: 1 });
+  assert.equal(r.bigSrc, 'https://x/big.jpg'); assert.equal(app.bigSrc, r.bigSrc); assert.equal(app.bigFp, 'XYZ');
+  assert.equal(C.catRecord({ ...b, bigSrc: 'javascript:x' }, { uid: 'u' }).bigSrc, undefined);
+  const up = copyPatch({ cv: 1, cover: '' }, { v: 2, cover: b.cover, bigSrc: b.bigSrc, bigFp: b.bigFp });
+  assert.equal(up.bigSrc, b.bigSrc); assert.equal(up.bigFp, 'XYZ');
+});

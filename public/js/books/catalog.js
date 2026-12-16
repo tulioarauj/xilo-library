@@ -81,6 +81,7 @@ export function catRecord(b, { isbn = '', isbn10 = '', desc = '', src = null, ui
   const d = cleanDetails(b);
   for (const k of DETAIL_FIELDS) if (d[k]) r[k] = d[k];
   if (isbn10) r.isbn10 = isbn10;
+  if (b.bigSrc && b.bigFp && /^https?:\/\/[^"'<>\s]{1,1990}$/.test(b.bigSrc)) { r.bigSrc = b.bigSrc; r.bigFp = String(b.bigFp).slice(0, 40); }
   const g = cleanGenres(b.gen); if (g.length) r.gen = g;
   const ds = cleanDesc(desc); if (ds) r.desc = ds;
   r.src = src && src.p ? { p: str(src.p, 40), k: str(src.k, 40), id: str(src.id, 200) } : { p: 'manual', k: '', id: '' };

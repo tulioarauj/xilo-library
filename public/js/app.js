@@ -120,7 +120,7 @@ async function verifyCheck(){const u=auth.currentUser;if(!u)return;try{await u.r
 // b.cid liga a cópia ao catálogo e b.cv diz qual versão do catálogo ela tem.
 // Quem cadastrou (by) ou um admin (admins/{uid}) muda o catálogo direto; os outros mandam uma sugestão (catEdits) para aprovação.
 // Campos copiados do catálogo para o livro de cada pessoa (e corrigíveis). A descrição (desc) fica só no catálogo.
-const CF=['title','author','pages','cover',...DETAIL_FIELDS,'gen'],FLN={gen:'Gêneros',title:'Título',author:'Autor',pages:'Páginas',cover:'Capa',sub:'Subtítulo',pub:'Editora',pyear:'Ano',lang:'Idioma',ed:'Edição',desc:'Descrição'};
+const CF=['title','author','pages','cover',...DETAIL_FIELDS,'gen','bigSrc','bigFp'],FLN={gen:'Gêneros',title:'Título',author:'Autor',pages:'Páginas',cover:'Capa',sub:'Subtítulo',pub:'Editora',pyear:'Ano',lang:'Idioma',ed:'Edição',desc:'Descrição'};
 // Capas vêm de outras pessoas: só aceita http(s) ou imagem embutida, sem aspas ou sinais que quebrem o HTML
 const safeU=u=>/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u||'')?u:'';
 // Liga um livro ao catálogo: usa o registro que já existe ou cria um novo com os dados deste livro.
@@ -166,9 +166,11 @@ const small=async u=>u&&/^https?:/.test(u)&&!GCOVER.test(u)?await within(cacheCo
 // Guarda o link original da capa que virou imagem pequena (bigSrc), para os stories usarem a capa grande.
 // bigFp: final da imagem pequena; se a capa mudar depois (correção no catálogo), o link antigo deixa de valer.
 const setCover=(b,orig,c)=>{b.cover=c;if(c!==orig&&c.startsWith('data:')){b.bigSrc=orig;b.bigFp=c.slice(-32)}else{delete b.bigSrc;delete b.bigFp}};
+// Mudança de capa para o catálogo, com o link original quando há
+const bigCh=b=>b.bigSrc?{cover:b.cover,bigSrc:b.bigSrc,bigFp:b.bigFp}:{cover:b.cover};
 const bigOf=b=>b.bigSrc&&b.bigFp&&String(b.cover||'').slice(-32)===b.bigFp?b.bigSrc:b.cover;
 async function coverFill(b){if(b.cover)return false;const o=(b.isbn&&await amzCover(b.isbn))||await textCover(b),u=await small(o);covMark(b.id);
-  if(!u||b.cover||byId(b.id)!==b)return false;setCover(b,o,u);save();if(b.cid)await proposeCat(b,{cover:u},true,true);return true}
+  if(!u||b.cover||byId(b.id)!==b)return false;setCover(b,o,u);save();if(b.cid)await proposeCat(b,bigCh(b),true,true);return true}
 // Faz fn em cada item, n por vez
 async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length)await fn(items[i++])}))}
 // Ao abrir: capas que são link de outro site viram imagem pequena (30 por vez; cada livro tenta uma vez por aparelho).
@@ -176,7 +178,7 @@ async function pool(items,n,fn){let i=0;await Promise.all(Array.from({length:Mat
 async function thumbFill(){if(!user)return;const k='xiloThumb_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
   const L=S.books.filter(b=>/^https?:/.test(b.cover||'')&&!GCOVER.test(b.cover)&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
   await pool(L,4,async b=>{if(!user||deleting)return;const u=b.cover,c=await small(u);tried.add(b.id);
-    if(c.startsWith('data:')&&b.cover===u&&byId(b.id)===b){setCover(b,u,c);ch=true;if(b.cid)await proposeCat(b,{cover:c},true,true)}});
+    if(c.startsWith('data:')&&b.cover===u&&byId(b.id)===b){setCover(b,u,c);ch=true;if(b.cid)await proposeCat(b,bigCh(b),true,true)}});
   localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 async function amzFill(){if(!user)return;const tried=covTried();
   const L=S.books.filter(b=>!b.cover&&!tried.has(b.id)&&!linking.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
@@ -247,10 +249,10 @@ async function openNoCover(){ncv={list:null,run:null,busy:{}};sheet='nocov';arm=
   catch(e){console.error(e);if(ncv)ncv.list=[];msg(tr('Não consegui carregar o catálogo.'))}
   if(sheet==='nocov')renderSheet()}
 // Grava a capa no registro (só se ele ainda estiver sem capa) e nas cópias do próprio admin
-async function setCatCover(id,url,kind){const ref=doc(db,'catalog',id),g=await getDoc(ref);if(!g.exists())return false;const c=g.data();if(c.cover)return true;
-  const v=c.v+1,w=writeBatch(db);w.update(ref,{cover:url,v});
-  w.set(doc(collection(ref,'history')),histEntry({kind,changes:{cover:url},old:{cover:''},v,by:user.uid,byName:meName()}));await w.commit();
-  let ch=false;for(const b of S.books)if(b.cid===id&&(b.cv||0)<v){applyCat(b,{...c,cover:url});b.cv=v;ch=true}if(ch)save();return true}
+async function setCatCover(id,url,kind,orig){const ref=doc(db,'catalog',id),g=await getDoc(ref);if(!g.exists())return false;const c=g.data();if(c.cover)return true;
+  const v=c.v+1,w=writeBatch(db),big=orig&&orig!==url&&url.startsWith('data:')&&/^https?:/.test(orig)?{bigSrc:orig,bigFp:url.slice(-32)}:{};w.update(ref,{cover:url,...big,v});
+  w.set(doc(collection(ref,'history')),histEntry({kind,changes:{cover:url,...big},old:{cover:''},v,by:user.uid,byName:meName()}));await w.commit();
+  let ch=false;for(const b of S.books)if(b.cid===id&&(b.cv||0)<v){applyCat(b,{...c,cover:url,...big});b.cv=v;ch=true}if(ch)save();return true}
 const ncvDrop=id=>{if(ncv&&ncv.list)ncv.list=ncv.list.filter(x=>x.id!==id)};
 // Liga ao catálogo, pelo servidor, as cópias de todas as bibliotecas que ficaram fora dele (functions/index.js, linkCopies)
 async function ncvLink(){if(!ncv||ncv.linking||!isAdmin)return;ncv.linking=true;renderSheet();
@@ -262,8 +264,8 @@ async function ncvLink(){if(!ncv||ncv.linking||!isAdmin)return;ncv.linking=true;
 async function ncvAuto(){if(!ncv||!ncv.list||ncv.run)return;const L=[...ncv.list];ncv.run={i:0,n:L.length,ok:0};renderSheet();
   for(const x of L){if(!ncv||sheet!=='nocov'||!user)break;
     try{let u='';if(x.isbn){const e=await within(books.byIsbn(x.isbn).catch(()=>null),12000,null);u=(e&&safeU(e.cover))||await amzCover(x.isbn)}
-      if(!u)u=await textCover(x);u=await small(u);
-      if(u&&await setCatCover(x.id,u,'complement')){ncv.run.ok++;ncvDrop(x.id)}}catch(e){console.error('[capa]',x.id,e)}
+      if(!u)u=await textCover(x);const o=u;u=await small(u);
+      if(u&&await setCatCover(x.id,u,'complement',o)){ncv.run.ok++;ncvDrop(x.id)}}catch(e){console.error('[capa]',x.id,e)}
     if(ncv&&ncv.run){ncv.run.i++;if(sheet==='nocov')renderSheet()}}
   if(ncv&&ncv.run){const{ok,n}=ncv.run;ncv.run=null;if(sheet==='nocov')renderSheet();msg(tr('Capas encontradas: {a} de {b}.',{a:ok,b:n}),1)}}
 // Capa colada: confere se a imagem abre e guarda uma cópia pequena quando o site permite (senão fica o link)
@@ -271,7 +273,7 @@ function ncvPaste(id,u){u=(u||'').trim();if(!u||!ncv||ncv.busy[id])return;
   if(!/^https?:\/\//i.test(u)||!safeU(u)){msg(tr('Cole um link que comece com http:// ou https://.'));return}
   ncv.busy[id]=true;const done=()=>{if(ncv)delete ncv.busy[id]},im=new Image();im.referrerPolicy='no-referrer';
   im.onerror=()=>{done();msg(pageLink(u))};
-  im.onload=async()=>{try{const c=GCOVER.test(u)?u:await cacheCover(u);if(await setCatCover(id,c,'edit')){ncvDrop(id);msg(tr('Catálogo atualizado para todos.'),1)}}
+  im.onload=async()=>{try{const c=GCOVER.test(u)?u:await cacheCover(u);if(await setCatCover(id,c,'edit',u)){ncvDrop(id);msg(tr('Catálogo atualizado para todos.'),1)}}
     catch(e){console.error(e);msg(tr('Não foi possível salvar. Verifique a conexão.'))}finally{done();if(sheet==='nocov')renderSheet()}};im.src=u}
 function ncvSheet(){const p=ncv,back=`<button class="lnk" style="margin:0 0 10px" data-a="settings">‹ ${tr('Configurações')}</button>`,L=p.list;
   const q=x=>encodeURIComponent(x),lk=(h,t)=>`<a class="lnk" href="${h}" target="_blank" rel="noopener">${t}</a>`;
