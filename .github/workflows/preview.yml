@@ -1,0 +1,105 @@
+name: Preview do PR
+
+# A cada PR aberto (e a cada push nele), publica o site do PR num canal de preview do Firebase Hosting
+# (endereço próprio, tipo https://xilo-library--pr-12-xxxx.web.app) e comenta o link no PR.
+# O canal vence 7 dias depois do último push e é apagado quando o PR é fechado ou mergeado.
+# Produção não muda: o site principal só sai pelo workflow "Deploy do site".
+#
+# ATENÇÃO: o preview usa o MESMO Firestore, Storage, Auth e Cloud Functions de produção.
+# Só o HTML/JS/CSS é do PR. O que se fizer logado no preview (salvar livro, mexer no painel
+# de administração etc.) mexe nos dados reais.
+#
+# Login no Google: o provedor "xilo-library-pr" do pool "github" aceita só PRs deste repositório
+# e age como a conta de serviço github-deploy (veja o PR que criou este arquivo para os comandos gcloud).
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CHANNEL: pr-${{ github.event.pull_request.number }}
+  PROJECT: xilo-library
+
+jobs:
+  preview:
+    # PRs vindos de fork não recebem token do Google; só branches deste repositório
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: google-github-actions/auth@v2
+        id: gauth
+        with:
+          workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library-pr
+          service_account: github-deploy@xilo-library.iam.gserviceaccount.com
+          token_format: access_token
+
+      - name: Publicar no canal de preview
+        if: github.event.action != 'closed'
+        id: deploy
+        run: |
+          npx firebase hosting:channel:deploy "$CHANNEL" --expires 7d --project "$PROJECT" --non-interactive --json > out.json
+          cat out.json
+          url=$(node -p "Object.values(require('./out.json').result)[0].url")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # O login do Google só funciona em domínios autorizados no Firebase Auth.
+      # Cada canal tem um domínio próprio; este passo o adiciona (e o "closed" o remove).
+      # Precisa do papel "Administrador do Firebase Authentication" na conta de serviço;
+      # sem ele o passo só avisa, e o preview funciona sem login.
+      - name: Autorizar o domínio do preview no login
+        id: authdomain
+        continue-on-error: true
+        env:
+          TOKEN: ${{ steps.gauth.outputs.access_token }}
+          URL: ${{ steps.deploy.outputs.url }}
+          ACTION: ${{ github.event.action }}
+        run: node tools/preview-auth-domain.mjs
+
+      - name: Apagar o canal
+        if: github.event.action == 'closed'
+        run: npx firebase hosting:channel:delete "$CHANNEL" --project "$PROJECT" --non-interactive --force || true
+
+      - name: Comentar o link no PR
+        if: github.event.action != 'closed'
+        uses: actions/github-script@v7
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          LOGIN_OK: ${{ steps.authdomain.outcome == 'success' }}
+        with:
+          script: |
+            const marca = '<!-- preview-xilo -->';
+            const sha = context.payload.pull_request.head.sha.slice(0, 7);
+            const corpo = [
+              marca,
+              `### Preview do PR`,
+              `${process.env.URL}`,
+              ``,
+              `Commit \`${sha}\`. O link vale por 7 dias desde o último push e some quando o PR for fechado.`,
+              ``,
+              `> ⚠️ O preview usa o **Firestore, Storage, Auth e Functions de produção**. O que for salvo nele vale de verdade.`,
+              process.env.LOGIN_OK === 'true'
+                ? ''
+                : `> 🔒 O login do Google pode não funcionar aqui: o domínio do preview não foi autorizado no Firebase Auth (veja o log do passo "Autorizar o domínio").`,
+            ].join('\n');
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comentarios = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const antigo = comentarios.find(c => c.body?.includes(marca));
+            if (antigo) await github.rest.issues.updateComment({ owner, repo, comment_id: antigo.id, body: corpo });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body: corpo });
