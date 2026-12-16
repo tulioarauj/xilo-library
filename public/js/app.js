@@ -286,7 +286,7 @@ function openAdmin(view){if(!isAdmin)return;if(!adm){adm={view:'home',data:null,
   sheet='admin';arm=null;if(view)admGo(view);else render()}
 async function admLoad(){if(!adm)return;adm.err='';adm.data=null;admDraw();
   try{const d=await callFn('adminData',{op:'overview'});if(adm)adm.data=d}
-  catch(e){console.error('[admin]',e);if(adm)adm.err=tr('Não consegui carregar o painel. Verifique a conexão.')}admDraw()}
+  catch(e){console.error('[admin]',e);if(adm)adm.err=tr('Não consegui carregar o painel.')+' ('+[e.code,e.message].filter(Boolean).join(': ').slice(0,300)+')'}admDraw()}
 async function admReports(){adm.reports=null;admDraw();
   try{const g=await getDocs(query(collection(db,'reports'),orderBy('at','desc'),limit(100))),L=g.docs.map(d=>({...d.data(),id:d.id})),names={};
     await Promise.all([...new Set(L.map(r=>r.by))].map(async u=>{try{const p=await getDoc(doc(db,'profiles',u));names[u]=p.exists()?p.data().name||'':''}catch(e){}}));
