@@ -98,6 +98,8 @@ describe('catálogo', () => {
     await assertFails(setDoc(doc(db('ana'), 'catalog/c3'), { ...book, cover: 'javascript:alert(1)' }));
     await assertFails(setDoc(doc(db('ana'), 'catalog/c4'), { ...book, admin: true }));
     await assertFails(setDoc(doc(db('ana'), 'catalog/c5'), { ...book, v: 2 }));
+    await assertSucceeds(setDoc(doc(db('ana'), 'catalog/c6'), { ...book, cover: 'data:image/jpeg;base64,AAAA', bigSrc: 'https://m.media-amazon.com/images/P/8535914846.01.LZZZZZZZ.jpg', bigFp: 'AAAA' }));
+    await assertFails(setDoc(doc(db('ana'), 'catalog/c7'), { ...book, bigSrc: 'javascript:alert(1)', bigFp: 'x' }));
   });
 
   test('só a dona altera, com a versão subindo de 1 em 1; admin também', async () => {

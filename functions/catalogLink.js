@@ -32,7 +32,7 @@ export const kwOf = (title, author) => [...new Set(nz((title || '') + ' ' + (aut
 
 const safeU = u => (/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u || '') && String(u).length <= 300000 ? u : '');
 const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
-const FIELDS = ['title', 'author', 'pages', 'cover', 'sub', 'pub', 'pyear', 'lang', 'ed', 'gen'];
+const FIELDS = ['title', 'author', 'pages', 'cover', 'sub', 'pub', 'pyear', 'lang', 'ed', 'gen', 'bigSrc', 'bigFp'];
 const has = v => v !== undefined && v !== null && v !== '' && v !== 0 && !(Array.isArray(v) && !v.length);
 
 /** Chave do registro da cópia (sem consultar o banco): "i"+ISBN ou título/autor/edição. '' se não tem título. */
@@ -56,6 +56,7 @@ export function recordFromCopy(b, { uid, name = '', now = Date.now() }) {
   if (/^[a-z]{1,10}$/.test(String(b.lang || ''))) r.lang = b.lang;
   if (str(b.ed, 100)) r.ed = str(b.ed, 100);
   if (isbn && isbn13to10(isbn)) r.isbn10 = isbn13to10(isbn);
+  if (b.bigSrc && b.bigFp && /^https?:\/\/[^"'<>\s]{1,1990}$/.test(b.bigSrc)) { r.bigSrc = b.bigSrc; r.bigFp = String(b.bigFp).slice(0, 40); }
   if (Array.isArray(b.gen) && b.gen.length) r.gen = b.gen.filter(g => typeof g === 'string').slice(0, 3);
   return r;
 }
