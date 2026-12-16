@@ -29,3 +29,10 @@ export function editPush(before, after) {
   if (before && before.at === after.at) return null; // nada novo (ex.: reentrega do evento)
   return { to: after.owner, tag: `edit_${after.cid ?? ''}_${after.by}`, title: 'Correção sugerida', body: `${who(after.byName)} sugeriu uma correção em ${book(after.title)}.`, link: LINK };
 }
+
+/** Importação do Goodreads (importLog/{id}): avisa cada admin, menos quem importou. O toque abre o painel admin. */
+export function importPush(log, admin) {
+  if (!log?.by || !admin || log.by === admin) return null;
+  const n = Math.max(0, Math.round(+log.n) || 0);
+  return { to: admin, tag: `imp_${log.by}`, title: 'Importação do Goodreads', body: `${who(log.byName)} importou ${n === 1 ? '1 livro' : `${n} livros`} do Goodreads.`, link: '/?admin=imp' };
+}

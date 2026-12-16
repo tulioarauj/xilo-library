@@ -93,6 +93,19 @@ service cloud.firestore {
       allow get: if signedIn() && me() == uid;
     }
 
+    // Registro das importações do Goodreads (o app grava ao terminar; o servidor avisa os admins por push).
+    // Quem importou só cria o próprio registro; admins leem e apagam (painel admin). A pessoa lê e apaga os dela (exclusão de conta).
+    match /importLog/{id} {
+      allow read, delete: if isAdmin() || (signedIn() && resource.data.by == me());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['by', 'byName', 'n', 'lists', 'at'])
+        && request.resource.data.by == me()
+        && request.resource.data.byName is string && request.resource.data.byName.size() <= 80
+        && request.resource.data.n is int && request.resource.data.n > 0 && request.resource.data.n <= 20000
+        && request.resource.data.lists is int && request.resource.data.lists >= 0 && request.resource.data.lists <= 1000
+        && request.resource.data.at is int;
+    }
+
     // Catálogo compartilhado: um registro por livro. Capa só http(s) ou imagem embutida, até ~300 KB.
     // Campos opcionais (versões antigas do app gravam sem eles):
     // kw = palavras de título e autor para a busca; sub, pub, pyear, lang, ed, isbn10, desc = detalhes da edição;
