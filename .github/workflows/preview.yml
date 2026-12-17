@@ -50,13 +50,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v3
         id: gauth
         with:
           workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library-pr
@@ -91,7 +91,7 @@ jobs:
 
       - name: Comentar o link no PR
         if: github.event.action != 'closed'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           URL: ${{ steps.deploy.outputs.url }}
           LOGIN_OK: ${{ steps.authdomain.outcome == 'success' }}
