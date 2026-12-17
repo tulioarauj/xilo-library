@@ -276,3 +276,4 @@ label.tc{display:block;text-align:center}
 .qd{text-align:center;margin:8px 0 14px;font-size:14px;font-weight:600;color:var(--g)}
 .qadd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .qadd button{height:42px;border:0;border-radius:999px;background:color-mix(in srgb,var(--g) 14%,transparent);color:var(--g);font-weight:700}
+.pgs{margin:-2px 0 10px}

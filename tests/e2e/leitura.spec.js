@@ -29,6 +29,7 @@ test('começar a ler, registrar páginas e ver no Início', async ({ page }) => 
   const row = page.locator('.rr').filter({ hasText: book.title });
   await expect(row).toContainText('Página 45 de 300');
   await expect(row).toContainText('15%');
+  await expect(row).not.toContainText('no seu ritmo');
 
   // Voltar a página desconta das sessões
   await row.locator('.rr-o').click();
@@ -220,6 +221,8 @@ test('Início: + pág. registra a leitura sem abrir a ficha, de ontem, e Termine
   await expect(page.locator('.rr').filter({ hasText: book.title })).toContainText('Página 65 de 300');
 
   await page.getByRole('button', { name: `Registrar leitura de ${book.title}` }).click();
+  // 25 páginas em 3 dias (o mínimo da conta) = 8,3 por dia; faltam 235
+  await expect(sheet(page)).toContainText('Você parou na página 65 de 300 · ≈ 29 dias no seu ritmo');
   await sheet(page).getByRole('button', { name: 'Terminei o livro' }).click();
   await expect.poll(async () => (await bookOf(u.uid, book.title)).status).toBe('read');
   await expect.poll(async () => (await sessions(u.uid)).map(s => s.p).sort((a, b) => a - b)).toEqual([25, 235]);
