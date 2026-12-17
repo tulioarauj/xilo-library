@@ -14,6 +14,7 @@ import { acceptedPush, editPush, importPush, loanPush, requestPush } from './not
 import { booksByUser, catalogGaps, peopleList, peopleStats, recItem } from './admin.js';
 import { getAuth } from 'firebase-admin/auth';
 import { copyPatch } from './shared/catalogSync.js';
+import { mutualFriends } from './friends.js';
 import { copyKey, linkPatch, recordFromCopy, validIsbn13 } from './catalogLink.js';
 
 initializeApp();
@@ -40,7 +41,33 @@ async function send(n) {
   logger.info('push', { kind: n.tag.split('_')[0], sent: r.successCount, failed: r.failureCount, removed: dead.length });
 }
 
-export const onRequestCreate = onDocumentCreated('requests/{rid}', e => send(requestPush(e.data?.data())));
+// Pedido novo: se a outra pessoa já tinha pedido também (pedidos cruzados), aceita pelas duas; senão, avisa quem recebeu.
+export const onRequestCreate = onDocumentCreated('requests/{rid}', async e => {
+  const r = e.data?.data();
+  if (!r?.from || !r.to) return;
+  if (await acceptMutual(r)) return;
+  await send(requestPush(r));
+});
+
+/**
+ * Pedidos cruzados viram amizade: grava as duas amizades e apaga os dois pedidos, numa transação.
+ * Devolve true se não há mais o que avisar: aceitou agora, ou o próprio pedido já sumiu (a outra execução aceitou,
+ * ou a pessoa cancelou). Bloqueio de qualquer um dos lados impede.
+ */
+async function acceptMutual(r) {
+  const db = getFirestore(), mine = db.doc(`requests/${r.from}_${r.to}`), back = db.doc(`requests/${r.to}_${r.from}`);
+  return db.runTransaction(async t => {
+    const [m, b, x, y] = await t.getAll(mine, back, db.doc(`users/${r.to}/blocked/${r.from}`), db.doc(`users/${r.from}/blocked/${r.to}`));
+    if (!m.exists) return true;
+    if (!b.exists || x.exists || y.exists) return false;
+    const docs = mutualFriends(m.data(), b.data());
+    if (!docs) return false;
+    for (const [path, data] of Object.entries(docs)) t.set(db.doc(path), data, { merge: true });
+    t.delete(mine); t.delete(back);
+    logger.info('pedidos cruzados aceitos');
+    return true;
+  });
+}
 export const onFriendCreate = onDocumentCreated('users/{uid}/friends/{fid}', e => send(acceptedPush(e.params.uid, e.params.fid, e.data?.data())));
 export const onLoanCreate = onDocumentCreated('loans/{lid}', e => send(loanPush(e.data?.data())));
 export const onEditWrite = onDocumentWritten('catEdits/{eid}', e => send(editPush(e.data?.before?.data(), e.data?.after?.data())));

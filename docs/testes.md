@@ -45,7 +45,7 @@ No próprio computador (`localhost` ou `127.0.0.1`) e com `localStorage.xiloEmu 
 | `biblioteca.spec.js` | Cadastrar à mão, pelas fontes externas e pelo catálogo; duplicatas; busca e filtros; remover |
 | `leitura.spec.js` | Status, páginas e sessões, terminar, reler, abandonar, ano do "quero ler", avaliação, favorito, notas, formatos, empréstimo fora do app, metas, sessões, botão voltar |
 | `listas.spec.js` | Criar (para amigos ou privada), adicionar pela lista, pela ficha, pelo catálogo e no cadastro; renomear; apagar |
-| `amigos.spec.js` | Pedido por nome, e-mail e link; pedido mútuo (quem adiciona quem já pediu aceita o pedido que existe, sem criar outro); aceitar, recusar, cancelar; biblioteca e listas do amigo; pegar livro dele; empréstimo entre amigos; desfazer amizade; denunciar, bloquear e desbloquear |
+| `amigos.spec.js` | Pedido por nome, e-mail e link; pedido mútuo (quem adiciona quem já pediu aceita o pedido que existe, sem criar outro; os dois ao mesmo tempo, aceito pelo servidor); aceitar, recusar, cancelar; biblioteca e listas do amigo; pegar livro dele; empréstimo entre amigos; desfazer amizade; denunciar, bloquear e desbloquear |
 | `catalogo.spec.js` | Correção direta (e a Function levando às outras cópias), sugestão e aprovação, recusa, ISBN novo, ISBN de outro registro, "Sobre o livro", link `?livro=`, denunciar livro |
 | `admin.spec.js` | Painel só para admins, números (Function `adminData`), buscar e corrigir registro, apagar só sem cópias, denúncias, correções pendentes, ligar livros fora do catálogo (Function `linkCopies`) |
 | `importar.spec.js` | Goodreads: arquivo errado, prévia, importar (status, notas, estantes viram listas, `importLog`), sem listas, importar de novo sem duplicar |
