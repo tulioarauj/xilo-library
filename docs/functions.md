@@ -6,7 +6,7 @@ O código fica em `functions/`, com entrada em `functions/index.js`. Todas rodam
 |---|---|
 | `notify.js` | Texto e destino de cada push |
 | `cover.js` | Capas para os stories: hosts aceitos, caminho no Storage, download com limite de tamanho |
-| `catalogSync.js` | `copyPatch`: o que mudar numa cópia para ficar igual ao registro |
+| `shared/` | Cópia gerada de módulos de `public/js/books` (`isbn.js`, `text.js`, `duplicates.js`, `catalogSync.js`). Não edite: mude o original e rode `npm run sync:shared` (o deploy das Functions também roda). Um teste falha se a cópia estiver velha |
 | `catalogLink.js` | Ligar ao catálogo as cópias que ficaram fora dele |
 | `admin.js` | Números e listas do painel admin |
 

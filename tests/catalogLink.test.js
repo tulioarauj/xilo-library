@@ -45,7 +45,7 @@ test('linkPatch: completa a cópia e o registro sem trocar nada', () => {
 });
 
 test('link original da capa grande vai junto para o registro e para as cópias', async () => {
-  const { copyPatch, CAT_FIELDS } = await import('../functions/catalogSync.js');
+  const { copyPatch, CAT_FIELDS } = await import('../functions/shared/catalogSync.js');
   assert.ok(CAT_FIELDS.includes('bigSrc') && CAT_FIELDS.includes('bigFp'));
   const b = { title: 'T', author: 'A', cover: 'data:image/jpeg;base64,XYZ', bigSrc: 'https://x/big.jpg', bigFp: 'XYZ' };
   const r = recordFromCopy(b, { uid: 'u', now: 1 }), app = C.catRecord(b, { uid: 'u', now: 1 });

@@ -14,7 +14,12 @@ on:
         required: false
         default: ''
       rules:
-        description: 'Publicar também as regras do Firestore'
+        description: 'Publicar também as regras (Firestore e Storage)'
+        type: boolean
+        required: false
+        default: false
+      indexes:
+        description: 'Publicar também os índices do Firestore (firestore.indexes.json)'
         type: boolean
         required: false
         default: false
@@ -54,9 +59,13 @@ jobs:
           workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library
           service_account: github-deploy@xilo-library.iam.gserviceaccount.com
       - run: npx firebase deploy --only hosting --project xilo-library --non-interactive
-      - name: Regras do Firestore
+      - name: Regras do Firestore e do Storage
         if: inputs.rules
-        run: npx firebase deploy --only firestore:rules --project xilo-library --non-interactive
+        run: npx firebase deploy --only firestore:rules,storage --project xilo-library --non-interactive
+      # Precisa do papel "Administrador de índices do Cloud Datastore" (roles/datastore.indexAdmin) na conta github-deploy
+      - name: Índices do Firestore
+        if: inputs.indexes
+        run: npx firebase deploy --only firestore:indexes --project xilo-library --non-interactive
       - name: Cloud Functions
         if: inputs.functions != ''
         env:

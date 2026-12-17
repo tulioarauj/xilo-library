@@ -116,6 +116,7 @@
     {
       "source": "functions",
       "codebase": "default",
+      "predeploy": ["node tools/sync-shared.mjs"],
       "runtime": "nodejs22",
       "ignore": [
         "node_modules",

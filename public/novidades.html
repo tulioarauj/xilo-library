@@ -25,8 +25,23 @@ section{background:var(--card);border-radius:16px;padding:18px 20px 12px;margin-
 
 <!-- Ao lançar uma versão: acrescente uma <section> no topo, com a mesma versão de js/version.js -->
 
+<section id="v1.11.0">
+<div class="v"><h2>1.11.0<span class="tag">Atual</span></h2><span class="mute">Dezembro de 2026</span></div>
+<h3>Correções</h3>
+<ul>
+<li>Uma correção no catálogo sem capa não apaga mais a foto de capa que você pôs no seu livro. O app e o servidor agora seguem exatamente a mesma regra para atualizar os livros das bibliotecas.</li>
+<li>ISBN com dígito verificador errado não passa mais do catálogo para os livros, e a busca do painel admin reconhece ISBN do mesmo jeito que a da Biblioteca.</li>
+</ul>
+<h3>Por dentro</h3>
+<ul>
+<li>Código de ISBN, palavras de busca e atualização das cópias num lugar só, usado pelo app e pelas Cloud Functions.</li>
+<li>O app não relê mais, toda semana, os seus registros do catálogo para conferir as palavras de busca: todos já têm.</li>
+<li>Limpeza de traduções sem uso e de estilos repetidos.</li>
+</ul>
+</section>
+
 <section id="v1.10.4">
-<div class="v"><h2>1.10.4<span class="tag">Atual</span></h2><span class="mute">Dezembro de 2026</span></div>
+<div class="v"><h2>1.10.4</h2><span class="mute">Dezembro de 2026</span></div>
 <h3>Correções</h3>
 <ul>
 <li>O aviso do formulário de edição agora acerta sempre: quem cadastrou o livro no catálogo vê que a alteração vale na hora para todos, mesmo sem ter aberto antes "Sobre o livro".</li>

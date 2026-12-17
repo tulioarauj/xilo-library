@@ -13,7 +13,7 @@ import { bigCover, coverPath, coverUrlOk, fetchCover } from './cover.js';
 import { acceptedPush, editPush, importPush, loanPush, requestPush } from './notify.js';
 import { booksByUser, catalogGaps, peopleList, peopleStats, recItem } from './admin.js';
 import { getAuth } from 'firebase-admin/auth';
-import { copyPatch } from './catalogSync.js';
+import { copyPatch } from './shared/catalogSync.js';
 import { copyKey, linkPatch, recordFromCopy, validIsbn13 } from './catalogLink.js';
 
 initializeApp();
@@ -101,7 +101,7 @@ export const cacheCovers = onRequest({ invoker: 'private', timeoutSeconds: 540, 
 
 // ---------- Cópias dos livros seguem o catálogo ----------
 // Registro do catálogo corrigido (a versão sobe): as cópias ligadas a ele, em todas as bibliotecas, recebem os dados
-// na hora (título, autor, capa, páginas, detalhes, gêneros). O que é da pessoa não muda. Ver catalogSync.js.
+// na hora (título, autor, capa, páginas, detalhes, gêneros). O que é da pessoa não muda. Ver shared/catalogSync.js.
 /** Aplica `cat` às cópias de `books` que estão atrás. Devolve quantas mudaram. */
 async function applyToCopies(docs, cat, oldCat, opt) {
   const db = getFirestore();

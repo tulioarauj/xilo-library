@@ -1,36 +1,16 @@
 // Ligar ao catálogo, pelo servidor, as cópias que ficaram fora dele (users/{uid}/books sem cid).
 // Normalmente o app da própria pessoa liga os livros ao abrir; isto é para o admin não depender disso
 // (ex.: biblioteca importada do Goodreads e app fechado antes de terminar).
-// As regras de chave e de registro são as mesmas do app (um teste confere com public/js/books).
+// Chave, ISBN e palavras de busca vêm de functions/shared/ (cópia de public/js/books, tools/sync-shared.mjs).
 
-/** Mesmo que nz de public/js/books/text.js: minúsculas, sem acentos, só letras e números. */
-export const nz = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const slug = s => nz(s).replace(/ /g, '-').slice(0, 60);
-const tKey = (title, author) => 't' + slug(title) + '_' + slug(author);
-const cleanIsbn = s => String(s ?? '').replace(/[\s-]/g, '').toUpperCase();
-const check13 = d12 => { let t = 0; for (let i = 0; i < 12; i++) t += +d12[i] * (i % 2 ? 3 : 1); return String((10 - t % 10) % 10); };
-const check10 = d9 => { let t = 0; for (let i = 0; i < 9; i++) t += +d9[i] * (10 - i); const c = (11 - t % 11) % 11; return c === 10 ? 'X' : String(c); };
+import { nz, kwOf } from './shared/text.js';
+import { validIsbn13, isbn13to10 } from './shared/isbn.js';
+import { editionKey } from './shared/duplicates.js';
+import { safeU as safeLink } from './shared/catalogSync.js';
 
-/** Mesmo que validIsbn13 de duplicates.js: ISBN-13 válido a partir de ISBN-10 ou 13 ('' se inválido). */
-export function validIsbn13(s) {
-  const c = cleanIsbn(s);
-  if (/^97[89]\d{10}$/.test(c)) return check13(c) === c[12] ? c : '';
-  if (/^\d{9}[\dX]$/.test(c) && check10(c) === c[9]) { const b = '978' + c.slice(0, 9); return b + check13(b); }
-  return '';
-}
-export const isbn13to10 = s => { const c = validIsbn13(s); if (!c || !c.startsWith('978')) return ''; const d9 = c.slice(3, 12); return d9 + check10(d9); };
+export { nz, validIsbn13, isbn13to10, editionKey, kwOf };
 
-/** Mesmo que editionKey de duplicates.js. */
-export function editionKey({ title, author, isbn13, pub, year, ed }) {
-  if (isbn13) return 'i' + isbn13;
-  const base = tKey(title, author), extra = [slug(pub), +year > 0 ? String(+year) : '', slug(ed)];
-  return extra.some(Boolean) ? base + '~' + extra.join('~') : base;
-}
-
-/** Mesmo que kwOf de catalog.js. */
-export const kwOf = (title, author) => [...new Set(nz((title || '') + ' ' + (author || '')).split(' ').filter(w => w.length >= 2).map(w => w.slice(0, 40)))].slice(0, 40);
-
-const safeU = u => (/^(https?:\/\/|data:image\/)[^"'<>\s]*$/.test(u || '') && String(u).length <= 300000 ? u : '');
+const safeU = u => (String(u ?? '').length <= 300000 ? safeLink(u) : '');
 const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const FIELDS = ['title', 'author', 'pages', 'cover', 'sub', 'pub', 'pyear', 'lang', 'ed', 'gen', 'bigSrc', 'bigFp'];
 const has = v => v !== undefined && v !== null && v !== '' && v !== 0 && !(Array.isArray(v) && !v.length);

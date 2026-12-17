@@ -39,3 +39,7 @@ export const parseIsbn = s => {
   if (/^\d{9}[\dX]$/.test(c)) { const valid = isValidIsbn10(c); return { isbn13: isb13(c), isbn10: c, valid }; }
   return null;
 };
+
+// ISBN-13 válido a partir de ISBN-10 ou 13, conferindo o dígito verificador ('' se vazio ou inválido).
+// É o ISBN que vai para o catálogo e para as cópias (no app e nas Cloud Functions).
+export const validIsbn13 = s => { const p = parseIsbn(s); return p && p.valid ? p.isbn13 : ''; };
