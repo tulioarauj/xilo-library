@@ -783,8 +783,11 @@ function render(){
   $('nav').hidden=!authed();
   if(!ready){$('#app').innerHTML='<div class="boot" role="status" aria-label="'+tr('Carregando…')+'">'+LOGO(72)+'</div>';return}
   if(!authed()){$('#sheet').innerHTML='';$('#app').innerHTML=loginView();return}
+  // Um redesenho no meio da digitação (dados chegando) não pode tirar o foco nem o cursor da busca
+  const fa=document.activeElement,fk=fa&&fa.tagName==='INPUT'&&['ls','ps'].includes(fa.dataset.a)?fa.dataset.a:'';
   ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   if(ringAnim)animateRing();
+  if(fk){const i=$(`#app input[data-a=${fk}]`);if(i){i.focus();const n=i.value.length;try{i.setSelectionRange(n,n)}catch(e){}}}
   document.body.dataset.tab=tab;document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});navBadge();renderSheet();syncHist()}
 // Redesenhar a ficha (ex.: abrir uma seção) não repete a animação de entrada nem volta a rolagem ao topo
 let lastSheet=null;
@@ -1244,7 +1247,7 @@ async function loadSocial(){if(!user)return;loadEdits();const u=user.uid;try{
 // Grade de amigos: só o primeiro nome embaixo da foto (o nome completo fica no aria-label e no title)
 const firstName=n=>String(n||'').trim().split(/\s+/)[0]||'?';
 const friendsSorted=()=>[...S.friends].sort((x,y)=>(x.name||'').localeCompare(y.name||'',LG,{sensitivity:'base'})||x.uid.localeCompare(y.uid));
-let pq;function searchPeople(q){clearTimeout(pq);q=q.trim();const box=$('#pres');if(q.length<2){social.res=undefined;if(box)box.innerHTML='';return}
+let pq;function searchPeople(q){clearTimeout(pq);social.q=q;q=q.trim();const box=$('#pres');if(q.length<2){social.res=undefined;if(box)box.innerHTML='';return}
   social.res=null;if(box)box.innerHTML=peopleHTML();
   pq=setTimeout(async()=>{try{const col=collection(db,'profiles');let docs;
     if(q.includes('@'))docs=(await getDocs(query(col,where('eh','==',await sha(q.toLowerCase())),limit(10)))).docs;
@@ -1262,7 +1265,7 @@ const reqBusy=new Set();
 async function sendReq(uid){const p=(social.res||[]).find(x=>x.uid===uid);if(!p||reqBusy.has(uid))return;
   if(social.inc.some(r=>r.from===uid))return acceptReq(uid);
   const r={from:user.uid,to:uid,fromName:me.name,fromPhoto:me.photo,toName:p.name,toPhoto:p.photo||'',at:Date.now()};
-  reqBusy.add(uid);try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out=upsertReq(social.out,r);social.res=undefined;render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
+  reqBusy.add(uid);try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out=upsertReq(social.out,r);social.res=undefined;social.q='';render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
 async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r||reqBusy.has(uid))return;reqBusy.add(uid);try{const w=writeBatch(db),at=Date.now();
   w.set(doc(db,'users',user.uid,'friends',uid),{name:r.fromName,photo:r.fromPhoto||'',at});
   w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at,acc:1});
@@ -1369,7 +1372,7 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   ${bioHTML(me&&me.bio)}${netsHTML(myLinks)}${me&&(me.bio||Object.keys(myLinks).length)?'':`<button class="lnk" style="margin:12px 0 0" data-a="pedit">${tr('Adicionar bio e redes')}</button>`}
   <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div>
   </div>
-  <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
+  <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" value="${esc(social.q||'')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
   ${editsHTML()}
   ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row"><button class="rl" data-a="popen" data-uid="${r.to}">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div></button><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
   <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?`<div class="fgrid">${friendsSorted().map(f=>`<button data-a="fopen" data-uid="${f.uid}" aria-label="${esc(f.name)}" title="${esc(f.name)}">${av(f.photo,f.name,60)}<span>${esc(firstName(f.name))}</span></button>`).join('')}</div>`:`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}

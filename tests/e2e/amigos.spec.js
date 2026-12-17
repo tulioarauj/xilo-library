@@ -37,6 +37,66 @@ test('pedido de amizade pelo nome, aceito pelo sino', async ({ page, browser }, 
   await pb.context().close();
 });
 
+// As duas pessoas se adicionam: quem já tem um pedido da outra não cria um segundo, aceita o que existe
+const friendsBoth = async (a, b) => {
+  await expect.poll(async () => (await db.doc(`users/${b.uid}/friends/${a.uid}`).get()).exists).toBe(true);
+  expect((await db.doc(`users/${a.uid}/friends/${b.uid}`).get()).data().acc).toBe(1);
+  expect((await reqDoc(a, b)).exists).toBe(false);
+  expect((await reqDoc(b, a)).exists).toBe(false);
+};
+
+test('pedido mútuo: quem busca quem já pediu vê Aceitar e vira amigo', async ({ page, browser }, testInfo) => {
+  const ana = await newUser(uniq('Paula Reis')), bia = await newUser(uniq('Quitéria Lopes'));
+  await seedProfile(ana); await seedProfile(bia);
+  await signIn(page, ana);
+  await tab(page, 'Perfil');
+  await friendSearch(page).fill(bia.email);
+  await page.locator('#pres .row', { hasText: bia.name }).getByRole('button', { name: 'Adicionar' }).click();
+  await expect.poll(async () => (await reqDoc(ana, bia)).exists).toBe(true);
+
+  // A outra pessoa procura quem pediu: o botão já é Aceitar, não Adicionar
+  const pb = await secondPage(browser, testInfo);
+  await signIn(pb, bia);
+  await tab(pb, 'Perfil');
+  await friendSearch(pb).fill(ana.email);
+  const row = pb.locator('#pres .row', { hasText: ana.name });
+  await expect(row.getByRole('button', { name: 'Aceitar' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Adicionar' })).toHaveCount(0);
+  await row.getByRole('button', { name: 'Aceitar' }).click();
+  await expect(toast(pb)).toContainText('Amigo adicionado!');
+  await friendsBoth(ana, bia);
+  await pb.context().close();
+});
+
+test('pedido mútuo: o pedido chega com a busca aberta e Adicionar aceita o que já existe', async ({ page, browser }, testInfo) => {
+  const ana = await newUser(uniq('Rita Nunes')), bia = await newUser(uniq('Sara Teles'));
+  await seedProfile(ana); await seedProfile(bia);
+  // Uma pessoa deixa a busca aberta com o botão Adicionar na tela
+  await signIn(page, bia);
+  await tab(page, 'Perfil');
+  await friendSearch(page).fill(ana.email);
+  const add = page.locator('#pres .row', { hasText: ana.name }).getByRole('button', { name: 'Adicionar' });
+  await expect(add).toBeVisible();
+
+  // Nesse meio-tempo a outra manda o pedido
+  const pa = await secondPage(browser, testInfo);
+  await signIn(pa, ana);
+  await tab(pa, 'Perfil');
+  await friendSearch(pa).fill(bia.email);
+  await pa.locator('#pres .row', { hasText: bia.name }).getByRole('button', { name: 'Adicionar' }).click();
+  await expect.poll(async () => (await reqDoc(ana, bia)).exists).toBe(true);
+
+  // O pedido chega em tempo real (sino com 1) e o toque em Adicionar aceita, sem criar um pedido de volta
+  await expect(page.getByRole('button', { name: /^Notificações · 1 notificação/ })).toBeVisible();
+  await add.click();
+  await expect(toast(page)).toContainText('Amigo adicionado!');
+  await friendsBoth(ana, bia);
+
+  // Quem pediu é avisado da aceitação
+  await expect(pa.getByRole('button', { name: /^Notificações · 1 notificação/ })).toBeVisible();
+  await pa.context().close();
+});
+
 test('busca por e-mail exato; recusar e cancelar pedidos', async ({ page, browser }, testInfo) => {
   const caio = await newUser(uniq('Caio Prado')), dani = await newUser(uniq('Daniela Melo'));
   await seedProfile(dani);
