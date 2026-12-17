@@ -21,7 +21,20 @@ export function pickIsbn(list) {
 }
 
 // Nome em outro alfabeto com a forma latina entre parênteses ("孙武 (Sun Tzu)") fica só com a forma latina
-export const latinName = n => { const m = String(n || '').match(/^[^A-Za-zÀ-ÿ]*\(([^)]*[A-Za-z][^)]*)\)\s*$/); return m ? m[1].trim() : String(n || '').trim(); };
+export const latinName = n => { const m = String(n || '').match(/^[^A-Za-zÀ-ÿ]*[(\[]([^)\]]*[A-Za-z][^)\]]*)[)\]]\s*$/); return m ? m[1].trim() : String(n || '').trim(); };
+// Autor no formato do catálogo: "SOBRENOME, NOME" vira "Nome Sobrenome"; nome todo em maiúsculas ou minúsculas
+// ganha só as iniciais maiúsculas (de, da, do, das, dos, e ficam minúsculas). Nome já misto (McCarthy, L. Frank Baum) fica como está.
+const PART = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'di', 'du', 'van', 'von', 'der', 'den', 'la', 'le']);
+export function authorName(n) {
+  let s = String(n || '').replace(/\s+/g, ' ').trim().replace(/[,;]+$/, '');
+  const c = s.split(',').map(x => x.trim()).filter(Boolean);
+  if (c.length === 2 && !/^(jr|júnior|junior|filho|neto|sobrinho)\.?$/i.test(c[1])) s = c[1] + ' ' + c[0];
+  if (s === s.toUpperCase() || s === s.toLowerCase())
+    s = s.toLowerCase().split(' ').map((w, i) => i && PART.has(w) ? w : w.replace(/(^|[-'’.])(\p{L})/gu, (m, a, b) => a + b.toUpperCase())).join(' ');
+  return s;
+}
+// Nome em escrita japonesa, chinesa ou coreana (precisa da grafia latina)
+export const cjkName = n => /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(String(n || ''));
 
 // Busca das edições em português de uma lista de obras (ex.: as em alta). Com brazilOnly, só edições com ISBN brasileiro,
 // para a busca já devolver a edição brasileira dentro de cada obra (sem isso costuma vir a de Portugal).

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, latinName, fromSearch, enrich, missing, rejectReason, pickIsbn, isBrazilian, toCatalogDocs, SEED_NAME, worksQuery } from '../tools/seedlib.mjs';
+import { classify, latinName, authorName, fromSearch, enrich, missing, rejectReason, pickIsbn, isBrazilian, toCatalogDocs, SEED_NAME, worksQuery } from '../tools/seedlib.mjs';
 
 const doc = (e = {}, x = {}) => ({
   key: '/works/OL1W', title: 'Atomic Habits', author_name: ['James Clear'], ...x,
@@ -88,4 +88,18 @@ test('fromSearch e toCatalogDocs: gênero a partir dos assuntos da obra', () => 
 test('worksQuery: edições brasileiras das obras pedidas', () => {
   assert.equal(worksQuery(['/works/OL1W', 'OL2W']), 'language:por AND (isbn:97885* OR isbn:97865*) AND key:(/works/OL1W OR /works/OL2W)');
   assert.equal(worksQuery(['OL1W'], { brazilOnly: false }), 'language:por AND key:(/works/OL1W)');
+});
+
+test('authorName: sem vírgula e com iniciais maiúsculas', () => {
+  assert.equal(authorName('COLBERT, DAVID'), 'David Colbert');
+  assert.equal(authorName('KOHEI HORIKOSHI'), 'Kohei Horikoshi');
+  assert.equal(authorName('MARCELO DEL GRECO'), 'Marcelo Del Greco');
+  assert.equal(authorName('MACHADO DE ASSIS'), 'Machado de Assis');
+  assert.equal(authorName('ASSIS, MACHADO DE'), 'Machado de Assis');
+  assert.equal(authorName("O'BRIEN, TIM"), "Tim O'Brien");
+  assert.equal(authorName('JOSÉ ÉDSON'), 'José Édson');
+  assert.equal(authorName('Rubem A. Alves'), 'Rubem A. Alves');
+  assert.equal(authorName('L. Frank Baum'), 'L. Frank Baum');
+  assert.equal(authorName('Cormac McCarthy'), 'Cormac McCarthy');
+  assert.equal(authorName('SANTOS FILHO, JOSÉ'), 'José Santos Filho');
 });
