@@ -138,16 +138,38 @@ test('a busca da Biblioteca filtra os meus livros e mostra os do catálogo que n
   await sheet(page).getByRole('button', { name: 'Cancelar' }).click();
 
   await page.getByRole('searchbox', { name: 'Buscar na biblioteca' }).fill('');
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('reading');
+  // Status em pílulas, com a contagem de cada um
+  const status = page.getByRole('group', { name: 'Status' });
+  await expect(status.getByRole('button', { name: 'Lendo 1' })).toBeVisible();
+  await status.getByRole('button', { name: /^Lendo/ }).click();
   await expect(grid.locator('.bk')).toHaveCount(1);
   await expect(grid).toContainText(`${tag} Um`);
-  await page.getByRole('combobox', { name: 'Status' }).selectOption('');
-  await page.locator('[data-a=filt][data-v=e]').click();
+  await status.getByRole('button', { name: /^Todos/ }).click();
+  await expect(grid.locator('.bk')).toHaveCount(3);
+
+  // Janela de filtros: formato, autor e ordem; o filtro ligado vira etiqueta que dá para tirar
+  const openFilters = () => page.getByRole('button', { name: /^Filtros e ordem/ }).click();
+  await openFilters();
+  await sheet(page).getByRole('group', { name: 'Formato' }).getByRole('button', { name: 'Ebook' }).click();
+  await sheet(page).getByRole('button', { name: 'Ver 1 livro' }).click();
   await expect(grid.locator('.bk')).toHaveCount(1);
   await expect(grid).toContainText(`${tag} Dois`);
-  await page.locator('[data-a=filt][data-v=x]').click();
-  await expect(grid.locator('.bk')).toHaveCount(1);
-  await page.locator('[data-a=filt][data-v=a]').click();
+  await expect(page.getByRole('button', { name: /^Filtros e ordem · 1 ligados/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Tirar filtro Ebook' }).click();
+  await expect(grid.locator('.bk')).toHaveCount(3);
+
+  await openFilters();
+  await sheet(page).getByPlaceholder('Buscar autor').fill('vera');
+  await sheet(page).getByRole('checkbox', { name: /Vera Leão/ }).check();
+  await sheet(page).getByRole('button', { name: 'Título' }).click();
+  await sheet(page).getByRole('button', { name: 'Ver 2 livros' }).click();
+  await expect(grid.locator('.bk')).toHaveCount(2);
+  await expect(grid.locator('.bk').first()).toContainText(`${tag} Dois`);
+  expect(await page.evaluate(() => localStorage.getItem('xiloSort'))).toBe('title');
+  await openFilters();
+  await sheet(page).getByRole('button', { name: 'Limpar' }).click();
+  await sheet(page).getByRole('group', { name: 'Formato' }).getByRole('button', { name: 'Audiolivro' }).click();
+  await sheet(page).getByRole('button', { name: 'Ver 0 livros' }).click();
   await expect(page.getByText('Nenhum livro encontrado.')).toBeVisible();
 });
 

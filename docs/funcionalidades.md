@@ -28,7 +28,8 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
   - Se ela é dona do registro ou admin, vale na hora para todos que têm o livro.
   - Se não, vira sugestão para a dona ou um admin aprovar.
   - Pôr o ISBN de outra edição leva o livro para o registro dessa edição.
-- **Busca da Biblioteca:** por título ou autor, com filtro por formato. Também mostra livros do catálogo que a pessoa ainda não tem, para adicionar com um toque.
+- **Busca da Biblioteca:** por título ou autor. Também mostra livros do catálogo que a pessoa ainda não tem, para adicionar com um toque.
+- **Status e filtros da Biblioteca:** abaixo da busca, atalhos por status com a contagem (Todos, Lendo, Quero ler, Lidos, Abandonados). O botão ao lado da busca abre "Filtros e ordem": ordenar por recentes, título, autor ou nota; marcar autores (os mais frequentes, com busca); formato; só os emprestados. Os filtros ligados aparecem como etiquetas acima da grade (× tira o filtro) e como número no botão. A ordem escolhida fica salva no aparelho.
 - **Capas:** livros sem capa tentam a capa pela Amazon (pelo ISBN) e pela busca por título e autor, 30 por vez ao abrir o app.
 
 ## Início e Progresso
@@ -44,8 +45,9 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
 ## Listas
 
 - **Favoritos** reúne os livros com ♥. A pessoa cria as próprias listas (TikTok, Clube do livro…).
-- Um livro pode estar em várias listas. Ele entra e sai pelos chips **Listas** na ficha, no formulário de livro novo ou por **Adicionar da biblioteca** dentro da lista.
+- Um livro pode estar em várias listas. Ele entra e sai pelos chips **Listas** na ficha, no formulário de livro novo ou por **Adicionar livros** dentro da lista.
 - Cada lista é visível para amigos ou só da pessoa (🔒).
+- Dentro da lista, os livros aparecem em grade (capas) ou em lista (com a nota); a escolha fica no aparelho. O ✎ ao lado do nome abre **Editar lista** (nome, quem vê e **Apagar lista**, que não apaga os livros).
 
 ## Amigos
 

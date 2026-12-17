@@ -49,8 +49,8 @@ const FM={p:[IC('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 
   e:[IC('<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M9 7h6M9 11h6M9 15h3"/>'),tr('Ebook')],
   a:[IC('<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'),tr('Audiolivro')]};
 const tm=n=>n===0?tr('Ainda não lido'):n===1?tr('Lido 1 vez'):tr('Lido {n} vezes',{n});
-let secOpen={},secBook=null,libSt=localStorage.getItem('xiloSt')||'',logDay=0,pgDraft=null;
-let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='week',filt='',libQ='',syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false,lview=null,lform=null,lpq='',deleting=false,delBusy=false,delStep='',dconf='';
+let secOpen={},secBook=null,libSt=localStorage.getItem('xiloSt')||'',libSort=localStorage.getItem('xiloSort')||'recent',lf={fm:[],au:[],lent:false},lauQ='',logDay=0,pgDraft=null;
+let S={books:[],sessions:[],goal:350,yg:{},notes:{},friends:[],lists:[]},me=null,social={inc:[],out:[],loans:[],res:undefined},fview=null,lendOther=null,qrImg='',user=null,ready=false,tab='week',libQ='',syear=CY,sheet=null,draft=null,arm=null,isAdmin=false,cedits=[],editsNoted=false,lview=null,lform=null,lpq='',deleting=false,delBusy=false,delStep='',dconf='';
 // blocked = pessoas que bloqueei (users/{eu}/blocked); rep = denúncia sendo escrita (sheet 'rep')
 let blocked=[],rep=null;
 let synced={b:{},s:{},u:'',n:{},l:{}},chain=Promise.resolve();
@@ -673,16 +673,42 @@ function catBlock(st,ia,ea){if(st.res===undefined||!st.q)return'';const L=(st.re
 // Busca do catálogo dentro de "Adicionar à lista"
 const lpcat={q:'',res:undefined};
 function lpCatSearch(){catTyped(lpcat,lpq,()=>{const r=$('#lpr');if(r)r.innerHTML=lpRows()})}
-function libGrid(){const q=nz(libQ);
-  const L=S.books.filter(b=>(!filt||(filt==='x'?!b.fmts.length:b.fmts.includes(filt)))&&(!libSt||b.status===libSt)&&(!q||nz(b.title+' '+b.author).includes(q)));
+// Biblioteca: busca, status (pílulas com contagem), filtros da janela (autor, formato, emprestados) e ordem.
+// lf vale até fechar o app; o status e a ordem ficam no aparelho.
+const LST=[['','Todos'],['reading','Lendo'],['want','Quero ler'],['read','Lidos'],['dropped','Abandonados']];
+const lfOk=b=>(!lf.fm.length||lf.fm.some(f=>f==='x'?!b.fmts.length:b.fmts.includes(f)))&&(!lf.au.length||lf.au.includes(b.author))&&(!lf.lent||b.lent);
+const lfCount=()=>lf.fm.length+lf.au.length+(lf.lent?1:0);
+const libBase=()=>{const q=nz(libQ);return S.books.filter(b=>lfOk(b)&&(!q||nz(b.title+' '+b.author).includes(q)))};
+const bySort={title:(a,b)=>a.title.localeCompare(b.title,LG,{sensitivity:'base'}),author:(a,b)=>a.author.localeCompare(b.author,LG,{sensitivity:'base'})||a.title.localeCompare(b.title,LG,{sensitivity:'base'}),rating:(a,b)=>(b.rating||0)-(a.rating||0)||a.title.localeCompare(b.title,LG,{sensitivity:'base'})};
+function libList(){const L=libBase().filter(b=>!libSt||b.status===libSt);return bySort[libSort]?L.sort(bySort[libSort]):L}
+function libGrid(){const q=nz(libQ),L=libList(),any=q||lfCount()||libSt;
   return L.length?`<div class="grid">${L.map(b=>`<button class="bk" data-a="open" data-id="${b.id}">${cover(b,badges(b))}<div class="bt">${b.fav?'<span style="color:#d64545">♥</span> ':''}${esc(b.title)}</div><div class="ba">${esc(b.author)}</div>${fmts(b)}</button>`).join('')}</div>`
-    +libCatHTML():(q&&lcat.q?'':'<p class="empty">'+tr(q||filt||libSt?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>'+(q||filt||libSt||S.books.length?'':`<p class="tc"><button class="lnk" data-a="impopen">${tr('Vem do Goodreads? Importe sua biblioteca')}</button></p>`))+libCatHTML()}
-function viewLib(){
-  return`<h1>${tr('Biblioteca')}</h1><input type="search" data-a="ls" placeholder="${tr('Buscar na biblioteca')}" aria-label="${tr('Buscar na biblioteca')}" value="${esc(libQ)}" autocomplete="off" style="margin-bottom:12px">
-  <div style="display:flex;gap:8px;align-items:flex-start"><div class="chips" style="flex:1">${Object.keys(FM).map(k=>`<button class="chip ${filt===k?'on':''}" data-a="filt" data-v="${k}" aria-pressed="${filt===k}">${FM[k][1]}</button>`).join('')}<button class="chip ${filt==='x'?'on':''}" data-a="filt" data-v="x" aria-pressed="${filt==='x'}">${tr('Não tenho')}</button></div>
-  <select data-a="lsort" aria-label="${tr('Status')}" style="width:auto;flex:none;padding:7px 10px;font-size:13px;font-weight:600;border-radius:99px;border:1px solid var(--line);background:var(--card)">${[['','Todos'],['reading','Lendo'],['want','Quero ler'],['read','Lidos'],['dropped','Abandonados']].map(o=>`<option value="${o[0]}"${libSt===o[0]?' selected':''}>${tr(o[1])}</option>`).join('')}</select></div>
+    +libCatHTML():(q&&lcat.q?'':'<p class="empty">'+tr(any?'Nenhum livro encontrado.':'Nenhum livro aqui ainda. Toque em + para adicionar.')+'</p>'+(any||S.books.length?'':`<p class="tc"><button class="lnk" data-a="impopen">${tr('Vem do Goodreads? Importe sua biblioteca')}</button></p>`))+libCatHTML()}
+// Pílulas de status (só os que têm livros, mais o escolhido) e os filtros ligados, cada um com um × para tirar
+function libStatusHTML(){const B=libBase(),n=k=>k?B.filter(b=>b.status===k).length:B.length;
+  const pills=LST.filter(([k])=>!k||k===libSt||n(k)).map(([k,l])=>`<button class="spill ${libSt===k?'on':''}" data-a="libst" data-v="${k}" aria-pressed="${libSt===k}">${tr(l)} <span>${n(k)}</span></button>`).join('');
+  const x=(k,v,l)=>`<button class="fx" data-a="lfx" data-k="${k}" data-v="${esc(v)}" aria-label="${tr('Tirar filtro {x}',{x:esc(l)})}">${esc(l)} ${X_I}</button>`;
+  const on=[...lf.au.map(a=>x('au',a,a)),...lf.fm.map(f=>x('fm',f,f==='x'?tr('Não tenho'):FM[f][1])),...(lf.lent?[x('lent','1',tr('Emprestados'))]:[])].join('');
+  return`<div class="pills" role="group" aria-label="${tr('Status')}">${pills}</div>${on?`<div class="fxs">${on}</div>`:''}`}
+const FILT_I='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  X_I='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+function viewLib(){const k=lfCount();
+  return`<div class="lhead"><h1>${tr('Biblioteca')}</h1><span class="ba">${S.books.length===1?tr('1 livro'):tr('{n} livros',{n:S.books.length})}</span></div>
+  <div class="srow"><input type="search" data-a="ls" placeholder="${tr('Buscar na biblioteca')}" aria-label="${tr('Buscar na biblioteca')}" value="${esc(libQ)}" autocomplete="off"><button class="fbtn" data-a="lfilt" aria-label="${tr('Filtros e ordem')}${k?' · '+tr('{n} ligados',{n:k}):''}">${FILT_I}${k?`<span class="nb">${k}</span>`:''}</button></div>
+  <div id="lst">${libStatusHTML()}</div>
   <div id="lg">${libGrid()}</div>
   <button class="fab" data-a="new" aria-label="${tr('Adicionar livro')}">+</button>`}
+// Janela de filtros: ordem, autor (os mais frequentes primeiro, com busca), formato e só os emprestados
+function authorRows(){const c=new Map();for(const b of S.books)if(b.author)c.set(b.author,(c.get(b.author)||0)+1);
+  const q=nz(lauQ),L=[...c].filter(([a])=>lf.au.includes(a)||!q||nz(a).includes(q)).sort((x,y)=>(lf.au.includes(y[0])-lf.au.includes(x[0]))||y[1]-x[1]||x[0].localeCompare(y[0],LG)).slice(0,q?30:8);
+  return L.length?L.map(([a,n])=>`<label class="arow"><input type="checkbox" data-a="lfau" data-v="${esc(a)}"${lf.au.includes(a)?' checked':''}><span>${esc(a)}</span><span class="ba">${n}</span></label>`).join(''):`<p class="ba">${tr('Ninguém encontrado.')}</p>`}
+function lfiltSheet(){const n=libList().length;
+  return`<div class="sh" data-a="close"><div><div class="hrow" style="justify-content:space-between;align-items:center"><h2 class="m0">${tr('Filtros')}</h2><button class="lnk" style="margin:0;font-size:14px" data-a="lfclear">${tr('Limpar')}</button></div>
+  <label id="lb-ord">${tr('Ordenar por')}</label><div class="vt wide" role="group" aria-labelledby="lb-ord">${[['recent','Recentes'],['title','Título'],['author','Autor'],['rating','Nota']].map(([k,l])=>`<button data-a="lsortby" data-v="${k}" aria-pressed="${libSort===k}">${tr(l)}</button>`).join('')}</div>
+  <label for="in-lau">${tr('Autor')}</label><input id="in-lau" type="search" data-a="lauq" placeholder="${tr('Buscar autor')}" value="${esc(lauQ)}" autocomplete="off"><div id="lau">${authorRows()}</div>
+  <label id="lb-fmt">${tr('Formato')}</label><div class="chips flat" role="group" aria-labelledby="lb-fmt">${[...Object.keys(FM).map(k=>[k,FM[k][1]]),['x',tr('Não tenho')]].map(([k,l])=>`<button class="chip ${lf.fm.includes(k)?'on':''}" data-a="lffm" data-v="${k}" aria-pressed="${lf.fm.includes(k)}">${l}</button>`).join('')}</div>
+  <label class="arow tgl"><span>${tr('Só os emprestados')}</span><input type="checkbox" data-a="lflent"${lf.lent?' checked':''}></label>
+  <button class="btn" data-a="close2">${n===1?tr('Ver 1 livro'):tr('Ver {n} livros',{n})}</button></div></div>`}
 function yearCard(read,year){
   const pre=year+'-',ss=S.sessions.filter(x=>x.d.startsWith(pre)),pages=ss.reduce((t,x)=>t+x.p,0),g=S.yg[year]||0,n=read.length;
   const wk={};ss.forEach(x=>{const k=dk(monday(new Date(x.d+'T00:00:00')));wk[k]=(wk[k]||0)+x.p});const best=Math.max(0,...Object.values(wk));
@@ -757,12 +783,20 @@ const lcount=B=>{const n=B.length,r=B.filter(b=>b.reads.some(x=>x.f)).length;ret
 const lthumb=(B,fav)=>B[0]?cover(B[0]):`<div class="cv" style="background:${fav?'#d64545':'var(--line)'}">${fav?'♥':'≡'}</div>`;
 const listRow=(x,act)=>`<button class="row" data-a="${act}" data-v="${x.id}">${lthumb(x.B,x.id===FAV)}<div class="m"><div class="bt">${x.priv?'🔒 ':''}${esc(x.name)}</div><div class="ba">${lcount(x.B)}</div></div><span class="ba">›</span></button>`;
 const myLists=()=>[{id:FAV,name:tr('Favoritos'),B:booksOf(FAV,S.books)},...S.lists.map(L=>({id:L.id,name:L.name,priv:L.priv,B:booksOf(L,S.books)}))];
+// Livros de uma lista em grade (capas, como a Biblioteca) ou em lista (linhas com a nota). A escolha fica no aparelho.
+let lvMode=localStorage.getItem('xiloLv')==='l'?'l':'g';
+const GRID_I='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
+  LIST_I='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>';
+const viewToggle=()=>`<div class="vt" role="group" aria-label="${tr('Mostrar como')}">${[['g',GRID_I,'Grade'],['l',LIST_I,'Lista']].map(([m,i,n])=>`<button data-a="lvmode" data-v="${m}" aria-pressed="${lvMode===m}" aria-label="${tr(n)}">${i}</button>`).join('')}</div>`;
 function viewList(){const L=lview===FAV?null:S.lists.find(x=>x.id===lview);if(!L&&lview!==FAV){lview=null;return viewLists()}
   const B=booksOf(L||FAV,S.books);
-  return`<button class="lnk" style="margin:0 0 14px" data-a="lback">‹ ${tr('Listas')}</button><h1 style="margin-bottom:6px">${L&&L.priv?'🔒 ':''}${esc(L?L.name:tr('Favoritos'))}</h1><p class="ba" style="margin:0 0 14px">${lcount(B)}${L&&L.priv?' · '+tr('Só você vê'):''}</p>
-  ${L?`<button class="btn" style="margin:0 0 14px" data-a="lpick">+ ${tr('Adicionar livros')}</button>`:''}
-  ${B.length?B.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${stars(b.rating)}</button>`).join(''):`<p class="empty">${tr(L?'Lista vazia. Toque em Adicionar livros para buscar na sua biblioteca ou no catálogo Xilo.':'Toque no coração de um livro para ele aparecer aqui.')}</p>`}
-  ${L?`<button class="btn ghost" data-a="lren">${tr('Renomear ou mudar quem vê')}</button><button class="btn ghost" data-a="ldel"${arm==='ld'?' style="color:#c0392b"':''}>${tr(arm==='ld'?'Toque de novo para apagar a lista':'Apagar lista')}</button><p class="ba tc">${tr('Apagar a lista não apaga os livros.')}</p>`:''}`}
+  const books=lvMode==='g'?`<div class="grid">${B.map(b=>`<button class="bk" data-a="open" data-id="${b.id}">${cover(b)}<div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></button>`).join('')}</div>`
+    :B.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${stars(b.rating)}</button>`).join('');
+  return`<button class="lnk" style="margin:0 0 14px" data-a="lback">‹ ${tr('Listas')}</button>
+  <div class="lhead"><h1>${L&&L.priv?'🔒 ':''}${esc(L?L.name:tr('Favoritos'))}</h1>${L?`<button class="hrt" style="font-size:20px;color:var(--mute)" data-a="lren" aria-label="${tr('Editar lista')}">✎</button>`:''}</div>
+  <div class="lbar"><p class="ba m0">${lcount(B)}${L&&L.priv?' · '+tr('Só você vê'):''}</p>${B.length?viewToggle():''}</div>
+  ${L?`<button class="btn" style="margin:0 0 16px" data-a="lpick">+ ${tr('Adicionar livros')}</button>`:''}
+  ${B.length?books:`<p class="empty">${tr(L?'Lista vazia. Toque em Adicionar livros para buscar na sua biblioteca ou no catálogo Xilo.':'Toque no coração de um livro para ele aparecer aqui.')}</p>`}`}
 function viewLists(){if(lview)return viewList();
   return`<h1>${tr('Listas de leitura')}</h1>${myLists().map(x=>listRow(x,'lopen')).join('')}<button class="btn ghost" style="margin:0 0 8px" data-a="lnew">+ ${tr('Nova lista')}</button>`}
 // Livros do ano (no Progresso): lendo, quero ler, lidos e abandonados
@@ -786,7 +820,7 @@ function render(){
   if(!ready){$('#app').innerHTML='<div class="boot" role="status" aria-label="'+tr('Carregando…')+'">'+LOGO(72)+'</div>';return}
   if(!authed()){$('#sheet').innerHTML='';$('#app').innerHTML=loginView();return}
   // Um redesenho no meio da digitação (dados chegando) não pode tirar o foco nem o cursor da busca
-  const fa=document.activeElement,fk=fa&&fa.tagName==='INPUT'&&['ls','ps'].includes(fa.dataset.a)?fa.dataset.a:'';
+  const fa=document.activeElement,fk=fa&&fa.tagName==='INPUT'&&['ls','ps','lauq'].includes(fa.dataset.a)?fa.dataset.a:'';
   ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   if(ringAnim)animateRing();
   if(fk){const i=$(`#app input[data-a=${fk}]`);if(i){i.focus();const n=i.value.length;try{i.setSelectionRange(n,n)}catch(e){}}}
@@ -830,8 +864,10 @@ function drawSheet0(){
     <label for="in-dconf">${tr('Para confirmar, digite {w}',{w:CONFIRM_WORD})}</label><input id="in-dconf" data-a="dconf" value="${esc(dconf)}" autocomplete="off" autocapitalize="characters" spellcheck="false"${delBusy?' disabled':''}>${isGoogleUser()?'':`<label for="dpw">${tr('Sua senha')}</label><input id="dpw" type="password" autocomplete="current-password"${delBusy?' disabled':''}>`}
     <button class="btn" style="background:#c0392b" data-a="delgo"${delBusy||!confirmOk(dconf)?' disabled':''}>${delBusy?esc(delStep||tr('Excluindo…')):tr('Excluir minha conta')}</button>
     <button class="btn ghost" data-a="close2"${delBusy?' disabled':''}>${tr('Cancelar')}</button></div></div>`;return}
+  if(sheet==='lfilt'){el.innerHTML=lfiltSheet();return}
   if(sheet==='lname'){const f=lform;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr(f.id?'Editar lista':'Nova lista')}</h2><label for="lnm" style="margin-top:0">${tr('Nome')}</label><input id="lnm" maxlength="40" value="${esc(f.name)}" placeholder="${tr('Ex.: TikTok, Clube do livro')}" autocomplete="off">${lvisHTML(f)}
-    <button class="btn" data-a="lsave">${tr(f.id?'Salvar':'Criar lista')}</button><button class="btn ghost" data-a="lcancel">${tr('Cancelar')}</button></div></div>`;return}
+    <button class="btn" data-a="lsave">${tr(f.id?'Salvar':'Criar lista')}</button><button class="btn ghost" data-a="lcancel">${tr('Cancelar')}</button>
+    ${f.id?`<button class="btn alt danger" style="margin-top:22px" data-a="ldel">${tr(arm==='ld'?'Toque de novo para apagar a lista':'Apagar lista')}</button><p class="ba tc">${tr('Apagar a lista não apaga os livros.')}</p>`:''}</div></div>`;return}
   if(sheet==='lpick'){const L=S.lists.find(x=>x.id===lview);if(!L){sheet=null;el.innerHTML='';return}el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Adicionar à lista {n}',{n:esc(L.name)})}</h2><input data-a="lpq" type="search" placeholder="${tr('Buscar livros, autores ou ISBN')}" aria-label="${tr('Buscar livros, autores ou ISBN')}" value="${esc(lpq)}" autocomplete="off"><div id="lpr" style="margin-top:10px">${lpRows()}</div><button class="btn" data-a="close2">${tr('Pronto')}</button></div></div>`;return}
   if(sheet==='edit'){const d=draft;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Editar livro')}</h2>
     <label class="cvu" style="margin:0"><span class="cv" style="${d.cover?'':'background:var(--line)'}">${d.cover?`<img src="${d.cover}" alt="" referrerpolicy="no-referrer" data-t="${esc(d.title||'?')}">`:'▣'}</span><span><b>${tr('Capa')}</b><br><span class="ba">${tr('Escolher uma foto')}</span></span><input type="file" accept="image/*" data-a="file" hidden></label><input data-a="curl" type="url" inputmode="url" placeholder="${tr('Ou cole o link de uma imagem')}" autocomplete="off" style="margin-top:8px">
@@ -896,7 +932,7 @@ async function addBook(){const d=draft;if(!d||d.busy)return;
     const{exact,similar}=checkDuplicates({title:d.title,author:d.author,isbn:d.isbn,pub:d.pub,year:d.pyear,ed:d.ed},ex);
     if(exact)Object.assign(d,{cid:exact.cid,cv:exact.v,dupRec:exact,dupMsg:1});else if(similar.length){d.dups=similar;renderSheet();return}}
   commitAdd()}
-function commitAdd(){const id=newId(),pg=+draft.pages;const nb={id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0,...cleanDetails(draft),isbn:validIsbn13(draft.isbn)||''};{const g=cleanGenres(draft.gen);if(g.length)nb.gen=g}if(draft.cid){nb.cid=draft.cid;nb.cv=draft.cv}if(draft.dupRec)for(const f of CF)if(!nb[f]&&draft.dupRec[f])nb[f]=f==='cover'?safeU(draft.dupRec[f]):draft.dupRec[f];if(draft.status==='read'){const y=draft.fy??CY;nb.page=pg;nb.year=y;if(y===CY)nb.reads=[{s:'',f:today()}];else if(y)nb.reads=[{s:'',f:String(y)}];else{nb.prev=1;nb.year=0}}S.books.unshift(nb);for(const L of S.lists)if((draft.lists||[]).includes(L.id)&&!hasBook(L,nb.id))toggleBook(L,nb.id);save();if(!nb.cid)linkCat(nb,draft.isbn||'',{desc:draft.desc,src:draft.src0,imp:draft.imp});sheet=null;if(!draft.fromFriend&&!draft.inList){tab='lib';filt='';libQ=''}render();if((draft.fromFriend||draft.inList)&&!draft.dupMsg)msg(tr(draft.inList?'Adicionado à lista e à sua biblioteca.':'Adicionado à sua biblioteca.'),1);else if(draft.dupMsg)msg(tr('Este livro já estava no catálogo Xilo: o seu foi ligado a ele.'),1);else if(String(draft.isbn||'').trim()&&!nb.isbn)msg(tr('ISBN inválido: o livro foi salvo sem ISBN.'))}
+function commitAdd(){const id=newId(),pg=+draft.pages;const nb={id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0,...cleanDetails(draft),isbn:validIsbn13(draft.isbn)||''};{const g=cleanGenres(draft.gen);if(g.length)nb.gen=g}if(draft.cid){nb.cid=draft.cid;nb.cv=draft.cv}if(draft.dupRec)for(const f of CF)if(!nb[f]&&draft.dupRec[f])nb[f]=f==='cover'?safeU(draft.dupRec[f]):draft.dupRec[f];if(draft.status==='read'){const y=draft.fy??CY;nb.page=pg;nb.year=y;if(y===CY)nb.reads=[{s:'',f:today()}];else if(y)nb.reads=[{s:'',f:String(y)}];else{nb.prev=1;nb.year=0}}S.books.unshift(nb);for(const L of S.lists)if((draft.lists||[]).includes(L.id)&&!hasBook(L,nb.id))toggleBook(L,nb.id);save();if(!nb.cid)linkCat(nb,draft.isbn||'',{desc:draft.desc,src:draft.src0,imp:draft.imp});sheet=null;if(!draft.fromFriend&&!draft.inList){tab='lib';lf={fm:[],au:[],lent:false};libQ=''}render();if((draft.fromFriend||draft.inList)&&!draft.dupMsg)msg(tr(draft.inList?'Adicionado à lista e à sua biblioteca.':'Adicionado à sua biblioteca.'),1);else if(draft.dupMsg)msg(tr('Este livro já estava no catálogo Xilo: o seu foi ligado a ele.'),1);else if(String(draft.isbn||'').trim()&&!nb.isbn)msg(tr('ISBN inválido: o livro foi salvo sem ISBN.'))}
 // Escolher um resultado: preenche o formulário para revisar e completar (a confirmação acontece em "Adicionar").
 // Resultado externo traz a edição completa (r.edition), as fontes e o retrato para guardar como importação.
 function pickRes(r){const e=r.edition,s0=e?((e.from&&e.from.title)||e.source):null;
@@ -924,7 +960,7 @@ document.addEventListener('click',e=>{
   if((a==='close'||a==='close2')&&delBusy)return;
   if(a==='close'){if(e.target!==t)return;sheet=null;arm=null}
   else if(a==='close2'){sheet=null;arm=null}
-  else if(['file','impfile','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lsort','pbio','pnet','rtext','pnm','ncurl'].includes(a))return;
+  else if(['file','impfile','goal','ygoal','ls','note','rd','sp','sd','lendto','ps','lauq','pbio','pnet','rtext','pnm','ncurl'].includes(a))return;
   else if(e.target.tagName==='INPUT')return;
   else if(a==='login'){login();return}
   else if(a==='logout'){lg={mode:'',email:'',name:'',err:''};(pushOn()?disablePush().catch(e=>console.warn('[push]',e)):Promise.resolve()).then(()=>signOut(auth));return}
@@ -936,7 +972,7 @@ document.addEventListener('click',e=>{
   else if(a==='impls'){if(imp)imp.lists=!imp.lists}
   else if(a==='impre'){if(imp)Object.assign(imp,{step:'help',plan:null,err:''})}
   else if(a==='impgo'){impGo();return}
-  else if(a==='impok'){sheet=null;imp=null;tab='lib';filt='';libQ=''}
+  else if(a==='impok'){sheet=null;imp=null;tab='lib';lf={fm:[],au:[],lent:false};libQ=''}
   else if(a==='delacct'){dconf='';delStep='';sheet='delacct';arm=null}
   else if(a==='delgo'){deleteAccount();return}
   else if(a==='scan'){startScan();return}
@@ -995,7 +1031,12 @@ document.addEventListener('click',e=>{
   else if(a==='flback'){if(fview)fview.list=null}
   else if(a==='fbook'){if(fromFriend(+t.dataset.id))return}
   else if(a==='unf'){if(arm==='uf'){arm=null;unfriend(t.dataset.uid);return}arm='uf'}
-  else if(a==='filt')filt=filt===v?'':v;
+  else if(a==='libst'){libSt=v||'';try{localStorage.setItem('xiloSt',libSt)}catch(e){}}
+  else if(a==='lfilt'){lauQ='';sheet='lfilt'}
+  else if(a==='lsortby'){libSort=v;try{localStorage.setItem('xiloSort',v)}catch(e){}}
+  else if(a==='lffm')lf={...lf,fm:lf.fm.includes(v)?lf.fm.filter(x=>x!==v):[...lf.fm,v]};
+  else if(a==='lfclear')lf={fm:[],au:[],lent:false};
+  else if(a==='lfx'){const key=t.dataset.k;lf=key==='lent'?{...lf,lent:false}:{...lf,[key]:lf[key].filter(x=>x!==v)}}
   else if(a==='yall')yAll=!yAll;
   else if(a==='syear')syear=+v;
   else if(a==='sess'){sheet='sess';arm=null}
@@ -1017,7 +1058,7 @@ document.addEventListener('click',e=>{
   else if(a==='lopen'){lview=v;arm=null;scrollTo(0,0)}
   else if(a==='lback'){lview=null;arm=null}
   else if(a==='lnew'){lform={name:'',priv:false,ret:sheet};sheet='lname';arm=null}
-  else if(a==='lren'){const L=S.lists.find(x=>x.id===lview);if(!L)return;lform={id:L.id,name:L.name,priv:L.priv,ret:null};sheet='lname'}
+  else if(a==='lren'){const L=S.lists.find(x=>x.id===lview);if(!L)return;lform={id:L.id,name:L.name,priv:L.priv,ret:null};sheet='lname';arm=null}
   else if(a==='lpv'){lform.name=$('#lnm').value;lform.priv=v==='1'}
   else if(a==='lcancel'){sheet=lform?lform.ret:null;lform=null}
   else if(a==='lsave'){const n=cleanName($('#lnm').value);if(!n){$('#lnm').focus();return}const f=lform;
@@ -1025,7 +1066,8 @@ document.addEventListener('click',e=>{
     else{const L={id:newListId(),name:n,priv:f.priv,at:Date.now(),books:[]};S.lists.push(L);
       if(typeof f.ret==='number'&&byId(f.ret))L.books=[f.ret];else if(f.ret==='new'&&draft)draft.lists=[...(draft.lists||[]),L.id];else lview=L.id}
     save();sheet=f.ret;lform=null;buzz(10)}
-  else if(a==='ldel'){if(arm==='ld'){S.lists=S.lists.filter(x=>x.id!==lview);lview=null;arm=null;save()}else arm='ld'}
+  else if(a==='ldel'){if(arm==='ld'){S.lists=S.lists.filter(x=>x.id!==lview);lview=null;arm=null;sheet=null;lform=null;save()}else arm='ld'}
+  else if(a==='lvmode'){lvMode=v==='l'?'l':'g';try{localStorage.setItem('xiloLv',lvMode)}catch(e){}}
   else if(a==='lpick'){lpq='';catTyped(lpcat,'');sheet='lpick'}
   else if(a==='lpt'){const L=S.lists.find(x=>x.id===lview);if(!L)return;toggleBook(L,+t.dataset.id);save()}
   else if(a==='lpcat'){const r=lpcat.res&&lpcat.res[+t.dataset.i];if(!r)return;draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want',lists:[lview],inList:true};pickRes(r);sheet='new';arm=null}
@@ -1061,7 +1103,8 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='lgn'){lg.name=e.target.value;return}
   if(ia==='dconf'){dconf=e.target.value;const g=$('[data-a="delgo"]');if(g)g.disabled=delBusy||!confirmOk(dconf);return}
   if(ia==='lpq'){lpq=e.target.value;lpCatSearch();const r=$('#lpr');if(r)r.innerHTML=lpRows();return}
-  if(ia==='ls'){libQ=e.target.value;libCatSearch();const g=$('#lg');if(g)g.innerHTML=libGrid();return}
+  if(ia==='ls'){libQ=e.target.value;libCatSearch();const g=$('#lg');if(g)g.innerHTML=libGrid();const st=$('#lst');if(st)st.innerHTML=libStatusHTML();return}
+  if(ia==='lauq'){lauQ=e.target.value;const r=$('#lau');if(r)r.innerHTML=authorRows();return}
   if(ia==='note'){const b=byId(sheet);if(b)S.notes[b.id]=e.target.value;return}
   if(ia==='ps'){searchPeople(e.target.value);return}
   if(adm&&ia==='admpq'){adm.pq=e.target.value;admType(ia);return}
@@ -1075,12 +1118,15 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(e.target.id==='pg'){pgDraft=e.target.value;return}
   const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"],[data-a="esave"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
 document.addEventListener('change',e=>{const t=e.target;
+  // Caixas da janela de filtros da Biblioteca (o clique em campos não passa pelo handler de cliques)
+  if(t.dataset.a==='lfau'){const v=t.dataset.v;lf={...lf,au:t.checked?[...lf.au.filter(x=>x!==v),v]:lf.au.filter(x=>x!==v)};render();return}
+  if(t.dataset.a==='lflent'){lf={...lf,lent:t.checked};render();return}
   if(t.dataset.a==='curl'){coverFromUrl(t.value);return}
   if(t.dataset.a==='ncurl'){ncvPaste(t.dataset.id,t.value);return}
   if(t.dataset.a==='impfile'){const f=t.files[0];t.value='';impFile(f);return}
   if(t.dataset.a==='phfile'){const f=t.files[0];t.value='';pickPhoto(f);return}
   if(t.dataset.a==='file'&&t.files[0])resize(t.files[0],u=>{draft.cover=u;render()});
-  if(t.dataset.a==='lsort'){libSt=t.value;localStorage.setItem('xiloSt',libSt);const g=$('#lg');if(g)g.innerHTML=libGrid()}
+
   if(t.dataset.a==='note'){const b=byId(sheet);if(b){S.notes[b.id]=t.value;save()}}
   if(t.dataset.a==='lendto'){const b=byId(sheet);if(!b)return;if(t.value==='_o'){lendOther=b.id;render();return}const f=S.friends.find(x=>x.uid===t.value);if(f){lendTo(b,{uid:f.uid,name:f.name});render()}}
   if(t.dataset.a==='sp'||t.dataset.a==='sd'){const x=S.sessions.find(z=>z.id===t.dataset.id);if(!x)return;
