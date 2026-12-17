@@ -40,8 +40,10 @@ O deploy cria a tag `release_X.Y.Z` no commit publicado. Não publique pelo term
 | Workflow | Quando roda | O que faz |
 |---|---|---|
 | `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | Job `test`: `npm test` e `npm run test:rules`. Job `e2e`: `npm run test:e2e` (relatório como artefato se falhar) |
-| `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica o canal `pr-<n>` (vence em 7 dias), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork só rodam os testes |
+| `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica o canal `pr-<n>` (vence em 7 dias), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork e do Dependabot só rodam os testes |
 | `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras do Firestore e do Storage (`rules = true`), os índices (`indexes = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
+
+**Dependabot** (`.github/dependabot.yml`): toda segunda abre um PR com as atualizações de pacotes npm (raiz e `functions/`, versões menores e correções juntas; as grandes vêm em PRs separados) e outro com as GitHub Actions. Correções de segurança chegam fora da agenda. Os testes rodam no PR; se passarem, é só dar merge. Atualização só de dependências não muda a versão do app. Se o PR mexer em `functions/`, faça o deploy das Functions depois do merge. O Firebase do site vem da CDN e não entra aqui.
 
 Pelo terminal:
 

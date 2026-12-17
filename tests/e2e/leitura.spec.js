@@ -26,12 +26,13 @@ test('começar a ler, registrar páginas e ver no Início', async ({ page }) => 
   await page.keyboard.press('Escape');
   await tab(page, 'Início');
   await expect(page.locator('#rgn')).toHaveText('45');
-  const row = page.getByRole('button', { name: new RegExp(book.title) });
+  const row = page.locator('.rr').filter({ hasText: book.title });
   await expect(row).toContainText('Página 45 de 300');
   await expect(row).toContainText('15%');
+  await expect(row).not.toContainText('no seu ritmo');
 
   // Voltar a página desconta das sessões
-  await row.click();
+  await row.locator('.rr-o').click();
   await sheet(page).locator('#pg').fill('30');
   await sheet(page).getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect.poll(async () => (await sessions(u.uid)).map(s => s.p)).toEqual([30]);
@@ -143,11 +144,17 @@ test('emprestar para quem não está no app e marcar devolvido', async ({ page }
 test('meta da semana e meta de livros do ano', async ({ page }) => {
   const { u } = await withBook(page, 'Yara Gomes', { status: 'reading', reads: [{ s: today(), f: '' }] });
   await tab(page, 'Início');
-  const goal = page.getByRole('spinbutton', { name: 'Meta semanal de páginas' });
+  await page.getByRole('button', { name: 'Mudar a meta da semana: 350 páginas' }).click();
+  const goal = sheet(page).getByRole('spinbutton', { name: 'Meta semanal de páginas' });
   await goal.fill('120');
   await goal.blur();
   await expect.poll(async () => (await db.doc(`users/${u.uid}`).get()).data()?.goal).toBe(120);
-  await expect(page.getByText('de 120 páginas')).toBeVisible();
+  await sheet(page).getByRole('button', { name: '500' }).click();
+  await expect.poll(async () => (await db.doc(`users/${u.uid}`).get()).data()?.goal).toBe(500);
+  await sheet(page).getByRole('button', { name: 'Pronto' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.getByText('de 500 páginas')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mudar a meta da semana: 500 páginas' })).toBeVisible();
 
   await tab(page, 'Progresso');
   await expect(page.getByText(`Retrospectiva ${CY}`)).toBeVisible();
@@ -191,4 +198,41 @@ test('voltar do navegador fecha a ficha antes de sair da tela', async ({ page })
   await page.goBack();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Biblioteca' })).toBeVisible();
+});
+
+test('Início: + pág. registra a leitura sem abrir a ficha, de ontem, e Terminei o livro', async ({ page }) => {
+  const { u, book } = await withBook(page, 'Bia Prado', { status: 'reading', page: 40, reads: [{ s: today(), f: '' }] });
+  const yest = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  await page.getByRole('button', { name: `Registrar leitura de ${book.title}` }).click();
+  await expect(sheet(page)).toContainText('Você parou na página 40 de 300');
+  await sheet(page).getByRole('button', { name: '+20', exact: true }).click();
+  await sheet(page).getByRole('button', { name: '+5', exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Uma página a mais' }).click();
+  await expect(sheet(page).locator('#pg')).toHaveValue('66');
+  await expect(sheet(page).locator('#qd')).toHaveText('+26 páginas hoje · faltam 234');
+  await sheet(page).locator('#pg').fill('65');
+  await expect(sheet(page).locator('#qd')).toHaveText('+25 páginas hoje · faltam 235');
+  await sheet(page).getByRole('button', { name: 'Ontem' }).click();
+  await expect(sheet(page).locator('#qd')).toHaveText('+25 páginas ontem · faltam 235');
+  await sheet(page).getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect.poll(async () => (await bookOf(u.uid, book.title)).page).toBe(65);
+  await expect.poll(async () => (await sessions(u.uid)).map(s => [s.d, s.p])).toEqual([[yest, 25]]);
+  await expect(page.locator('.rr').filter({ hasText: book.title })).toContainText('Página 65 de 300');
+
+  await page.getByRole('button', { name: `Registrar leitura de ${book.title}` }).click();
+  // 25 páginas em 3 dias (o mínimo da conta) = 8,3 por dia; faltam 235
+  await expect(sheet(page)).toContainText('Você parou na página 65 de 300 · ≈ 29 dias no seu ritmo');
+  await sheet(page).getByRole('button', { name: 'Terminei o livro' }).click();
+  await expect.poll(async () => (await bookOf(u.uid, book.title)).status).toBe('read');
+  await expect.poll(async () => (await sessions(u.uid)).map(s => s.p).sort((a, b) => a - b)).toEqual([25, 235]);
+  await expect(page.getByText('Nenhum livro em leitura agora.')).toBeVisible();
+});
+
+test('Início sem livro em leitura leva ao Quero ler', async ({ page }) => {
+  const { book } = await withBook(page, 'Caio Reis', { status: 'want' });
+  await expect(page.getByText('Registre a leitura de hoje e acompanhe a semana aqui.')).toBeVisible();
+  await page.getByRole('button', { name: 'Escolher do Quero ler' }).click();
+  await expect(page.getByRole('button', { name: /^Quero ler/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: new RegExp(book.title) })).toBeVisible();
 });
