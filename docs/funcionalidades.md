@@ -37,7 +37,7 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
 - **Início:**
   - saudação com o primeiro nome e a foto, que leva ao Perfil;
   - cartão da semana: anel animado com as páginas contra a meta, o que falta até domingo (ou quanto passou da meta), a meta de hoje, a sequência de dias e uma bolinha por dia com as páginas lidas. O botão "Meta ✎" abre a janela da meta (número ou atalhos de 100 a 700);
-  - lendo agora: até 3 livros, com página, porcentagem e previsão no ritmo atual; "Ver todos" leva à Biblioteca. Sem livro em leitura, um botão leva ao Quero ler;
+  - lendo agora: até 3 livros, com página e porcentagem (a previsão no seu ritmo fica na ficha, que abre ao tocar no livro); "Ver todos" leva à Biblioteca. Sem livro em leitura, um botão leva ao Quero ler;
   - **+ pág.:** registra a leitura sem abrir a ficha. A pessoa diz em que página está (com −, +, atalhos +5 a +50 ou digitando), escolhe hoje ou ontem e salva; voltar a página desconta das sessões. "Terminei o livro" marca como lido;
   - semanas anteriores: as últimas 6 semanas, com a data de cada uma.
 - **Progresso**, por ano:

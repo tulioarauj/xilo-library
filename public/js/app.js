@@ -644,7 +644,7 @@ const kNum=n=>n<1000?String(n):(Math.round(n/100)/10).toLocaleString(LG)+'k';
 const hello=()=>{const h=new Date().getHours(),g=tr(h<5?'Boa noite':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'),n=(meName()||'').trim().split(/\s+/)[0];return n?tr('{g}, {n}',{g,n}):g};
 const RD_MAX=3;
 function readingRow(b){const P=b.pages,p=pct(b);
-  return`<div class="rr"><button class="rr-o" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${P?tr('Página {a} de {b}',{a:b.page,b:P})+' · '+p+'%':tr('Página {a}',{a:b.page})}${eta(b)?' · '+eta(b):''}</div>${P?`<div class="pb"><i style="width:${p}%"></i></div>`:''}</div></button><button class="qb" data-a="qlog" data-id="${b.id}" aria-label="${tr('Registrar leitura de {t}',{t:esc(b.title)})}">+ ${tr('pág.')}</button></div>`}
+  return`<div class="rr"><button class="rr-o" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${P?tr('Página {a} de {b}',{a:b.page,b:P})+' · '+p+'%':tr('Página {a}',{a:b.page})}</div>${P?`<div class="pb"><i style="width:${p}%"></i></div>`:''}</div></button><button class="qb" data-a="qlog" data-id="${b.id}" aria-label="${tr('Registrar leitura de {t}',{t:esc(b.title)})}">+ ${tr('pág.')}</button></div>`}
 function viewWeek(){
   const w=weekSums(0),tot=w.reduce((a,b)=>a+b,0),g=S.goal,C=2*Math.PI*52,rem=g-tot,td=(NOW.getDay()+6)%7;
   const past=[5,4,3,2,1,0].map(o=>weekSums(o).reduce((a,b)=>a+b,0)),pm=Math.max(g,...past);
