@@ -1,7 +1,7 @@
 // Versão do app (versionamento semântico). Mostrada em Perfil › Conta.
 // Ao lançar: atualize aqui e no package.json (um teste confere), escreva a versão em novidades.html,
 // mude o V do sw.js e use a mesma versão no app Android. A tag release_X.Y.Z é criada pelo workflow de deploy.
-export const VERSION = '1.13.0';
+export const VERSION = '1.13.1';
 
 /** Lê a versão de um version.js baixado do site (para o aviso de versão nova). */
 export const parseVersion = text => (/VERSION\s*=\s*'(\d+\.\d+\.\d+)'/.exec(String(text || '')) || [])[1] || null;

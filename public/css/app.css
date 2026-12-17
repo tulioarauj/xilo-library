@@ -256,6 +256,7 @@ body[data-tab=lib]:has(nav:not([hidden])) #app{--w:1000px}
 .wk-days li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;font-weight:500;color:#cfe6da}
 .wk-days i{width:100%;max-width:38px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:normal 700 12px Inter,system-ui,sans-serif;background:rgba(255,255,255,.14);color:#d4ebe0;font-variant-numeric:tabular-nums}
 .wk-days .on i{background:#fff;color:var(--hero)}
+.wk-days .z i{color:#a9d2bf}
 .wk-days .td{color:#fff;font-weight:700}.wk-days .td i{box-shadow:0 0 0 2px var(--hero),0 0 0 4px #f2c14e}
 h3.stl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:24px 0 8px 4px}
 .rlist{background:var(--card);border-radius:20px;box-shadow:var(--sh);overflow:hidden}
