@@ -28,7 +28,8 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
   - Se ela é dona do registro ou admin, vale na hora para todos que têm o livro.
   - Se não, vira sugestão para a dona ou um admin aprovar.
   - Pôr o ISBN de outra edição leva o livro para o registro dessa edição.
-- **Busca da Biblioteca:** por título ou autor, com filtro por formato. Também mostra livros do catálogo que a pessoa ainda não tem, para adicionar com um toque.
+- **Busca da Biblioteca:** por título ou autor. Também mostra livros do catálogo que a pessoa ainda não tem, para adicionar com um toque.
+- **Status e filtros da Biblioteca:** abaixo da busca, atalhos por status com a contagem (Todos, Lendo, Quero ler, Lidos, Abandonados). O botão ao lado da busca abre "Filtros e ordem": ordenar por recentes, título, autor ou nota; marcar autores (os mais frequentes, com busca); formato; só os emprestados. Os filtros ligados aparecem como etiquetas acima da grade (× tira o filtro) e como número no botão. A ordem escolhida fica salva no aparelho.
 - **Capas:** livros sem capa tentam a capa pela Amazon (pelo ISBN) e pela busca por título e autor, 30 por vez ao abrir o app.
 
 ## Início e Progresso

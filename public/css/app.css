@@ -218,3 +218,17 @@ body[data-tab=lib]:has(nav:not([hidden])) #app{--w:1000px}
 .vt button{border:0;background:none;color:var(--mute);border-radius:99px;width:40px;height:32px;display:grid;place-items:center}
 .vt button[aria-pressed=true]{background:var(--g);color:var(--on)}
 .btn.danger{color:#c0392b}
+/* Biblioteca: busca com botão de filtros, pílulas de status com contagem, filtros ligados e a janela de filtros */
+.lhead>.ba{align-self:center;flex:none}
+.srow{display:flex;gap:8px;margin-bottom:12px}
+.srow input[type=search]{flex:1;min-width:0;margin:0}
+.fbtn{position:relative;flex:none;width:46px;height:46px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--sh);display:grid;place-items:center;color:var(--ink)}.fbtn .nb{right:-5px}
+.pills{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 12px;padding:0 18px 2px;scrollbar-width:none}.pills::-webkit-scrollbar{display:none}
+.spill{flex:none;height:40px;padding:0 15px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600;white-space:nowrap}.spill span{opacity:.7;font-weight:500}
+.spill.on{background:var(--g);border-color:var(--g);color:var(--on)}
+.fxs{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 14px}
+.fx{display:flex;align-items:center;gap:6px;height:34px;padding:0 10px 0 13px;border:0;border-radius:99px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600}
+.arow{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;border-bottom:1px solid var(--line);font-size:15px;font-weight:400;color:var(--ink);cursor:pointer}.arow input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--g)}.arow span:first-of-type{flex:1;min-width:0}
+.arow.tgl{border:0;margin-top:10px;font-weight:600}.arow.tgl input{order:2}
+#lau{margin-top:4px}
+.vt.wide{display:flex}.vt.wide button{flex:1;width:auto;font-size:13px;font-weight:600}
