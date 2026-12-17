@@ -2,7 +2,7 @@
 
 ## Requisitos e comandos
 
-Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase ...`). Os testes das regras e os de ponta a ponta precisam de Java 21+ para os emuladores (ver [testes.md](testes.md)).
+Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase ...`). Os testes das regras e os de ponta a ponta precisam de Java 25+ para os emuladores (ver [testes.md](testes.md)).
 
 | Comando | O que faz |
 |---|---|

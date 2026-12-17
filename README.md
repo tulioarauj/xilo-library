@@ -27,8 +27,8 @@ A documentação completa está em [docs/](docs/README.md):
 ```sh
 npm install
 npm test             # testes de unidade
-npm run test:rules   # regras do Firestore e do Storage (precisa de Java 21+)
-npm run test:e2e     # ponta a ponta com Playwright nos emuladores (Java 21+)
+npm run test:rules   # regras do Firestore e do Storage (precisa de Java 25+)
+npm run test:e2e     # ponta a ponta com Playwright nos emuladores (Java 25+)
 npm run serve        # http://localhost:5000
 ```
 

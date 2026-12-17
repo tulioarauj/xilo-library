@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - run: npm ci
       - run: npm test
       - name: Regras do Firestore e do Storage (emuladores)
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - run: npm ci
       - run: npm ci --prefix functions
       - name: Chromium do Playwright

@@ -8,7 +8,7 @@ Três camadas, todas no CI antes do preview de cada PR (workflow **Testes**, `te
 | Regras | `rules-tests/` | `npm run test:rules` | O que cada pessoa pode ler e gravar no Firestore e no Storage |
 | Ponta a ponta | `tests/e2e/` | `npm run test:e2e` | O app inteiro num celular (Chromium, Pixel 7), contra Auth, Firestore, Functions e Storage emulados |
 
-As regras e os testes de ponta a ponta precisam de **Java 21+** (emuladores do Firebase). Os de ponta a ponta precisam também das dependências das Functions (`npm ci --prefix functions`) e do Chromium do Playwright (`npx playwright install chromium`, uma vez).
+As regras e os testes de ponta a ponta precisam de **Java 25+** (emuladores do Firebase). Os de ponta a ponta precisam também das dependências das Functions (`npm ci --prefix functions`) e do Chromium do Playwright (`npx playwright install chromium`, uma vez).
 
 ## Ponta a ponta (Playwright)
 
