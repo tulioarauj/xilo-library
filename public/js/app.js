@@ -1,7 +1,7 @@
 // Xilo Lib: telas, estado e sincronização com o Firebase. Carregado por index.html.
-import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,connectAuthEmulator,reauthenticateWithPopup,deleteUser,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,reauthenticateWithCredential,EmailAuthProvider}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,onSnapshot,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence,connectFirestoreEmulator}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{initializeApp}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,connectAuthEmulator,reauthenticateWithPopup,deleteUser,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,reauthenticateWithCredential,EmailAuthProvider}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import{getFirestore,onSnapshot,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence,connectFirestoreEmulator}from"https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import{isbn13to10,validIsbn13}from"./books/isbn.js";
 import{CAT_FIELDS,safeU,applyCopyPatch}from"./books/catalogSync.js";
 import{nz,slug}from"./books/text.js";
@@ -286,7 +286,7 @@ function ncvPaste(id,u){u=(u||'').trim();if(!u||!ncv||ncv.busy[id])return;
 let adm=null,admLinking=false,admT=0;
 // Chama uma Cloud Function (functions/index.js) e devolve o resultado
 let fnsMod=null;
-async function callFn(name,data,timeout=120000){if(!fnsMod){const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js"),f=m.getFunctions(app,'us-central1');if(EMU)m.connectFunctionsEmulator(f,'127.0.0.1',5001);fnsMod={m,f}}
+async function callFn(name,data,timeout=120000){if(!fnsMod){const m=await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js"),f=m.getFunctions(app,'us-central1');if(EMU)m.connectFunctionsEmulator(f,'127.0.0.1',5001);fnsMod={m,f}}
   return(await fnsMod.m.httpsCallable(fnsMod.f,name,{timeout})(data)).data}
 const admDraw=()=>{if(sheet==='admin')renderSheet()};
 function openAdmin(view){if(!isAdmin)return;if(!adm){adm={view:'home',data:null,err:'',pq:'',pmode:'new',bq:'',cq:'',cres:null,reports:null,imports:null,rec:null,recFrom:'home',arm:null};admLoad()}
@@ -1111,7 +1111,7 @@ function netsHTML(L){const h=NETS.map(n=>[n,linkHref(n.k,L&&L[n.k])]).filter(x=>
 const bioHTML=b=>b?`<p class="bio">${esc(b)}</p>`:'';
 // ---------- Foto de perfil (Storage: avatars/{uid}/foto.jpg) ----------
 let stgMod=null,photoBusy=false;
-const stg=async()=>{if(!stgMod){const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js");stgMod={m,s:m.getStorage(app)};if(EMU)m.connectStorageEmulator(stgMod.s,'127.0.0.1',9199)}return stgMod};
+const stg=async()=>{if(!stgMod){const m=await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-storage.js");stgMod={m,s:m.getStorage(app)};if(EMU)m.connectStorageEmulator(stgMod.s,'127.0.0.1',9199)}return stgMod};
 /** Recorta quadrada e reduz para 512 px em JPEG (também tira os dados de localização da câmera). */
 async function squareJpeg(blob){const bmp=await createImageBitmap(blob),s=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');
   c.width=c.height=Math.min(512,s);c.getContext('2d').drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,c.width,c.height);if(bmp.close)bmp.close();
@@ -1192,7 +1192,7 @@ const pushOn=()=>{try{return!!(user&&localStorage.getItem(pushKey()))}catch(e){r
 function pushState(){if(IOS_DEV&&!IS_STANDALONE())return'install';
   if(!VAPID||VAPID.startsWith('__')||!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window))return'unsupported';
   return pushOn()?'on':'off'}
-const msgSdk=()=>import("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js");
+const msgSdk=()=>import("https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging.js");
 function deviceLabel(){const ua=navigator.userAgent,os=/Android/.test(ua)?'Android':IOS_DEV?'iPhone/iPad':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'Aparelho',
   br=/Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'Navegador';return br+' · '+os}
 async function enablePush(){const perm=await Notification.requestPermission();
