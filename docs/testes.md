@@ -51,6 +51,7 @@ No próprio computador (`localhost` ou `127.0.0.1`) e com `localStorage.xiloEmu 
 | `importar.spec.js` | Goodreads: arquivo errado, prévia, importar (status, notas, estantes viram listas, `importLog`), sem listas, importar de novo sem duplicar |
 | `perfil.spec.js` | Nome, bio e redes (e o amigo vendo), foto no Storage, remover foto, arquivo que não é imagem, QR code, sino vazio |
 | `geral.spec.js` | Inglês e espanhol, aviso de versão nova, sem internet, compartilhar livro, convite para instalar, páginas estáticas |
+| `acessibilidade.spec.js` | Campos com rótulo ligado (cadastro, formulário do livro), grupos de botões e busca de amigos com nome, seções da ficha fechadas ao trocar de livro. Os helpers `signIn` e `addManual` também preenchem pelos rótulos |
 
 ### Limites conhecidos
 
