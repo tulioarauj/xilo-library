@@ -1,0 +1,26 @@
+# Atualizações de dependências (Dependabot): toda segunda, um PR com os pacotes npm (raiz e functions/, menores e correções
+# agrupados) e outro com as GitHub Actions. Versões novas "grandes" (major) vêm em PRs separados. Correções de segurança
+# chegam assim que saem, fora da agenda.
+# O Firebase do site vem da CDN (imports em public/js) e não passa por aqui: atualize à mão, como no 1.11.3.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/', '/functions']
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    open-pull-requests-limit: 5
+    groups:
+      dependencias:
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Sao_Paulo
+    groups:
+      actions:
+        patterns: ['*']
