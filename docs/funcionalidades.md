@@ -44,8 +44,9 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
 ## Listas
 
 - **Favoritos** reúne os livros com ♥. A pessoa cria as próprias listas (TikTok, Clube do livro…).
-- Um livro pode estar em várias listas. Ele entra e sai pelos chips **Listas** na ficha, no formulário de livro novo ou por **Adicionar da biblioteca** dentro da lista.
+- Um livro pode estar em várias listas. Ele entra e sai pelos chips **Listas** na ficha, no formulário de livro novo ou por **Adicionar livros** dentro da lista.
 - Cada lista é visível para amigos ou só da pessoa (🔒).
+- Dentro da lista, os livros aparecem em grade (capas) ou em lista (com a nota); a escolha fica no aparelho. O ✎ ao lado do nome abre **Editar lista** (nome, quem vê e **Apagar lista**, que não apaga os livros).
 
 ## Amigos
 

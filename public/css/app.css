@@ -211,3 +211,10 @@ body[data-tab=lib]:has(nav:not([hidden])) #app{--w:1000px}
 /* Utilitários de layout (antes repetidos como style= no HTML gerado pelo app) */
 .hrow{display:flex;gap:8px}.tc{text-align:center}.m0{margin:0}.chips.flat{margin:0}
 .th{width:34px;height:50px;object-fit:cover;border-radius:3px}
+/* Lista aberta: título com o ✎, contagem com o seletor grade/lista (pílulas como as do login) */
+.lhead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.lhead h1{margin:0 0 6px;min-width:0;overflow-wrap:anywhere}
+.lbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.vt{display:flex;flex:none;gap:2px;padding:3px;border-radius:99px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--bar)}
+.vt button{border:0;background:none;color:var(--mute);border-radius:99px;width:40px;height:32px;display:grid;place-items:center}
+.vt button[aria-pressed=true]{background:var(--g);color:var(--on)}
+.btn.danger{color:#c0392b}

@@ -57,7 +57,15 @@ test('renomear, tornar privada e apagar sem apagar os livros', async ({ page }) 
   await sheet(page).locator('#lpr [data-a=lpt]').first().click();
   await sheet(page).getByRole('button', { name: 'Pronto' }).click();
 
-  await page.getByRole('button', { name: 'Renomear ou mudar quem vê' }).click();
+  // Grade é o padrão; a escolha de ver em lista fica guardada
+  const grid = page.getByRole('group', { name: 'Mostrar como' });
+  await expect(grid.getByRole('button', { name: 'Grade' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#app .grid .bk', { hasText: b.title })).toBeVisible();
+  await grid.getByRole('button', { name: 'Lista' }).click();
+  await expect(page.locator('#app .row', { hasText: b.title })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('xiloLv'))).toBe('l');
+
+  await page.getByRole('button', { name: 'Editar lista' }).click();
   const novo = uniq('Férias');
   await sheet(page).locator('#lnm').fill(novo);
   await sheet(page).getByRole('button', { name: /Só eu/ }).click();
@@ -66,8 +74,11 @@ test('renomear, tornar privada e apagar sem apagar os livros', async ({ page }) 
   await expect.poll(async () => (await lists(u.uid, 'plists')).map(l => [l.name, l.books])).toEqual([[novo, [b.id]]]);
   await expect.poll(async () => (await lists(u.uid)).length).toBe(0);
 
-  await page.getByRole('button', { name: 'Apagar lista' }).click();
-  await page.getByRole('button', { name: 'Toque de novo para apagar a lista' }).click();
+  // Apagar fica dentro de Editar lista
+  await page.getByRole('button', { name: 'Editar lista' }).click();
+  await sheet(page).getByRole('button', { name: 'Apagar lista' }).click();
+  await sheet(page).getByRole('button', { name: 'Toque de novo para apagar a lista' }).click();
+  await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Listas de leitura' })).toBeVisible();
   await expect.poll(async () => (await lists(u.uid, 'plists')).length).toBe(0);
   expect(await bookOf(u.uid, b.title)).toBeTruthy();
