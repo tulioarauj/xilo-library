@@ -5,6 +5,7 @@ O código fica em `functions/`, com entrada em `functions/index.js`. Todas rodam
 | Módulo | Conteúdo |
 |---|---|
 | `notify.js` | Texto e destino de cada push |
+| `friends.js` | `mutualFriends`: amizade a partir de dois pedidos cruzados |
 | `cover.js` | Capas para os stories: hosts aceitos, caminho no Storage, download com limite de tamanho |
 | `shared/` | Cópia gerada de módulos de `public/js/books` (`isbn.js`, `text.js`, `duplicates.js`, `catalogSync.js`). Não edite: mude o original e rode `npm run sync:shared` (o deploy das Functions também roda). Um teste falha se a cópia estiver velha |
 | `catalogLink.js` | Ligar ao catálogo as cópias que ficaram fora dele |
@@ -16,7 +17,7 @@ Os avisos ficam no sino do app; o push só chama atenção para eles. Cada pesso
 
 | Function | Gatilho | Para quem |
 |---|---|---|
-| `onRequestCreate` | `requests/{rid}` criado | Quem recebeu o pedido de amizade |
+| `onRequestCreate` | `requests/{rid}` criado | Quem recebeu o pedido de amizade. Se já existe o pedido no sentido contrário (as duas pessoas pediram quase ao mesmo tempo), aceita pelas duas numa transação, sem push de pedido: cada uma recebe o de pedido aceito (`onFriendCreate`) |
 | `onFriendCreate` | `users/{uid}/friends/{fid}` criado | Quem fez o pedido aceito |
 | `onLoanCreate` | `loans/{lid}` criado | O amigo que pegou o livro |
 | `onEditWrite` | `catEdits/{eid}` gravado | A dona do registro, quando chega uma sugestão |

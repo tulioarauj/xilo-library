@@ -97,6 +97,40 @@ test('pedido mútuo: o pedido chega com a busca aberta e Adicionar aceita o que 
   await pa.context().close();
 });
 
+test('pedido mútuo ao mesmo tempo: os dois tocam em Adicionar e viram amigos', async ({ page, browser }, testInfo) => {
+  const ana = await newUser(uniq('Tânia Brito')), bia = await newUser(uniq('Úrsula Dias'));
+  await seedProfile(ana); await seedProfile(bia);
+  const pb = await secondPage(browser, testInfo);
+  await Promise.all([signIn(page, ana), signIn(pb, bia)]);
+  await Promise.all([tab(page, 'Perfil'), tab(pb, 'Perfil')]);
+  await friendSearch(page).fill(bia.email);
+  await friendSearch(pb).fill(ana.email);
+  const addA = page.locator('#pres .row', { hasText: bia.name }).getByRole('button', { name: 'Adicionar' });
+  const addB = pb.locator('#pres .row', { hasText: ana.name }).getByRole('button', { name: 'Adicionar' });
+  await expect(addA).toBeVisible(); await expect(addB).toBeVisible();
+  await Promise.all([addA.click(), addB.click()]);
+  // Seja o app (que viu o pedido da outra) ou o servidor (pedidos cruzados) quem aceitou, o fim é o mesmo
+  await expect.poll(async () => (await db.doc(`users/${ana.uid}/friends/${bia.uid}`).get()).exists).toBe(true);
+  await expect.poll(async () => (await db.doc(`users/${bia.uid}/friends/${ana.uid}`).get()).exists).toBe(true);
+  await expect.poll(async () => (await reqDoc(ana, bia)).exists || (await reqDoc(bia, ana)).exists).toBe(false);
+  await pb.context().close();
+});
+
+test('pedidos cruzados gravados juntos: o servidor aceita pelos dois', async ({ page }) => {
+  const ana = await newUser(uniq('Vera Lins')), bia = await newUser(uniq('Wanda Reis'));
+  const req = (a, b) => ({ from: a.uid, to: b.uid, fromName: a.name, fromPhoto: '', toName: b.name, toPhoto: '', at: Date.now() });
+  await Promise.all([db.doc(`requests/${ana.uid}_${bia.uid}`).set(req(ana, bia)), db.doc(`requests/${bia.uid}_${ana.uid}`).set(req(bia, ana))]);
+  await expect.poll(async () => (await reqDoc(ana, bia)).exists || (await reqDoc(bia, ana)).exists, { timeout: 30_000 }).toBe(false);
+  expect((await db.doc(`users/${ana.uid}/friends/${bia.uid}`).get()).data()).toMatchObject({ name: bia.name, acc: 1 });
+  expect((await db.doc(`users/${bia.uid}/friends/${ana.uid}`).get()).data()).toMatchObject({ name: ana.name, acc: 1 });
+  // No app, cada uma vê a outra como amiga e o aviso de pedido aceito
+  await signIn(page, ana);
+  await tab(page, 'Perfil');
+  await expect(page.getByRole('button', { name: bia.name })).toBeVisible();
+  await page.getByRole('button', { name: /^Notificações/ }).click();
+  await expect(sheet(page).getByText(/aceitou seu pedido de amizade/)).toBeVisible();
+});
+
 test('busca por e-mail exato; recusar e cancelar pedidos', async ({ page, browser }, testInfo) => {
   const caio = await newUser(uniq('Caio Prado')), dani = await newUser(uniq('Daniela Melo'));
   await seedProfile(dani);
