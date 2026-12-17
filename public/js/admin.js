@@ -114,7 +114,7 @@ function books(A, h) {
   return `${seg(opts, A.view, 'admgo')}
   ${A.view === 'cover' ? `<button class="btn ghost" data-a="ncvopen">Buscar capas nas fontes</button><p class="ba" style="margin:4px 0 12px">Abre <i>Catálogo sem capa</i>, que procura as capas sozinho e aceita colar o link de uma imagem.</p>` : '<p class="ba" style="margin:0 0 12px">Toque num livro para ver o registro e preencher o ISBN.</p>'}
   ${search(h, 'admbq', A.bq, 'Filtrar por título ou autor')}
-  ${L.length ? shown.map(r => recRow(h, r)).join('') + more(L.length, shown.length) + (n > list.length ? `<p class="ba" style="text-align:center">O servidor mandou os ${list.length} mais recentes de ${n}.</p>` : '') : `<p class="empty">${A.view === 'cover' ? 'Todos os livros do catálogo têm capa.' : 'Todos os livros do catálogo têm ISBN.'}</p>`}`;
+  ${L.length ? shown.map(r => recRow(h, r)).join('') + more(L.length, shown.length) + (n > list.length ? `<p class="ba tc">O servidor mandou os ${list.length} mais recentes de ${n}.</p>` : '') : `<p class="empty">${A.view === 'cover' ? 'Todos os livros do catálogo têm capa.' : 'Todos os livros do catálogo têm ISBN.'}</p>`}`;
 }
 const recRow = (h, r) => `<button class="mrow" data-a="admrec" data-id="${h.esc(r.id)}"><span><span class="bt" style="display:block">${h.esc(r.title)}</span><span class="ba" style="display:block;font-weight:500">${h.esc(r.author)}${r.isbn ? ' · ISBN ' + h.esc(r.isbn) : ''}${r.at ? ' · ' + day(r.at) : ''}</span></span><i>›</i></button>`;
 

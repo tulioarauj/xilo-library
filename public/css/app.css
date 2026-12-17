@@ -65,6 +65,7 @@ form[data-f=lg] .seg button.on{background:var(--g);color:var(--on)}
 .btn.ico{display:flex;align-items:center;justify-content:center;gap:12px}
 .btn .gi{width:28px;height:28px;margin:-4px 0;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
 .btn.alt{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--bar);margin-top:10px}
+.btn.soft{background:var(--soft);color:var(--ink)}
 .btn:disabled{opacity:.4}.btn.ghost{background:none;color:var(--mute);margin-top:6px;font-weight:600}
 .sh{position:fixed;inset:0;background:rgba(10,14,25,.5);z-index:10;display:flex;align-items:flex-end;justify-content:center}
 .sh>div{background:var(--card);width:100%;max-width:480px;max-height:92%;overflow:auto;border-radius:26px 26px 0 0;padding:22px 18px calc(20px + env(safe-area-inset-bottom,0px))}
@@ -207,3 +208,6 @@ body[data-tab=lib]:has(nav:not([hidden])) #app{--w:1000px}
 .atile.warn b{color:#c0392b}.atile:disabled{opacity:1}
 .arow{padding:11px 0;border-top:1px solid var(--line)}
 .abadge{display:inline-block;font-size:11px;font-weight:700;color:var(--g);border:1.5px solid currentColor;border-radius:99px;padding:0 7px;vertical-align:1px}.abadge.mute{color:var(--mute)}
+/* Utilitários de layout (antes repetidos como style= no HTML gerado pelo app) */
+.hrow{display:flex;gap:8px}.tc{text-align:center}.m0{margin:0}.chips.flat{margin:0}
+.th{width:34px;height:50px;object-fit:cover;border-radius:3px}

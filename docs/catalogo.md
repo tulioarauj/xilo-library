@@ -46,8 +46,10 @@ Um registro criado sem ISBN que ganha um depois mantém o id antigo. Por isso, p
 - **Outras pessoas:** grava `catEdits/{cid}_{uid}`. A dona do registro recebe push (`onEditWrite`). Ao aprovar (`approveEdit`), a mudança vai para o registro e o histórico registra `approve`.
 - O formulário de edição avisa se a mudança vale na hora para todos ou depende de aprovação (`catDirect`).
 
-### Sincronização das cópias (servidor)
-- **`onCatalogUpdate`:** quando a versão de um registro sobe, atualiza na hora todas as cópias ligadas a ele, com `copyPatch` (`functions/catalogSync.js`).
+### Sincronização das cópias
+A regra é uma só, `copyPatch` (`public/js/books/catalogSync.js`), usada no app e, por uma cópia em `functions/shared/`, no servidor. Campo vazio no catálogo não apaga o da cópia (a foto que a pessoa pôs fica), exceto a capa que o catálogo removeu; só ISBN válido vai para a cópia.
+- **`onCatalogUpdate`:** quando a versão de um registro sobe, atualiza na hora todas as cópias ligadas a ele.
+- **No app:** quem corrige ou aprova atualiza as próprias cópias na hora; ao abrir, uma vez por dia, `syncCat` traz o que o servidor não alcançou.
 - **`syncAllCopies`:** acerto geral, chamado à mão. Com `?force=1`, confere também as cópias que já estão na versão do registro. Serve para quando um campo passa a ser sincronizado.
 
 ## Capas

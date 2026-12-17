@@ -1,6 +1,6 @@
 {
   "name": "xilo-library",
-  "version": "1.10.4",
+  "version": "1.11.0",
   "private": true,
   "description": "Xilo Lib: app web (PWA) para acompanhar leituras, montar a biblioteca e trocar livros com amigos.",
   "license": "UNLICENSED",
@@ -11,8 +11,7 @@
   "scripts": {
     "test": "node --test",
     "serve": "firebase serve --only hosting",
-    "deploy": "firebase deploy --only hosting",
-    "deploy:all": "firebase deploy",
+    "sync:shared": "node tools/sync-shared.mjs",
     "seed": "node tools/seed.mjs",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-xilo \"node --test rules-tests/firestore.spec.js rules-tests/storage.spec.js\"",
     "test:e2e": "firebase emulators:exec --only auth,firestore,functions,storage --project demo-xilo \"playwright test\""

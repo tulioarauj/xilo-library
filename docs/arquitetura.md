@@ -55,8 +55,8 @@ Depois do login, o app:
 1. lê a biblioteca, as sessões, as notas, as listas e o documento `users/{uid}`;
 2. garante o perfil público (`ensureProfile`);
 3. descobre se a pessoa é admin (`admins/{uid}`);
-4. dispara as tarefas de fundo: `syncCat` (liga livros ao catálogo e traz correções), `amzFill` (capas pela Amazon), `thumbFill` (capas externas viram imagem pequena), `loadEdits` (correções para aprovar) e `kwOwn` (palavras de busca);
-5. abre as escutas em tempo real de pedidos, amizades e empréstimos (`startSocial`).
+4. dispara as tarefas de fundo: `syncCat` (liga livros ao catálogo e traz correções), `amzFill` (capas pela Amazon), `thumbFill` (capas externas viram imagem pequena), e `loadEdits` (correções para aprovar);
+5. abre as escutas em tempo real de pedidos, amizades e empréstimos (`listenSocial`).
 
 As escutas que falham por erro passageiro tentam de novo, cada vez mais espaçadas.
 

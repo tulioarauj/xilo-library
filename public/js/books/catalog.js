@@ -4,14 +4,12 @@
 // - Nada no catálogo: consulta as fontes externas na hora.
 // Funções puras e sem Firestore: o index.html entrega a consulta ao catálogo (catalog) e às fontes externas (external).
 import { cleanGenres } from './genres.js';
-import { nz } from './text.js';
-import { isb13 } from './isbn.js';
+import { nz, kwOf } from './text.js';
+import { validIsbn13 } from './isbn.js';
 import { looksLikeIsbn } from './search.js';
 import { langOf } from './normalizer.js';
 
-// Palavras de busca de um registro (campo kw no catálogo): título + autor normalizados, sem repetidas,
-// com 2 letras ou mais, até 40 palavras de até 40 letras. Permite achar por autor ou por qualquer palavra do título.
-export const kwOf = (title, author) => [...new Set(nz((title || '') + ' ' + (author || '')).split(' ').filter(w => w.length >= 2).map(w => w.slice(0, 40)))].slice(0, 40);
+export { kwOf };
 
 export const queryTokens = q => nz(q).split(' ').filter(Boolean);
 
@@ -37,7 +35,7 @@ export function createCatalogFirstSearch({ catalog, external, max = 10, maxAll =
 
   // Primeira busca. Devolve { res, more }: more = vale oferecer "Buscar em outras fontes"
   async function first(q) {
-    const isb = looksLikeIsbn(q) ? isb13(String(q).replace(/[\s-]/g, '').toUpperCase()) : '';
+    const isb = looksLikeIsbn(q) ? validIsbn13(q) : '';
     const cat = await safe(catalog, q, isb);
     if (cat.length) return { res: cat.slice(0, max), more: !isb };
     return { res: (await safe(external, q)).slice(0, maxAll), more: false };

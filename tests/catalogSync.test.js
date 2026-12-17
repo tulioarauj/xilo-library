@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyPatch, isbn13 } from '../functions/catalogSync.js';
+import { copyPatch, applyCopyPatch } from '../public/js/books/catalogSync.js';
+import { validIsbn13 as isbn13 } from '../public/js/books/isbn.js';
 
 const cat = { v: 3, title: 'Duna', author: 'Frank Herbert', pages: 680, cover: 'https://x/c.jpg', pub: 'Aleph', pyear: 2017, gen: ['ficcao'] };
 
@@ -57,4 +58,23 @@ test('force: confere a cópia que já está na versão, sem mexer se nada muda',
   assert.equal(copyPatch({ cv: 2, title: 'A ameaça interna', isbn: '' }, c), null);
   assert.deepEqual(copyPatch({ cv: 2, title: 'A ameaça interna', isbn: '' }, c, null, { force: true }), { isbn: '9788571262508', cv: 2 });
   assert.equal(copyPatch({ cv: 2, title: 'A ameaça interna', isbn: '9788571262508' }, c, null, { force: true }), null);
+});
+
+test('capa vazia no catálogo não apaga a foto que a pessoa pôs na cópia', () => {
+  const b = { cid: 'i1', cv: 1, title: 'Duna', author: 'Frank Herbert', pages: 680, cover: 'data:image/jpeg;base64,MINHA', status: 'want', page: 0 };
+  const up = copyPatch(b, { ...cat, cover: '' });
+  assert.equal(up.cover, undefined);
+  assert.equal(up.cv, 3);
+});
+
+test('ISBN com dígito verificador errado no catálogo não vai para a cópia', () => {
+  const b = { cid: 'i1', cv: 1, title: 'Duna', author: 'Frank Herbert', pages: 680, cover: 'https://x/c.jpg', pub: 'Aleph', pyear: 2017, gen: ['ficcao'], isbn: '9788576573135', status: 'want', page: 0 };
+  assert.deepEqual(copyPatch(b, { ...cat, isbn: '9788576573136' }), { cv: 3 });
+});
+
+test('applyCopyPatch muda o objeto da cópia e diz se mudou', () => {
+  const b = { cid: 'i1', cv: 1, title: 'Duna', author: 'F. Herbert', pages: 680, cover: '', status: 'read', page: 600 };
+  assert.equal(applyCopyPatch(b, cat), true);
+  assert.equal(b.author, 'Frank Herbert'); assert.equal(b.page, 680); assert.equal(b.cv, 3);
+  assert.equal(applyCopyPatch(b, cat), false);
 });

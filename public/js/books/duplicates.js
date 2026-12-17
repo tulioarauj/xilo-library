@@ -3,10 +3,9 @@
 // - Sem ISBN: mesma edição só se título, autor, editora, ano e edição forem iguais (normalizados).
 // - Títulos parecidos viram sugestões ("é este?"), nunca bloqueio. Edições diferentes continuam independentes.
 import { nz, slug, tKey } from './text.js';
-import { parseIsbn } from './isbn.js';
+import { validIsbn13 } from './isbn.js';
 
-// ISBN-13 válido a partir do que foi digitado ('' se vazio ou inválido)
-export const validIsbn13 = s => { const p = parseIsbn(s); return p && p.valid ? p.isbn13 : ''; };
+export { validIsbn13 };
 
 // Id da edição no catálogo.
 // Com ISBN: "i" + ISBN-13. Sem ISBN: a chave antiga (título + autor) e, se houver editora, ano ou edição, esses dados também,

@@ -11,6 +11,7 @@ Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase 
 | `npm run test:rules` | Testes das regras do Firestore e do Storage nos emuladores (`rules-tests/`) |
 | `npm run test:e2e` | Testes de ponta a ponta com Playwright nos emuladores (`tests/e2e/`) |
 | `npm run serve` | Serve `public/` em `http://localhost:5000` |
+| `npm run sync:shared` | Copia para `functions/shared/` os módulos de `public/js/books` que as Functions usam (ver [functions.md](functions.md)) |
 | `npm run seed -- <comando>` | Script do catálogo (ver [ferramentas.md](ferramentas.md)) |
 
 ## Fluxo de trabalho
@@ -32,7 +33,7 @@ Versão nova de funcionalidade sobe o número do meio (1.10.0); correção sobe 
 3. `public/sw.js`: a versão do cache, `V` (`xilo-vNN`).
 4. `public/novidades.html`: seção nova no topo, com a tag **Atual** (tirada da versão anterior).
 
-O deploy cria a tag `release_X.Y.Z` no commit publicado.
+O deploy cria a tag `release_X.Y.Z` no commit publicado. Não publique pelo terminal (`firebase deploy`): só o workflow cria a tag e roda os testes antes.
 
 ## Workflows (`.github/workflows/`)
 
@@ -40,13 +41,14 @@ O deploy cria a tag `release_X.Y.Z` no commit publicado.
 |---|---|---|
 | `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | Job `test`: `npm test` e `npm run test:rules`. Job `e2e`: `npm run test:e2e` (relatório como artefato se falhar) |
 | `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica o canal `pr-<n>` (vence em 7 dias), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork só rodam os testes |
-| `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras (`rules = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
+| `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras do Firestore e do Storage (`rules = true`), os índices (`indexes = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
 
 Pelo terminal:
 
 ```sh
 gh workflow run deploy.yml --ref main                                        # só o site
-gh workflow run deploy.yml --ref main -f rules=true                          # site + regras
+gh workflow run deploy.yml --ref main -f rules=true                          # site + regras (Firestore e Storage)
+gh workflow run deploy.yml --ref main -f indexes=true                        # site + índices do Firestore
 gh workflow run deploy.yml --ref main -f functions=onCatalogUpdate,syncAllCopies
 ```
 
