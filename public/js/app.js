@@ -639,22 +639,52 @@ const snapGoals=b=>({w:weekTot(),y:readIn(CY).length,reading:b.status==='reading
 function celebrate(b,s0){const yg=S.yg[CY]||0,y1=readIn(CY).length,w1=weekTot(),fin=s0.reading&&b.status==='read';
   const t=fin&&yg&&s0.y<yg&&y1>=yg?tr('Meta do ano batida!'):fin?tr('Livro terminado!'):s0.w<S.goal&&w1>=S.goal?tr('Meta da semana batida!'):'';
   if(t){msg(t,1);buzz([30,40,30]);confetti()}}
+// Início: saudação, cartão da semana (anel, hoje, sequência, dias), lendo agora (com + pág.) e semanas anteriores
+const kNum=n=>n<1000?String(n):(Math.round(n/100)/10).toLocaleString(LG)+'k';
+const hello=()=>{const h=new Date().getHours(),g=tr(h<5?'Boa noite':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'),n=(meName()||'').trim().split(/\s+/)[0];return n?tr('{g}, {n}',{g,n}):g};
+const RD_MAX=3;
+function readingRow(b){const P=b.pages,p=pct(b);
+  return`<div class="rr"><button class="rr-o" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${P?tr('Página {a} de {b}',{a:b.page,b:P})+' · '+p+'%':tr('Página {a}',{a:b.page})}${eta(b)?' · '+eta(b):''}</div>${P?`<div class="pb"><i style="width:${p}%"></i></div>`:''}</div></button><button class="qb" data-a="qlog" data-id="${b.id}" aria-label="${tr('Registrar leitura de {t}',{t:esc(b.title)})}">+ ${tr('pág.')}</button></div>`}
 function viewWeek(){
   const w=weekSums(0),tot=w.reduce((a,b)=>a+b,0),g=S.goal,C=2*Math.PI*52,rem=g-tot,td=(NOW.getDay()+6)%7;
-  const mx=Math.max(g/7*1.5,...w),L=WD;
   const past=[5,4,3,2,1,0].map(o=>weekSums(o).reduce((a,b)=>a+b,0)),pm=Math.max(g,...past);
-  const rd=S.books.filter(b=>b.status==='reading');
+  const rd=S.books.filter(b=>b.status==='reading'),want=S.books.some(b=>b.status==='want');
   const to={off:C*(1-Math.min(1,tot/g)),tot},from=ringShown||{off:C,tot:0},rs=sheet?(ringShown||to):from;
   if(!sheet){ringAnim=from.off!==to.off||from.tot!==to.tot?{from,to}:null;ringShown=to}
   // Meta de hoje: o que falta na semana dividido pelos dias que restam (hoje incluído)
-  const before=w.slice(0,td).reduce((a,b)=>a+b,0),left=g-before,dT=left>0?Math.ceil(left/(7-td)):0,tdy=w[td];
-  return`<h1>${tr('Esta semana')}</h1>
-  <div class="ring"><svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--soft)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" id="rg" style="stroke-dashoffset:${rs.off}" transform="rotate(-90 60 60)"/><text id="rgn" x="60" y="64" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="700" font-size="30" fill="currentColor">${rs.tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="var(--mute)">${tr('de {g} páginas',{g})}</text></svg>
-  <div><p><b>${rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!')}</b></p>${streakNow()?`<p style="margin:0 0 6px;font-size:13px">🔥 ${nDays(streakNow())}</p>`:''}${dT?`<div class="today">${tdy>=dT?`<b>✓ ${tr('Meta de hoje batida!')}</b>`:tr('Hoje: {a} de {b} pág.',{a:tdy,b:dT})}<div class="pb"><i style="width:${Math.min(100,Math.round(100*tdy/dT))}%"></i></div></div>`:''}<div class="goal">${tr('Meta')} <input type="number" min="10" step="10" value="${g}" data-a="goal" aria-label="${tr('Meta semanal de páginas')}"> ${tr('pág.')}</div></div></div>
-  <div class="bars">${w.map((v,i)=>`<div class="${i===td?'hi':''}">${v||''}<span style="height:${Math.round(v/mx*70)}px"></span>${L[i]}</div>`).join('')}</div>
-  <h3>${tr('Lendo agora')}</h3>${rd.length?rd.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${tr('Página {a} de {b}',{a:b.page,b:b.pages})}${eta(b)?' · '+eta(b):''}</div><div class="pb"><i style="width:${pct(b)}%"></i></div></div><b>${pct(b)}%</b></button>`).join(''):'<p class="empty">'+tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')+'</p>'}
-  <h3>${tr('Semanas anteriores')}</h3><div class="bars">${past.map((v,i)=>`<div class="${i===5?'hi':''}">${v}<span style="height:${Math.round(v/pm*70)}px"></span></div>`).join('')}</div>
+  const before=w.slice(0,td).reduce((a,b)=>a+b,0),left=g-before,dT=left>0?Math.ceil(left/(7-td)):0,tdy=w[td],st=streakNow();
+  const msgTop=!S.sessions.length?tr('Registre a leitura de hoje e acompanhe a semana aqui.'):rem>0?tr('Faltam {n} páginas até domingo.',{n:rem}):tr('Meta da semana batida!');
+  const extra=S.sessions.length&&rem<0?`<p class="wk-x">${tr('{n} páginas além da meta',{n:fmtN(-rem)})}</p>`:'';
+  const mon=monday(NOW),wkL=o=>{if(!o)return tr('Esta');const d=new Date(mon);d.setDate(d.getDate()-7*o);return d.toLocaleDateString(LG,{day:'numeric',month:'numeric'})};
+  const dayN=i=>new Date(2024,0,1+i).toLocaleDateString(LG,{weekday:'long'});
+  return`<div class="hi-top"><div><p>${esc(hello())}</p><h1>${tr('Sua semana de leitura')}</h1></div><button class="hi-av" data-a="tab" data-v="friends" aria-label="${tr('Seu perfil')}">${av(me&&me.photo,meName(),42)}</button></div>
+  <section class="wk" aria-labelledby="wk-h">
+  <div class="wk-top"><svg width="124" height="124" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="9"/><circle cx="60" cy="60" r="52" fill="none" stroke="#f2c14e" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" id="rg" style="stroke-dashoffset:${rs.off}" transform="rotate(-90 60 60)"/><text id="rgn" x="60" y="62" text-anchor="middle" font-family="Literata,Georgia,serif" font-weight="700" font-size="30" fill="currentColor">${rs.tot}</text><text x="60" y="80" text-anchor="middle" font-size="10" fill="#d4ebe0">${tr('de {g} páginas',{g})}</text></svg>
+  <div class="wk-tx"><h2 id="wk-h">${tr('Esta semana')}</h2><p class="wk-msg">${msgTop}</p>${extra}<button class="wk-goal" data-a="goalopen" aria-label="${tr('Mudar a meta da semana: {g} páginas',{g})}">${tr('Meta')} ${g} ✎</button></div></div>
+  <div class="wk-tiles"><div><small>${tr('Hoje')}</small><b>${dT?(tdy>=dT?'✓ ':'')+tr('{a} de {b} pág.',{a:tdy,b:dT}):tr('{n} pág.',{n:tdy})}</b></div><div><small>${tr('Sequência')}</small><b>${st?nDays(st):tr('Comece hoje')}</b></div></div>
+  <ol class="wk-days" aria-label="${tr('Páginas por dia')}">${w.map((v,i)=>`<li class="${v?'on':''} ${i===td?'td':''}" aria-label="${esc(dayN(i))}: ${tr('{n} pág.',{n:v})}"><i aria-hidden="true">${v?kNum(v):''}</i><span aria-hidden="true">${WD[i]}</span></li>`).join('')}</ol>
+  </section>
+  <h3 class="stl">${tr('Lendo agora')}</h3>${rd.length?`<div class="rlist">${rd.slice(0,RD_MAX).map(readingRow).join('')}${rd.length>RD_MAX?`<button class="rmore" data-a="golib" data-v="reading">${tr('Ver todos ({n})',{n:rd.length})}</button>`:''}</div>`
+    :`<div class="rlist rempty"><p>${tr('Nenhum livro em leitura agora.')}</p>${want?`<button class="btn" data-a="golib" data-v="want">${tr('Escolher do Quero ler')}</button>`:`<p class="ba">${tr('Nenhum livro em leitura. Abra um na biblioteca e toque em Lendo.')}</p>`}</div>`}
+  <h3 class="stl">${tr('Semanas anteriores')}</h3><div class="bars">${past.map((v,i)=>`<div class="${i===5?'hi':''}">${v}<span style="height:${Math.round(v/pm*62)}px"></span><em>${wkL(5-i)}</em></div>`).join('')}</div>
 `}
+// Janela do + pág.: estou na página N (− / + / atalhos), hoje ou ontem; Terminei o livro marca como lido
+let qlogId=null;
+function qdText(b,n){const P=b.pages,d=n-b.page;if(!d)return tr('Sem mudança');if(d<0)return tr('{n} páginas (corrige o registro)',{n:d});
+  return tr(logDay?'+{n} páginas ontem':'+{n} páginas hoje',{n:d})+(P?' · '+(n>=P?tr('termina o livro'):tr('faltam {n}',{n:P-n})):'')}
+const clampPg=(b,n)=>Math.max(0,b.pages?Math.min(b.pages,n):n);
+function qlogSheet(){const b=byId(qlogId);if(!b)return'';const P=b.pages,cur=clampPg(b,Math.round(+(pgDraft??b.page))||0);
+  return`<div class="sh" data-a="close"><div><div class="qhd">${cover(b)}<div><h2>${esc(b.title)}</h2><p class="ba">${P?tr('Você parou na página {a} de {b}',{a:b.page,b:P}):tr('Você parou na página {a}',{a:b.page})}</p></div></div>
+  <label for="pg" class="tc">${tr('Estou na página')}</label><div class="qstep"><button data-a="qadd" data-v="-1" aria-label="${tr('Uma página a menos')}">−</button><input id="pg" type="number" min="0"${P?` max="${P}"`:''} inputmode="numeric" value="${cur}" aria-describedby="qd"><button data-a="qadd" data-v="1" aria-label="${tr('Uma página a mais')}">+</button></div>
+  <p id="qd" class="qd" aria-live="polite">${qdText(b,cur)}</p>
+  <div class="qadd" role="group" aria-label="${tr('Somar páginas')}">${[5,10,20,50].map(n=>`<button data-a="qadd" data-v="${n}">+${n}</button>`).join('')}</div>
+  <div role="group" aria-label="${tr('Quando')}" class="seg">${[0,1].map(i=>`<button class="${logDay===i?'on':''}" data-a="lday" data-v="${i}" aria-pressed="${logDay===i}">${tr(i?'Ontem':'Hoje')}</button>`).join('')}</div>
+  <button class="btn" style="margin-top:16px" data-a="qsave">${tr('Salvar')}</button>${P?`<button class="lnk tc" style="display:block;margin:10px auto 0" data-a="qfin">${tr('Terminei o livro')}</button>`:''}</div></div>`}
+function goalSheet(){return`<div class="sh" data-a="close"><div><h2>${tr('Meta da semana')}</h2><label for="gl">${tr('Meta semanal de páginas')}</label><input id="gl" type="number" min="10" step="10" inputmode="numeric" value="${S.goal}" data-a="goal">
+  <div class="chips" style="margin:12px 0 0">${[100,200,350,500,700].map(n=>`<button class="chip ${S.goal===n?'on':''}" data-a="goalset" data-v="${n}" aria-pressed="${S.goal===n}">${n}</button>`).join('')}</div>
+  <p class="ba">${tr('A meta de hoje é o que falta na semana dividido pelos dias que restam.')}</p><button class="btn" data-a="close2">${tr('Pronto')}</button></div></div>`}
+// Registrar leitura: a pessoa diz em que página está; a diferença vira uma sessão (hoje ou ontem) ou desconta das sessões
+function logPage(b,n){const s0=snapGoals(b);n=clampPg(b,n);const d=n-b.page;if(d>0)S.sessions.push({id:sid(),d:logDay?(x=>(x.setDate(x.getDate()-1),dk(x)))(new Date()):today(),p:d,b:b.id});else if(d<0)undo(b.id,-d);b.page=n;if(b.pages&&n>=b.pages)finish(b);logDay=0;pgDraft=null;buzz(15);celebrate(b,s0)}
 // Busca da Biblioteca também procura no catálogo Xilo: livros que ainda não tenho, para adicionar com um toque
 // Busca no catálogo enquanto a pessoa digita (Biblioteca e "Adicionar à lista"): st guarda { q, res } e o timer;
 // res undefined = sem busca, null = buscando. Só redesenha (draw) se a busca ainda é a mesma quando a resposta chega.
@@ -865,6 +895,8 @@ function drawSheet0(){
     <button class="btn" style="background:#c0392b" data-a="delgo"${delBusy||!confirmOk(dconf)?' disabled':''}>${delBusy?esc(delStep||tr('Excluindo…')):tr('Excluir minha conta')}</button>
     <button class="btn ghost" data-a="close2"${delBusy?' disabled':''}>${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='lfilt'){el.innerHTML=lfiltSheet();return}
+  if(sheet==='qlog'){el.innerHTML=qlogSheet();return}
+  if(sheet==='goal'){el.innerHTML=goalSheet();return}
   if(sheet==='lname'){const f=lform;el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr(f.id?'Editar lista':'Nova lista')}</h2><label for="lnm" style="margin-top:0">${tr('Nome')}</label><input id="lnm" maxlength="40" value="${esc(f.name)}" placeholder="${tr('Ex.: TikTok, Clube do livro')}" autocomplete="off">${lvisHTML(f)}
     <button class="btn" data-a="lsave">${tr(f.id?'Salvar':'Criar lista')}</button><button class="btn ghost" data-a="lcancel">${tr('Cancelar')}</button>
     ${f.id?`<button class="btn alt danger" style="margin-top:22px" data-a="ldel">${tr(arm==='ld'?'Toque de novo para apagar a lista':'Apagar lista')}</button><p class="ba tc">${tr('Apagar a lista não apaga os livros.')}</p>`:''}</div></div>`;return}
@@ -1054,6 +1086,13 @@ document.addEventListener('click',e=>{
     sheet=b.id;buzz(12)}
   else if(a==='plan'){const b=byId(sheet);if(!b)return;if(planY(b)===+v)delete b.plan;else b.plan=+v;save()}
   else if(a==='lday'){logDay=+v}
+  else if(a==='qlog'){qlogId=+t.dataset.id;sheet='qlog';logDay=0;pgDraft=null;arm=null}
+  else if(a==='qadd'){const b=byId(qlogId),i=$('#pg');if(b)pgDraft=String(clampPg(b,(Math.round(+(i?i.value:b.page))||0)+(+v)))}
+  else if(a==='qsave'){const b=byId(qlogId),i=$('#pg');if(b){logPage(b,Math.round(+(i?i.value:b.page))||0);save()}sheet=null}
+  else if(a==='qfin'){const b=byId(qlogId);if(b){const s0=snapGoals(b);setStatus(b,'read');buzz(12);celebrate(b,s0);save()}sheet=null;logDay=0;pgDraft=null}
+  else if(a==='goalopen'){sheet='goal'}
+  else if(a==='goalset'){S.goal=+v;save()}
+  else if(a==='golib'){tab='lib';libSt=v;try{localStorage.setItem('xiloSt',libSt)}catch(e){}}
   else if(a==='dg'){if(!draft)return;const l=draft.gen||[];if(l.includes(v))draft.gen=l.filter(x=>x!==v);else if(l.length>=MAX_GENRES){msg(tr('Escolha até {n} gêneros.',{n:MAX_GENRES}));return}else draft.gen=[...l,v];renderSheet();return}
   else if(a==='lopen'){lview=v;arm=null;scrollTo(0,0)}
   else if(a==='lback'){lview=null;arm=null}
@@ -1091,7 +1130,7 @@ document.addEventListener('click',e=>{
     else if(a==='fav'){b.fav=!b.fav;if(b.fav)popUI='fav';buzz(10)}
     else if(a==='lmem'){const L=S.lists.find(x=>x.id===v);if(L)toggleBook(L,b.id)}
     else if(a==='rc')b.prev=Math.max(0,(b.prev||0)+(v==='+'?1:-1));
-    else if(a==='log'){const s0=snapGoals(b),n=Math.max(0,Math.min(b.pages,+$('#pg').value||0)),d=n-b.page;if(d>0)S.sessions.push({id:sid(),d:logDay?(x=>(x.setDate(x.getDate()-1),dk(x)))(new Date()):today(),p:d,b:b.id});else if(d<0)undo(b.id,-d);b.page=n;if(n>=b.pages)finish(b);logDay=0;pgDraft=null;buzz(15);celebrate(b,s0)}
+    else if(a==='log')logPage(b,+$('#pg').value||0);
     else if(a==='bf')b.fmts=v==='x'?[]:b.fmts.includes(v)?b.fmts.filter(x=>x!==v):[...b.fmts,v];
     else if(a==='ret')giveBack(b);
     else if(a==='lendo'){const n=($('#lname').value||'').trim();if(!n)return;lendTo(b,{name:n})}
@@ -1115,7 +1154,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='pnm'&&pdraft){pdraft.name=e.target.value;return}
   if(ia==='pbio'&&pdraft){pdraft.bio=e.target.value;const c=$('#pbioc');if(c)c.textContent=e.target.value.length+'/'+BIO_MAX;return}
   if(ia==='pnet'&&pdraft){pdraft.links[e.target.dataset.k]=e.target.value;return}
-  if(e.target.id==='pg'){pgDraft=e.target.value;return}
+  if(e.target.id==='pg'){pgDraft=e.target.value;if(sheet==='qlog'){const b=byId(qlogId),q=$('#qd');if(b&&q)q.textContent=qdText(b,clampPg(b,Math.round(+pgDraft)||0))}return}
   const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"],[data-a="esave"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
 document.addEventListener('change',e=>{const t=e.target;
   // Caixas da janela de filtros da Biblioteca (o clique em campos não passa pelo handler de cliques)
