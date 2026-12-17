@@ -135,7 +135,7 @@ test('emprestar para quem não está no app e marcar devolvido', async ({ page }
   await tab(page, 'Perfil');
   await expect(page.getByRole('heading', { name: 'Emprestei' })).toBeVisible();
   await page.getByRole('button', { name: new RegExp(`${book.title}.*Tia Rosa`) }).click();
-  // A seção Empréstimo continua aberta (o estado das seções vale para todas as fichas)
+  // Mesmo livro: a seção Empréstimo continua aberta
   await sheet(page).getByRole('button', { name: 'Devolvido' }).click();
   await expect.poll(async () => (await bookOf(u.uid, book.title)).lent).toBe(false);
 });
@@ -174,8 +174,10 @@ test('sessões de leitura: editar páginas e apagar', async ({ page }) => {
   await sheet(page).locator('[data-a=sp][data-id=s1]').blur();
   await expect.poll(async () => (await db.doc(`users/${u.uid}/sessions/s1`).get()).data()?.p).toBe(50);
   const del = sheet(page).locator('[data-a=sdel][data-id=s2]');
+  await expect(del).toHaveAccessibleName('Excluir');
   await del.click();
   await expect(del).toHaveText('Toque de novo');
+  await expect(del).toHaveAccessibleName('Toque de novo para excluir');
   await del.click();
   await expect.poll(async () => (await db.doc(`users/${u.uid}/sessions/s2`).get()).exists).toBe(false);
   await page.keyboard.press('Escape');

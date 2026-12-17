@@ -93,8 +93,9 @@ export async function openApp(page, path = '/', opts) {
 export async function signIn(page, u, { path = '/', ...books } = {}) {
   await openApp(page, path, books);
   await page.getByRole('button', { name: 'Entrar com e-mail' }).click();
-  await page.locator('[data-a=lge]').fill(u.email);
-  await page.locator('#lgp').fill(u.password);
+  // Pelos rótulos: confere também que os campos têm nome para leitores de tela
+  await page.getByLabel('E-mail', { exact: true }).fill(u.email);
+  await page.getByLabel('Senha', { exact: true }).fill(u.password);
   await page.locator('#lgbtn').click();
   // Dentro do app e com os dados carregados (o menu aparece e a tela de carregamento some); links como ?add= abrem outra aba
   await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
@@ -123,10 +124,10 @@ export async function addManual(page, { title, author = '', pages = 200, status 
   await tab(page, 'Biblioteca');
   await page.getByRole('button', { name: 'Adicionar livro' }).click();
   const s = sheet(page);
-  await s.locator('[data-f=title]').fill(title);
-  if (author) await s.locator('[data-f=author]').fill(author);
-  await s.locator('[data-f=pages]').fill(String(pages));
-  if (status) await s.getByRole('button', { name: status, exact: true }).click();
+  await s.getByLabel('Título', { exact: true }).fill(title);
+  if (author) await s.getByLabel('Autor', { exact: true }).fill(author);
+  await s.getByLabel('Páginas', { exact: true }).fill(String(pages));
+  if (status) await s.getByRole('group', { name: 'Status' }).getByRole('button', { name: status, exact: true }).click();
   await s.getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   // Livro parecido no catálogo: cadastra como outra edição
   const other = s.getByRole('button', { name: 'Não, cadastrar como outra edição' });
