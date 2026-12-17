@@ -1,7 +1,7 @@
 // Xilo Lib: telas, estado e sincronização com o Firebase. Carregado por index.html.
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,reauthenticateWithPopup,deleteUser,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,reauthenticateWithCredential,EmailAuthProvider}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import{getFirestore,onSnapshot,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,connectAuthEmulator,reauthenticateWithPopup,deleteUser,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,updateProfile,reauthenticateWithCredential,EmailAuthProvider}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import{getFirestore,onSnapshot,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,getDoc,getDocs,setDoc,deleteDoc,query,where,limit,writeBatch,documentId,orderBy,startAfter,collectionGroup,terminate,clearIndexedDbPersistence,connectFirestoreEmulator}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import{isb13,isbn13to10}from"./books/isbn.js";
 import{nz,slug}from"./books/text.js";
 import{createHttp}from"./books/http.js";
@@ -29,7 +29,10 @@ const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomai
 // 2) Chave da Google Books API (opcional). Sem ela a busca no Google funciona com cota baixa.
 //    Google Cloud > APIs e serviços > ativar "Books API" > Credenciais > chave restrita ao site e à Books API.
 const GBOOKS_KEY='AIzaSyBjE7RlZUohN2IrvmkdSMDdM0qAQ21vjPI';
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){console.warn(e);return getFirestore(app)}})();
+// Testes de ponta a ponta (tests/e2e): só no próprio computador (localhost) e com xiloEmu=1 no aparelho, o app usa os emuladores do Firebase
+const EMU=['localhost','127.0.0.1'].includes(location.hostname)&&localStorage.getItem('xiloEmu')==='1';
+const app=initializeApp(EMU?{...firebaseConfig,projectId:'demo-xilo',storageBucket:'demo-xilo.appspot.com'}:firebaseConfig),auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){console.warn(e);return getFirestore(app)}})();
+if(EMU){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8080)}
 const K='leitura.v1',$=s=>document.querySelector(s),NOW=new Date(),CY=NOW.getFullYear();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -260,8 +263,7 @@ async function setCatCover(id,url,kind,orig){const ref=doc(db,'catalog',id),g=aw
 const ncvDrop=id=>{if(ncv&&ncv.list)ncv.list=ncv.list.filter(x=>x.id!==id)};
 // Liga ao catálogo, pelo servidor, as cópias de todas as bibliotecas que ficaram fora dele (functions/index.js, linkCopies)
 async function ncvLink(){if(!ncv||ncv.linking||!isAdmin)return;ncv.linking=true;renderSheet();
-  try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");
-    const r=(await m.httpsCallable(m.getFunctions(app,'us-central1'),'linkCopies',{timeout:300000})()).data||{};
+  try{const r=(await callFn('linkCopies',{},300000))||{};
     msg(r.linked===1?tr('1 livro ligado ao catálogo.'):tr('{n} livros ligados ao catálogo.',{n:r.linked||0}),1);if(sheet==='nocov'){await openNoCover();return}}
   catch(e){console.error(e);msg(tr('Não foi possível ligar os livros. Tente de novo.'))}
   finally{if(ncv){ncv.linking=false;if(sheet==='nocov')renderSheet()}}}
@@ -283,7 +285,10 @@ function ncvPaste(id,u){u=(u||'').trim();if(!u||!ncv||ncv.busy[id])return;
 // Números, pessoas e listas do catálogo vêm do servidor (adminData, só para admins); denúncias, importações e
 // registros do catálogo o app lê direto (as regras só deixam admins lerem denúncias e importações).
 let adm=null,admLinking=false,admT=0;
-const callFn=async(name,data,timeout=120000)=>{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");return(await m.httpsCallable(m.getFunctions(app,'us-central1'),name,{timeout})(data)).data};
+// Chama uma Cloud Function (functions/index.js) e devolve o resultado
+let fnsMod=null;
+async function callFn(name,data,timeout=120000){if(!fnsMod){const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js"),f=m.getFunctions(app,'us-central1');if(EMU)m.connectFunctionsEmulator(f,'127.0.0.1',5001);fnsMod={m,f}}
+  return(await fnsMod.m.httpsCallable(fnsMod.f,name,{timeout})(data)).data}
 const admDraw=()=>{if(sheet==='admin')renderSheet()};
 function openAdmin(view){if(!isAdmin)return;if(!adm){adm={view:'home',data:null,err:'',pq:'',pmode:'new',bq:'',cq:'',cres:null,reports:null,imports:null,rec:null,recFrom:'home',arm:null};admLoad()}
   sheet='admin';arm=null;if(view)admGo(view);else render()}
@@ -493,7 +498,11 @@ const srcName=s=>!s||!s.p||s.p==='manual'?tr('cadastro manual'):sourceLabel({p:s
 const catDirect=cid=>isAdmin||!!(user&&about[cid]&&about[cid]!=='l'&&about[cid].by===user.uid);
 async function loadAbout(cid){about[cid]='l';let a={desc:'',src:null,byName:'',at:0,isbn:'',by:''};
   try{const g=await getDoc(doc(db,'catalog',cid));if(g.exists()){const c=g.data();a={desc:c.desc||'',src:c.src||null,byName:c.byName||'',at:c.at||0,isbn:c.isbn||'',by:c.by||''}}}catch(e){console.error(e)}
-  about[cid]=a;const b=typeof sheet==='number'&&byId(sheet);if(b&&b.cid===cid)renderSheet()}
+  about[cid]=a;const b=typeof sheet==='number'&&byId(sheet);if(b&&b.cid===cid)renderSheet();
+  // Formulário de edição aberto: o aviso depende de quem cadastrou (troca só o texto, sem redesenhar os campos)
+  const n=$('#catnote');if(n&&sheet==='edit'&&draft&&(byId(draft.editId)||{}).cid===cid)n.textContent=catNote(cid)}
+// Aviso do formulário de edição de um livro ligado ao catálogo
+const catNote=cid=>catDirect(cid)?tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para todos que têm este livro.'):tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.');
 function aboutHTML(b){const a=b.cid?about[b.cid]:null;if(b.cid&&a===undefined)loadAbout(b.cid);
   const kv=[[tr('Gêneros'),gnames(b.gen)],[tr('Subtítulo'),b.sub],[tr('Editora'),b.pub],[tr('Ano'),b.pyear||''],[tr('Edição'),b.ed],[tr('Idioma'),langName(b.lang)],['ISBN',b.isbn||(a&&a.isbn)]].filter(x=>x[1]);
   return(kv.length?kv.map(([k,v])=>`<div class="ba" style="margin-top:8px"><b style="color:var(--ink)">${k}</b> · ${esc(v)}</div>`).join(''):`<p class="ba" style="margin-top:6px">${tr('Sem detalhes. Toque em ✎ para completar.')}</p>`)
@@ -774,8 +783,11 @@ function render(){
   $('nav').hidden=!authed();
   if(!ready){$('#app').innerHTML='<div class="boot" role="status" aria-label="'+tr('Carregando…')+'">'+LOGO(72)+'</div>';return}
   if(!authed()){$('#sheet').innerHTML='';$('#app').innerHTML=loginView();return}
+  // Um redesenho no meio da digitação (dados chegando) não pode tirar o foco nem o cursor da busca
+  const fa=document.activeElement,fk=fa&&fa.tagName==='INPUT'&&['ls','ps'].includes(fa.dataset.a)?fa.dataset.a:'';
   ringAnim=null;$('#app').innerHTML=tab==='week'?viewWeek():tab==='lib'?viewLib():tab==='stats'?viewStats():tab==='friends'?viewFriends():viewLists();
   if(ringAnim)animateRing();
+  if(fk){const i=$(`#app input[data-a=${fk}]`);if(i){i.focus();const n=i.value.length;try{i.setSelectionRange(n,n)}catch(e){}}}
   document.body.dataset.tab=tab;document.querySelectorAll('nav button').forEach(b=>{const on=b.dataset.v===tab;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});navBadge();renderSheet();syncHist()}
 // Redesenhar a ficha (ex.: abrir uma seção) não repete a animação de entrada nem volta a rolagem ao topo
 let lastSheet=null;
@@ -825,7 +837,7 @@ function drawSheet0(){
     <label>${tr('Título')}</label><input data-f="title" value="${esc(d.title)}"><label>${tr('Autor')}</label><input data-f="author" value="${esc(d.author)}">
     <label>${tr('Páginas')}</label><input data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
     ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!(byId(d.editId)||{}).isbn,desc:d.desc!=null}))}
-    ${(byId(d.editId)||{}).cid?`<p class="ba" style="margin-top:14px">${catDirect((byId(d.editId)||{}).cid)?tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para todos que têm este livro.'):tr('Os dados deste livro vêm do catálogo compartilhado. Sua alteração vale na hora para você e, depois de aprovada, para todos.')}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
+    ${(byId(d.editId)||{}).cid?`<p class="ba" id="catnote" style="margin-top:14px">${catNote((byId(d.editId)||{}).cid)}</p>`:''}<button class="btn" data-a="esave" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar alterações')}</button><button class="btn ghost" data-a="ecancel">${tr('Cancelar')}</button></div></div>`;return}
   if(sheet==='notif'){el.innerHTML=notifSheet();return}
   if(sheet==='rep'&&rep){el.innerHTML=repSheet();return}
   if(sheet==='settings'){el.innerHTML=setSheet();return}
@@ -987,7 +999,7 @@ document.addEventListener('click',e=>{
   else if(a==='sess'){sheet='sess';arm=null}
   else if(a==='sdel'){const id=t.dataset.id;if(arm===id){S.sessions=S.sessions.filter(x=>x.id!==id);arm=null;save()}else arm=id}
   else if(a==='open'){sheet=+t.dataset.id;arm=null;lendOther=null;logDay=0;pgDraft=null}
-  else if(a==='edit'){const b=byId(sheet);if(!b)return;draft={editId:b.id,title:b.title,author:b.author,pages:String(b.pages),cover:b.cover||'',sub:b.sub||'',pub:b.pub||'',pyear:b.pyear||'',lang:b.lang||'',ed:b.ed||'',gen:[...(b.gen||[])],isbn:b.isbn||'',desc:null};secOpen.det=false;loadDesc(b);sheet='edit';arm=null}
+  else if(a==='edit'){const b=byId(sheet);if(!b)return;draft={editId:b.id,title:b.title,author:b.author,pages:String(b.pages),cover:b.cover||'',sub:b.sub||'',pub:b.pub||'',pyear:b.pyear||'',lang:b.lang||'',ed:b.ed||'',gen:[...(b.gen||[])],isbn:b.isbn||'',desc:null};secOpen.det=false;loadDesc(b);if(b.cid&&about[b.cid]===undefined)loadAbout(b.cid);sheet='edit';arm=null}
   else if(a==='ecv')draft.cover='';
   else if(a==='ecancel')sheet=draft.editId;
   else if(a==='esave'){const b=byId(draft.editId);if(!b)return;const pg=Math.max(1,Math.round(+draft.pages)||b.pages);
@@ -1097,7 +1109,7 @@ function netsHTML(L){const h=NETS.map(n=>[n,linkHref(n.k,L&&L[n.k])]).filter(x=>
 const bioHTML=b=>b?`<p class="bio">${esc(b)}</p>`:'';
 // ---------- Foto de perfil (Storage: avatars/{uid}/foto.jpg) ----------
 let stgMod=null,photoBusy=false;
-const stg=async()=>{if(!stgMod){const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js");stgMod={m,s:m.getStorage(app)}}return stgMod};
+const stg=async()=>{if(!stgMod){const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js");stgMod={m,s:m.getStorage(app)};if(EMU)m.connectStorageEmulator(stgMod.s,'127.0.0.1',9199)}return stgMod};
 /** Recorta quadrada e reduz para 512 px em JPEG (também tira os dados de localização da câmera). */
 async function squareJpeg(blob){const bmp=await createImageBitmap(blob),s=Math.min(bmp.width,bmp.height),c=document.createElement('canvas');
   c.width=c.height=Math.min(512,s);c.getContext('2d').drawImage(bmp,(bmp.width-s)/2,(bmp.height-s)/2,s,s,0,0,c.width,c.height);if(bmp.close)bmp.close();
@@ -1235,7 +1247,7 @@ async function loadSocial(){if(!user)return;loadEdits();const u=user.uid;try{
 // Grade de amigos: só o primeiro nome embaixo da foto (o nome completo fica no aria-label e no title)
 const firstName=n=>String(n||'').trim().split(/\s+/)[0]||'?';
 const friendsSorted=()=>[...S.friends].sort((x,y)=>(x.name||'').localeCompare(y.name||'',LG,{sensitivity:'base'})||x.uid.localeCompare(y.uid));
-let pq;function searchPeople(q){clearTimeout(pq);q=q.trim();const box=$('#pres');if(q.length<2){social.res=undefined;if(box)box.innerHTML='';return}
+let pq;function searchPeople(q){clearTimeout(pq);social.q=q;q=q.trim();const box=$('#pres');if(q.length<2){social.res=undefined;if(box)box.innerHTML='';return}
   social.res=null;if(box)box.innerHTML=peopleHTML();
   pq=setTimeout(async()=>{try{const col=collection(db,'profiles');let docs;
     if(q.includes('@'))docs=(await getDocs(query(col,where('eh','==',await sha(q.toLowerCase())),limit(10)))).docs;
@@ -1253,7 +1265,7 @@ const reqBusy=new Set();
 async function sendReq(uid){const p=(social.res||[]).find(x=>x.uid===uid);if(!p||reqBusy.has(uid))return;
   if(social.inc.some(r=>r.from===uid))return acceptReq(uid);
   const r={from:user.uid,to:uid,fromName:me.name,fromPhoto:me.photo,toName:p.name,toPhoto:p.photo||'',at:Date.now()};
-  reqBusy.add(uid);try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out=upsertReq(social.out,r);social.res=undefined;render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
+  reqBusy.add(uid);try{await setDoc(doc(db,'requests',user.uid+'_'+uid),r);social.out=upsertReq(social.out,r);social.res=undefined;social.q='';render()}catch(e){fail(e)}finally{reqBusy.delete(uid)}}
 async function acceptReq(uid){const r=social.inc.find(x=>x.from===uid);if(!r||reqBusy.has(uid))return;reqBusy.add(uid);try{const w=writeBatch(db),at=Date.now();
   w.set(doc(db,'users',user.uid,'friends',uid),{name:r.fromName,photo:r.fromPhoto||'',at});
   w.set(doc(db,'users',uid,'friends',user.uid),{name:me.name,photo:me.photo,at,acc:1});
@@ -1330,8 +1342,8 @@ async function storyCover(u){if(!u)return null;
   const direct=imgLoad(u,true).then(i=>{if(!i)throw 0;return i});
   // sem CORS no bucket o getBlob não falha: o SDK insiste por até 2 min; depois de 3 s vai para a function
   try{return await Promise.race([Promise.any([fromCache,direct]),new Promise((_,no)=>setTimeout(no,3000))])}catch(e){}
-  try{const m=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");const r=await m.httpsCallable(m.getFunctions(app,'us-central1'),'storyCover',{timeout:20000})({url:u});
-    return await imgLoad(`data:${r.data.type};base64,${r.data.data}`)}catch(e){console.warn('[capa]',e);return null}}
+  try{const r=await callFn('storyCover',{url:u},20000);
+    return await imgLoad(`data:${r.type};base64,${r.data}`)}catch(e){console.warn('[capa]',e);return null}}
 async function storyURL(){const s=story;if(!s)return;const b=byId(s.bid),st=s.style;if(!b||s.urls[st])return;
   try{const d=ST.storyData({...b,cover:bigOf(b)},{name:me?me.name:'',lang:LG,tr});await Promise.all(ST.FONTS.map(f=>document.fonts.load(f)));
     s.imgP=s.imgP||storyCover(d.cover).then(i=>i||(d.cover!==b.cover&&String(b.cover||'').startsWith('data:')?imgLoad(b.cover):null));const img=await s.imgP;
@@ -1360,7 +1372,7 @@ function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}
   ${bioHTML(me&&me.bio)}${netsHTML(myLinks)}${me&&(me.bio||Object.keys(myLinks).length)?'':`<button class="lnk" style="margin:12px 0 0" data-a="pedit">${tr('Adicionar bio e redes')}</button>`}
   <div class="two"><button class="btn" data-a="myqr">${tr('Meu QR code')}</button><button class="btn" style="background:var(--soft);color:var(--ink)" data-a="share">${tr('Compartilhar convite')}</button></div>
   </div>
-  <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
+  <h3>${tr('Adicionar amigo')}</h3><div style="display:flex;gap:8px"><input data-a="ps" type="search" placeholder="${tr('Nome ou e-mail')}" value="${esc(social.q||'')}" autocomplete="off">${CAM?`<button style="flex:none;width:46px;display:grid;place-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px" data-a="scanqr" aria-label="${tr('Escanear QR code')}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></button>`:''}</div><div id="pres" style="margin-top:8px">${peopleHTML()}</div>
   ${editsHTML()}
   ${sec(tr('Pedidos enviados'),social.out.map(r=>`<div class="row"><button class="rl" data-a="popen" data-uid="${r.to}">${av(r.toPhoto,r.toName,40)}<div class="m"><div class="bt">${esc(r.toName)}</div><div class="ba">${tr('Pedido enviado')}</div></div></button><button class="sb" data-a="fcan" data-id="${r.from}_${r.to}">${tr('Cancelar pedido')}</button></div>`).join(''))}
   <h3>${tr('Amigos')}${S.friends.length?' · '+S.friends.length:''}</h3>${S.friends.length?`<div class="fgrid">${friendsSorted().map(f=>`<button data-a="fopen" data-uid="${f.uid}" aria-label="${esc(f.name)}" title="${esc(f.name)}">${av(f.photo,f.name,60)}<span>${esc(firstName(f.name))}</span></button>`).join('')}</div>`:`<p class="empty">${tr('Você ainda não tem amigos. Mande seu QR code ou o link de convite.')}</p>`}

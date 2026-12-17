@@ -10,6 +10,7 @@ Para quem vai mexer no código, inclusive agentes de IA.
 | [catalogo.md](catalogo.md) | Catálogo compartilhado: registros, cópias, ISBN, correções, capas e fontes externas |
 | [functions.md](functions.md) | Cloud Functions: push, sincronização do catálogo, capas e painel admin |
 | [desenvolvimento.md](desenvolvimento.md) | Comandos, fluxo de PR, versões, CI, preview e deploy, projeto Firebase do zero |
+| [testes.md](testes.md) | Testes de unidade, das regras e de ponta a ponta: como rodar e como escrever |
 | [ferramentas.md](ferramentas.md) | Seed do catálogo e manutenção |
 
 Ao mudar o comportamento do app, atualize o documento correspondente no mesmo PR.

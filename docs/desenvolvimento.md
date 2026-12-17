@@ -2,13 +2,14 @@
 
 ## Requisitos e comandos
 
-Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase ...`). Os testes das regras precisam de Java 21+ para os emuladores.
+Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase ...`). Os testes das regras e os de ponta a ponta precisam de Java 21+ para os emuladores (ver [testes.md](testes.md)).
 
 | Comando | O que faz |
 |---|---|
 | `npm install` | Instala as dependências de desenvolvimento |
 | `npm test` | Testes de unidade (`tests/`, `node --test`) |
 | `npm run test:rules` | Testes das regras do Firestore e do Storage nos emuladores (`rules-tests/`) |
+| `npm run test:e2e` | Testes de ponta a ponta com Playwright nos emuladores (`tests/e2e/`) |
 | `npm run serve` | Serve `public/` em `http://localhost:5000` |
 | `npm run seed -- <comando>` | Script do catálogo (ver [ferramentas.md](ferramentas.md)) |
 
@@ -16,7 +17,7 @@ Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase 
 
 1. Crie uma branch `dev_<assunto>` a partir da `main`.
 2. Abra um pull request para a `main`. Cada PR roda o workflow **Preview do PR**:
-   - primeiro os testes (`test / test`);
+   - primeiro os testes (`test / test` e `test / e2e`);
    - depois, se passarem, publica o site do PR num canal de preview próprio e comenta o link no PR.
 3. Depois do merge, publique pelo workflow **Deploy do site**.
 
@@ -37,7 +38,7 @@ O deploy cria a tag `release_X.Y.Z` no commit publicado.
 
 | Workflow | Quando roda | O que faz |
 |---|---|---|
-| `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | `npm test` e `npm run test:rules` |
+| `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | Job `test`: `npm test` e `npm run test:rules`. Job `e2e`: `npm run test:e2e` (relatório como artefato se falhar) |
 | `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica o canal `pr-<n>` (vence em 7 dias), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork só rodam os testes |
 | `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras (`rules = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
 
@@ -65,6 +66,7 @@ Os workflows entram no Google Cloud sem chave guardada, por Workload Identity Fe
 - **Traduções:** texto novo na tela passa por `tr()` e ganha a versão em inglês e em espanhol em `public/js/i18n.js`.
 - **Regras:** mudou `firestore.rules`? Inclua teste em `rules-tests/` e publique com `rules = true`.
 - **Functions:** mudou uma Function? Publique listando o nome dela.
+- **Testes:** funcionalidade nova ou alterada ganha teste de ponta a ponta (ver [testes.md](testes.md)).
 
 ## Configurar um projeto Firebase do zero
 
