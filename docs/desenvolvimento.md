@@ -24,7 +24,7 @@ Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase 
    - depois, se passarem, publica o site do PR num canal de preview próprio e comenta o link no PR.
 3. Depois do merge, publique pelo workflow **Deploy do site**.
 
-> ⚠️ O preview usa o Firestore, o Storage, o Auth e as Functions **de produção**. Só o HTML, o CSS e o JS são do PR. O que for salvo no preview vale de verdade. Regras e Functions alteradas no PR não entram no preview. Para ver uma mudança de banco ou de Functions antes do merge, use o [sandbox](testes.md#sandbox) (no computador ou pelo workflow **Ensaio no sandbox**).
+> 🧪 O preview publica no **projeto de staging** (`xilo-library-staging`), com banco, Storage, login e Functions separados da produção. Além do site, entram as regras e os índices do PR e, se o PR mexer nelas, as Functions. O staging é um só: regras e Functions ficam como o último PR publicado os deixou (o workflow **Staging** volta tudo ao estado da `main`). As contas da produção não existem no staging. Para ensaiar uma operação no banco com um antes e depois, use o [sandbox](testes.md#sandbox) (no computador ou pelo workflow **Ensaio no sandbox**).
 
 ## Versões
 
@@ -42,7 +42,8 @@ O deploy cria a tag `release_X.Y.Z` no commit publicado. Não publique pelo term
 | Workflow | Quando roda | O que faz |
 |---|---|---|
 | `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | Job `test`: `npm test` e `npm run test:rules`. Job `e2e`: `npm run test:e2e` (relatório como artefato se falhar) |
-| `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica o canal `pr-<n>` (vence em 7 dias), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork e do Dependabot só rodam os testes |
+| `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica no staging o canal `pr-<n>` (vence em 12 horas), as regras, os índices e as Functions (se o PR mexer nelas), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork e do Dependabot só rodam os testes |
+| `staging.yml` (**Staging**) | À mão, só na `main` | Publica a `main` inteira no staging: site em `xilo-library-staging.web.app`, regras, índices e todas as Functions |
 | `sandbox.yml` (**Ensaio no sandbox**) | À mão, na branch escolhida | Sobe os emuladores com o banco de exemplo, roda as Functions HTTP pedidas (`chamadas = cacheCovers syncAllCopies?force=1`) e mostra no resumo o que mudou no Firestore e no Storage. Não toca a produção |
 | `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras do Firestore e do Storage (`rules = true`), os índices (`indexes = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
 
@@ -64,8 +65,20 @@ Os workflows entram no Google Cloud sem chave guardada, por Workload Identity Fe
 
 | Provedor (pool `github`) | Aceita |
 |---|---|
-| `xilo-library` | `tulioarauj/xilo-library`, só na `main` (deploy) |
+| `xilo-library` | `tulioarauj/xilo-library`, só na `main` (deploy e staging) |
 | `xilo-library-pr` | `tulioarauj/xilo-library`, só eventos `pull_request` (preview) |
+
+O pool fica no projeto de produção. No staging, a `github-deploy` tem os papéis **Administrador do Firebase** (`roles/firebase.admin`) e **Usuário da conta de serviço** (`roles/iam.serviceAccountUser`, para publicar Functions).
+
+### Staging
+
+| | Produção | Staging |
+|---|---|---|
+| Projeto | `xilo-library` | `xilo-library-staging` (alias `staging` no `.firebaserc`) |
+| Site | `xilo-library.web.app` | `xilo-library-staging.web.app` e os previews `xilo-library-staging--pr-<n>-….web.app` |
+| Quem publica | **Deploy do site** | **Preview do PR** e **Staging** |
+
+O app escolhe o projeto pelo endereço (`STAGING` e `stagingConfig` em `public/js/app.js`) e mostra o selo **STAGING** no canto da tela. Push não funciona no staging (a chave `VAPID` é da produção).
 
 ## Cuidados
 
