@@ -59,6 +59,33 @@ No próprio computador (`localhost` ou `127.0.0.1`) e com `localStorage.xiloEmu 
 - **Link da foto de perfil:** o emulador do Storage devolve link `http`, e as regras só aceitam `https`. O teste confere que a foto chega ao Storage; o link gravado no perfil fica coberto pelos testes de regras.
 - **Câmera** (código de barras e QR code) não é testada.
 
+## Sandbox
+
+Para ensaiar uma migração ou correção em massa (`cacheCovers`, `syncAllCopies`...) antes de rodar em produção. Usa os mesmos emuladores (projeto `demo-xilo`): projetos `demo-` só existem nos emuladores, então nada alcança a produção, mesmo com uma chave de conta de serviço no computador. Precisa de Java 25+ e de `npm ci --prefix functions`.
+
+**No computador, para navegar no app:**
+
+```sh
+npm run sandbox          # emuladores + site em http://127.0.0.1:5055, já ligado a eles
+npm run sandbox:reset    # apaga o banco guardado; a próxima rodada volta ao exemplo
+```
+
+Na primeira rodada grava o banco de exemplo (`tools/sandbox-seed.mjs`). Ao sair com Ctrl+C, o banco é guardado em `.sandbox/dados` (fora do Git) e volta na rodada seguinte. Contas: `ana@sandbox.xilo` (admin), `bruno@sandbox.xilo` e `carla@sandbox.xilo`, senha `sandbox123`. As Functions HTTP respondem em `http://127.0.0.1:5001/demo-xilo/us-central1/<nome>`, sem login.
+
+**Ensaio (antes e depois):**
+
+```sh
+npm run sandbox:ensaio -- cacheCovers "syncAllCopies?force=1"   # emuladores novos, banco de exemplo
+node tools/sandbox-run.mjs cacheCovers                           # contra o sandbox já aberto
+node tools/sandbox-run.mjs --ver catalog                         # só lista uma coleção
+```
+
+Espera os gatilhos do banco pararem, chama as funções na ordem, espera de novo e imprime a resposta de cada uma e cada documento e arquivo do Storage que mudou (campo, antes e depois). Grava também `.sandbox/relatorio.md`, `antes.json` e `depois.json`. O mesmo roda no GitHub pelo workflow **Ensaio no sandbox** (Actions › Run workflow, escolhendo a branch), com o relatório no resumo da execução e os arquivos como artefato.
+
+**Banco de exemplo:** 3 pessoas (amizades, um pedido pendente, um empréstimo, sessões, uma lista) e 10 registros no catálogo, um para cada situação que as migrações encontram: capa do Open Library, do Google Livros (`http`, `zoom=1`), de um site fora da lista, capa pequena no banco com a grande em `bigSrc`, sem capa, registro corrigido (v2) e uma cópia que se afastou do registro sem mudar a versão. Há também um livro fora do catálogo. Caso novo que uma migração precise cobrir entra ali.
+
+**Limites:** os dados não são os reais (para isso, o projeto de staging); login com Google e push não funcionam nos emuladores.
+
 ## Ao mudar o app
 
 Funcionalidade nova ou alterada ganha teste no arquivo da área (ou num novo `tests/e2e/<área>.spec.js`), e a tabela acima é atualizada. Correção de bug ganha um teste que falhava antes dela.

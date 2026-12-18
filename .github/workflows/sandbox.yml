@@ -1,0 +1,53 @@
+name: Ensaio no sandbox
+
+# Roda à mão (Actions › Ensaio no sandbox › Run workflow, também pelo app do GitHub no celular).
+# Em "Use workflow from", escolha a branch com o código a ensaiar (por exemplo a do PR).
+# Sobe os emuladores (projeto demo-xilo) com o banco de exemplo (tools/sandbox-seed.mjs), chama as Functions HTTP
+# pedidas, na ordem, e mostra no resumo da execução a resposta de cada uma e o que mudou no Firestore e no Storage.
+# Nada a ver com a produção: sem login no Google, sem segredos, e projetos "demo-" só existem nos emuladores.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chamadas:
+        description: 'Functions HTTP a rodar, separadas por espaço (ex.: cacheCovers syncAllCopies?force=1)'
+        required: true
+        default: 'cacheCovers'
+
+permissions:
+  contents: read
+
+jobs:
+  ensaio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - name: Ensaio
+        env:
+          CHAMADAS: ${{ inputs.chamadas }}
+        run: |
+          # O próprio script recusa nomes fora de [A-Za-z0-9] e parâmetros fora de [A-Za-z0-9=&_.-]
+          read -ra ops <<< "$CHAMADAS"
+          node tools/sandbox.mjs ensaio "${ops[@]}"
+      - name: Relatório e banco final
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox
+          path: .sandbox/
+          retention-days: 7
+          if-no-files-found: ignore
