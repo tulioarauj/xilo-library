@@ -7,6 +7,7 @@ const HOSTS = [
   /^books\.google\.com$/, /^books\.googleusercontent\.com$/, /^[a-z0-9-]+\.googleusercontent\.com$/,
   /^covers\.openlibrary\.org$/, /^archive\.org$/, /^[a-z0-9-]+\.us\.archive\.org$/,
   /^upload\.wikimedia\.org$/, /^firebasestorage\.googleapis\.com$/, /^m\.media-amazon\.com$/,
+  /^static\.skeelo\.com$/, /^encrypted-tbn[0-9]\.gstatic\.com$/,
 ];
 export const MAX_BYTES = 3 * 1024 * 1024;
 
