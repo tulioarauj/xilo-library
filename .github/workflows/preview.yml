@@ -3,7 +3,7 @@ name: Preview do PR
 # A cada PR aberto (e a cada push nele), roda os testes (test.yml) e, só se passarem, publica o PR no projeto de STAGING
 # (xilo-library-staging): o site num canal de preview próprio (tipo https://xilo-library-staging--pr-12-xxxx.web.app),
 # as regras e os índices do Firestore e do Storage e, se o PR mexer nelas, as Cloud Functions. Depois comenta o link no PR.
-# O canal vence 7 dias depois do último push e é apagado quando o PR é fechado ou mergeado.
+# O canal vence 1 dia depois do último push e é apagado quando o PR é fechado ou mergeado.
 # Produção não muda: nada aqui toca o projeto xilo-library. O site no endereço do staging reconhece o domínio e usa o
 # banco de staging (stagingConfig em public/js/app.js).
 #
@@ -73,7 +73,7 @@ jobs:
         if: github.event.action != 'closed'
         id: deploy
         run: |
-          npx firebase hosting:channel:deploy "$CHANNEL" --expires 7d --project "$PROJECT" --non-interactive --json > out.json
+          npx firebase hosting:channel:deploy "$CHANNEL" --expires 1d --project "$PROJECT" --non-interactive --json > out.json
           cat out.json
           url=$(node -p "Object.values(require('./out.json').result)[0].url")
           echo "url=$url" >> "$GITHUB_OUTPUT"
@@ -142,7 +142,7 @@ jobs:
               `### Preview do PR`,
               `${process.env.URL}`,
               ``,
-              `Commit \`${sha}\`. O link vale por 7 dias desde o último push e some quando o PR for fechado.`,
+              `Commit \`${sha}\`. O link vale por 1 dia desde o último push (um push novo renova) e some quando o PR for fechado.`,
               ``,
               `> 🧪 O preview usa o projeto de **staging** (banco, Storage, login e Functions separados da produção). As contas da produção não existem lá: crie uma.`,
               ``,
