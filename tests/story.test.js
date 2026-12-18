@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bigCover, coverKey, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
+import { bigCover, coverKey, isbnCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
 import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES } from '../functions/cover.js';
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
@@ -102,4 +102,13 @@ test('app e servidor chegam ao mesmo caminho da cópia e à mesma capa grande', 
     assert.equal(await coverKey(bigCover(u)), coverPath(bigCoverFn(u)));
   }
   assert.match(await coverKey('x'), /^covers\/[0-9a-f]{40}$/);
+});
+
+test('isbnCover: capa grande da Open Library pelo ISBN-13, e o servidor aceita buscar', () => {
+  const u = isbnCover('9786586047073');
+  assert.equal(u, 'https://covers.openlibrary.org/b/isbn/9786586047073-L.jpg?default=false');
+  assert.ok(coverUrlOk(u));
+  assert.equal(isbnCover(''), '');
+  assert.equal(isbnCover(undefined), '');
+  assert.equal(isbnCover('123'), '');
 });

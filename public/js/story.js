@@ -50,6 +50,9 @@ export const bigCover = u => {
   return s.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
 };
 
+/** Capa grande pelo ISBN na Open Library (404 quando não há: default=false). Para livros cuja capa só existe como imagem pequena. */
+export const isbnCover = isbn => /^97[89]\d{10}$/.test(String(isbn || '')) ? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false` : '';
+
 /** Caminho da cópia da capa no Storage (o servidor usa o mesmo: functions/cover.js). */
 export async function coverKey(u) {
   const h = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(String(u)));
