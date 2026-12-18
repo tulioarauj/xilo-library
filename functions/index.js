@@ -9,8 +9,9 @@ import { logger } from 'firebase-functions';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
-import { bigCover, coverPath, coverUrlOk, fetchCover, storyUrl } from './cover.js';
-import { thumbOf } from './thumb.js';
+import { bigCover, coverPath, coverUrlOk, fetchCover, isbnCovers, storyUrl } from './cover.js';
+import { thumbOf, widthOf } from './thumb.js';
+import { isbn13to10 } from './shared/isbn.js';
 import { acceptedPush, editPush, importPush, loanPush, requestPush } from './notify.js';
 import { booksByUser, catalogGaps, peopleList, peopleStats, recItem } from './admin.js';
 import { getAuth } from 'firebase-admin/auth';
@@ -121,9 +122,25 @@ async function ownCover(ref, data) {
     });
   }
   const url = storyUrl(data);
-  if (!coverUrlOk(url)) return '';
-  await cachedCover(url, { skipRead: true });
-  return 'copy';
+  if (coverUrlOk(url)) { await cachedCover(url, { skipRead: true }); return 'copy'; }
+  // Só a cópia pequena, sem o link original (livros antigos): procura a capa grande pelo ISBN e guarda a nossa cópia
+  if (!cover.startsWith('data:')) return '';
+  for (const u of isbnCovers(data.isbn, isbn13to10(data.isbn || ''))) {
+    let c;
+    try { c = await fetchCover(u); } catch { continue; }
+    const buf = Buffer.from(c.data, 'base64');
+    if (await widthOf(buf) <= 240) continue;
+    await getStorage().bucket().file(coverPath(u)).save(buf, { contentType: c.type, resumable: false, metadata: { cacheControl: 'public, max-age=31536000' } });
+    return getFirestore().runTransaction(async t => {
+      const g = await t.get(ref);
+      if (!g.exists || g.get('cover') !== cover) return '';
+      const v = (g.get('v') || 1) + 1, ch = { bigSrc: u, bigFp: cover.slice(-32) };
+      t.update(ref, { ...ch, v });
+      t.set(ref.collection('history').doc(), { kind: 'complement', changes: ch, old: { bigSrc: g.get('bigSrc') ?? '', bigFp: g.get('bigFp') ?? '' }, v, by: 'xilo', byName: 'Xilo', from: '', at: Date.now() });
+      return 'big';
+    });
+  }
+  return '';
 }
 
 // Livro novo, capa trocada ou link da capa grande (bigSrc) novo no catálogo: cópia nossa da capa (ownCover)
@@ -138,19 +155,19 @@ export const onCatalogCover = onDocumentWritten('catalog/{id}', async e => {
 // Capas do catálogo para o que é nosso (ownCover): link vira cópia pequena no banco e a grande vai para o Storage.
 // Privada (só quem tem acesso ao projeto chama, com token do gcloud). Pode ser chamada de novo: pula o que já está copiado.
 export const cacheCovers = onRequest({ invoker: 'private', timeoutSeconds: 540, memory: '1GiB' }, async (req, res) => {
-  const snap = await getFirestore().collection('catalog').select('cover', 'bigSrc', 'bigFp').get();
-  const docs = snap.docs.filter(d => /^https?:/.test(d.get('cover') || '') || coverUrlOk(storyUrl(d.data())));
-  let thumbs = 0, copies = 0, failed = 0, i = 0;
+  const snap = await getFirestore().collection('catalog').select('cover', 'bigSrc', 'bigFp', 'isbn').get();
+  const docs = snap.docs.filter(d => /^https?:/.test(d.get('cover') || '') || coverUrlOk(storyUrl(d.data())) || (String(d.get('cover') || '').startsWith('data:') && isbnCovers(d.get('isbn')).length));
+  let thumbs = 0, copies = 0, bigs = 0, failed = 0, i = 0;
   const started = Date.now();
   async function worker() {
     while (i < docs.length && Date.now() - started < 500000) {
       const d = docs[i++];
-      try { const r = await ownCover(d.ref, d.data()); if (r === 'thumb') thumbs++; else if (r === 'copy') copies++; else failed++; }
+      try { const r = await ownCover(d.ref, d.data()); if (r === 'thumb') thumbs++; else if (r === 'copy') copies++; else if (r === 'big') bigs++; else failed++; }
       catch { failed++; }
     }
   }
   await Promise.all(Array.from({ length: 8 }, worker));
-  const out = { total: docs.length, thumbs, copies, failed, left: docs.length - thumbs - copies - failed };
+  const out = { total: docs.length, thumbs, copies, bigs, failed, left: docs.length - thumbs - copies - bigs - failed };
   logger.info('capas copiadas', out);
   res.json(out);
 });

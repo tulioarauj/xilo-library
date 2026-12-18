@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bigCover, coverKey, isbnCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
-import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl } from '../functions/cover.js';
+import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers } from '../functions/cover.js';
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const len = s => s.length; // "largura" = número de letras
@@ -123,4 +123,13 @@ test('storyUrl: o servidor copia o link grande (bigSrc) quando a capa é a cópi
   assert.equal(storyUrl({ cover: small }), small);
   assert.equal(coverUrlOk(storyUrl({ cover: small })), false);
   assert.equal(storyUrl(undefined), '');
+});
+
+test('isbnCovers: Open Library e Amazon pelo ISBN, hosts que o servidor aceita', () => {
+  const L = isbnCovers('9788535911664', '8535911669');
+  assert.deepEqual(L, ['https://covers.openlibrary.org/b/isbn/9788535911664-L.jpg?default=false', 'https://m.media-amazon.com/images/P/8535911669.01.LZZZZZZZ.jpg']);
+  assert.ok(L.every(coverUrlOk));
+  assert.deepEqual(isbnCovers('9798535911664', ''), ['https://covers.openlibrary.org/b/isbn/9798535911664-L.jpg?default=false']);
+  assert.deepEqual(isbnCovers(''), []);
+  assert.deepEqual(isbnCovers(undefined), []);
 });
