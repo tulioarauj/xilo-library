@@ -133,3 +133,10 @@ test('isbnCovers: Open Library e Amazon pelo ISBN, hosts que o servidor aceita',
   assert.deepEqual(isbnCovers(''), []);
   assert.deepEqual(isbnCovers(undefined), []);
 });
+
+test('coverUrlOk: Skeelo e miniaturas do Google (gstatic) entram na lista; outros gstatic não', () => {
+  assert.ok(coverUrlOk('https://static.skeelo.com/capas/livro.jpg'));
+  assert.ok(coverUrlOk('https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9Gc'));
+  assert.equal(coverUrlOk('https://www.gstatic.com/x.jpg'), false);
+  assert.equal(coverUrlOk('https://evil.skeelo.com.example.com/x.jpg'), false);
+});
