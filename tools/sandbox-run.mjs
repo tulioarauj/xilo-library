@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { getStorage } from 'firebase-admin/storage';
 import { getApps } from 'firebase-admin/app';
 import { sandboxApp, seedSandbox, PROJECT } from './sandbox-seed.mjs';
+import { bigCover as bigUrl } from '../functions/cover.js';
 
 const { db } = sandboxApp();
 const FN_HOST = process.env.FUNCTIONS_EMULATOR_HOST || '127.0.0.1:5001';
@@ -99,6 +100,17 @@ function report(ops, results, before, after) {
   }
   L.push('', `### Storage: ${s.length} arquivo(s) mudaram`, '');
   if (s.length) { L.push('| Arquivo | Mudança | Depois |', '|---|---|---|'); for (const r of s) L.push(`| \`${r.p}\` | ${r.kind} | ${after.storage[r.p] || '—'} |`); }
+  // Estado final das capas do catálogo (os gatilhos do banco de exemplo já rodam antes do "antes", então o diff não mostra tudo)
+  const cats = Object.entries(after.db).filter(([p]) => /^catalog\/[^/]+$/.test(p));
+  if (cats.length) {
+    const kind = c => !c ? 'sem capa' : c.startsWith('(data:') ? 'cópia no banco ' + c.slice(7, -1) : 'link ' + c.slice(0, 70);
+    L.push('', '### Capas do catálogo (depois)', '', '| Registro | Capa | bigSrc | Cópia grande no Storage |', '|---|---|---|---|');
+    for (const [p, c] of cats) {
+      const src = c.bigSrc || (String(c.cover || '').startsWith('http') ? c.cover : '');
+      const key = src ? 'covers/' + createHash('sha1').update(bigUrl(src)).digest('hex') : '';
+      L.push(`| ${String(c.title || p).replace(/\|/g, '/')} | ${kind(c.cover || '')} | ${c.bigSrc ? cell(c.bigSrc) : '—'} | ${key && after.storage[key] ? 'sim' : 'não'} |`);
+    }
+  }
   L.push('', `Total depois: ${Object.keys(after.db).length} documentos, ${Object.keys(after.storage).length} arquivos.`, '');
   return L.join('\n');
 }
