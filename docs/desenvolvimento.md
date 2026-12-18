@@ -13,6 +13,8 @@ Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase 
 | `npm run serve` | Serve `public/` em `http://localhost:5000` |
 | `npm run sync:shared` | Copia para `functions/shared/` os módulos de `public/js/books` que as Functions usam (ver [functions.md](functions.md)) |
 | `npm run seed -- <comando>` | Script do catálogo (ver [ferramentas.md](ferramentas.md)) |
+| `npm run sandbox` | O app inteiro nos emuladores, com um banco de exemplo guardado entre rodadas (ver [testes.md](testes.md#sandbox)) |
+| `npm run sandbox:ensaio -- <função>` | Roda Functions HTTP num banco de exemplo e mostra o que mudou (ver [testes.md](testes.md#sandbox)) |
 
 ## Fluxo de trabalho
 
@@ -22,7 +24,7 @@ Node.js 20 ou mais recente. O Firebase CLI vem nas dependências (`npx firebase 
    - depois, se passarem, publica o site do PR num canal de preview próprio e comenta o link no PR.
 3. Depois do merge, publique pelo workflow **Deploy do site**.
 
-> ⚠️ O preview usa o Firestore, o Storage, o Auth e as Functions **de produção**. Só o HTML, o CSS e o JS são do PR. O que for salvo no preview vale de verdade. Regras e Functions alteradas no PR não entram no preview.
+> ⚠️ O preview usa o Firestore, o Storage, o Auth e as Functions **de produção**. Só o HTML, o CSS e o JS são do PR. O que for salvo no preview vale de verdade. Regras e Functions alteradas no PR não entram no preview. Para ver uma mudança de banco ou de Functions antes do merge, use o [sandbox](testes.md#sandbox) (no computador ou pelo workflow **Ensaio no sandbox**).
 
 ## Versões
 
@@ -41,6 +43,7 @@ O deploy cria a tag `release_X.Y.Z` no commit publicado. Não publique pelo term
 |---|---|---|
 | `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | Job `test`: `npm test` e `npm run test:rules`. Job `e2e`: `npm run test:e2e` (relatório como artefato se falhar) |
 | `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica o canal `pr-<n>` (vence em 7 dias), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork e do Dependabot só rodam os testes |
+| `sandbox.yml` (**Ensaio no sandbox**) | À mão, na branch escolhida | Sobe os emuladores com o banco de exemplo, roda as Functions HTTP pedidas (`chamadas = cacheCovers syncAllCopies?force=1`) e mostra no resumo o que mudou no Firestore e no Storage. Não toca a produção |
 | `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras do Firestore e do Storage (`rules = true`), os índices (`indexes = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
 
 **Dependabot** (`.github/dependabot.yml`): toda segunda abre um PR com as atualizações de pacotes npm (raiz e `functions/`, versões menores e correções juntas; as grandes vêm em PRs separados) e outro com as GitHub Actions. Correções de segurança chegam fora da agenda. Os testes rodam no PR; se passarem, é só dar merge. Atualização só de dependências não muda a versão do app. Se o PR mexer em `functions/`, faça o deploy das Functions depois do merge. O Firebase do site vem da CDN e não entra aqui.
@@ -52,6 +55,7 @@ gh workflow run deploy.yml --ref main                                        # s
 gh workflow run deploy.yml --ref main -f rules=true                          # site + regras (Firestore e Storage)
 gh workflow run deploy.yml --ref main -f indexes=true                        # site + índices do Firestore
 gh workflow run deploy.yml --ref main -f functions=onCatalogUpdate,syncAllCopies
+gh workflow run sandbox.yml --ref dev_minha_branch -f chamadas="cacheCovers syncAllCopies?force=1"
 ```
 
 ### Login do GitHub no Google Cloud
