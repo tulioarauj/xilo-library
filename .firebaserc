@@ -1,6 +1,7 @@
 {
   "projects": {
-    "xilo": "xilo-library"
+    "xilo": "xilo-library",
+    "staging": "xilo-library-staging"
   },
   "targets": {},
   "etags": {}

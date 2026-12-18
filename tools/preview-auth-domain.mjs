@@ -1,9 +1,9 @@
 // Usado pelo workflow "Preview do PR": põe (ou tira, quando o PR fecha) o domínio do canal de preview
 // na lista de domínios autorizados do Firebase Auth, para o login do Google funcionar no preview.
-// Entrada (env): TOKEN (access token do Google), ACTION (evento do PR), URL (do deploy; vazio no "closed"), CHANNEL.
+// Entrada (env): TOKEN (access token do Google), ACTION (evento do PR), URL (do deploy; vazio no "closed"), CHANNEL, PROJECT.
 const { TOKEN, ACTION, CHANNEL } = process.env;
 let url = process.env.URL;
-const PROJECT = 'xilo-library';
+const PROJECT = process.env.PROJECT || 'xilo-library-staging';
 const headers = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 
 async function api(method, u, body) {

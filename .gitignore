@@ -36,3 +36,6 @@ tools/out/
 # Testes de ponta a ponta (Playwright): resultados e relatório
 test-results/
 playwright-report/
+
+# Sandbox (npm run sandbox): banco guardado entre rodadas e relatório do ensaio
+.sandbox/

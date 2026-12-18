@@ -278,3 +278,5 @@ label.tc{display:block;text-align:center}
 .qadd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .qadd button{height:42px;border:0;border-radius:999px;background:color-mix(in srgb,var(--g) 14%,transparent);color:var(--g);font-weight:700}
 .pgs{margin:-2px 0 10px}
+/* Staging (js/app.js, STAGING): selo fixo para não confundir com a produção */
+.stg body::after{content:'STAGING';position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:6px;z-index:30;background:#b4441c;color:#fff;font:700 10px/1 system-ui,sans-serif;letter-spacing:.08em;padding:4px 7px;border-radius:999px;pointer-events:none;opacity:.9}

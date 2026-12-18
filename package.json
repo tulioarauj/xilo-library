@@ -14,6 +14,9 @@
     "sync:shared": "node tools/sync-shared.mjs",
     "seed": "node tools/seed.mjs",
     "test:rules": "firebase emulators:exec --only firestore,storage --project demo-xilo \"node --test rules-tests/firestore.spec.js rules-tests/storage.spec.js\"",
+    "sandbox": "node tools/sandbox.mjs",
+    "sandbox:reset": "node tools/sandbox.mjs reset",
+    "sandbox:ensaio": "node tools/sandbox.mjs ensaio",
     "test:e2e": "firebase emulators:exec --only auth,firestore,functions,storage --project demo-xilo \"playwright test\""
   },
   "devDependencies": {

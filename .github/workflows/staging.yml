@@ -1,0 +1,48 @@
+name: Staging
+
+# Roda à mão (Actions › Staging › Run workflow), só na main.
+# Publica a main inteira no projeto de STAGING (xilo-library-staging): o site em https://xilo-library-staging.web.app,
+# as regras e os índices do Firestore e do Storage e todas as Cloud Functions.
+# Serve para a primeira configuração do staging e para voltar o staging ao estado da main depois de um PR que
+# publicou regras ou Functions lá (o preview dos PRs usa o mesmo staging). Nada aqui toca a produção.
+#
+# Login no Google: o provedor "xilo-library" do pool "github" (o mesmo do "Deploy do site", só na main) age como a
+# conta de serviço github-deploy, que tem o papel "Administrador do Firebase" (roles/firebase.admin) no staging.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+env:
+  PROJECT: xilo-library-staging
+
+jobs:
+  staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - uses: google-github-actions/auth@v3
+        with:
+          # 532855880072 = número do projeto xilo-library (onde fica o pool "github")
+          workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library
+          service_account: github-deploy@xilo-library.iam.gserviceaccount.com
+      - run: npx firebase deploy --only hosting,firestore:rules,firestore:indexes,storage --project "$PROJECT" --non-interactive
+      - run: npx firebase deploy --only functions --project "$PROJECT" --non-interactive --force
