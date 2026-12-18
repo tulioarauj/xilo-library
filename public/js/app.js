@@ -27,12 +27,16 @@ import{parseGoodreads,planImport,countStatus,toBook,importIds}from"./books/goodr
 import{adminSheet,importLog,recChanges}from"./admin.js";
 // 1) COLE AQUI a configuração do seu app web (Firebase Console > Configurações do projeto)
 const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomain:"xilo-library.firebaseapp.com",projectId:"xilo-library",storageBucket:"xilo-library.firebasestorage.app",messagingSenderId:"532855880072",appId:"1:532855880072:web:3cce14ae5970884dcce23d"};
+// Staging (xilo-library-staging.web.app e os previews dos PRs): outro projeto Firebase, com banco, Storage, login e Functions separados da produção
+const stagingConfig={apiKey:"AIzaSyBhGNSCIHmGzcWZEhf9IE-7QrHhUPyk5Wo",authDomain:"xilo-library-staging.firebaseapp.com",projectId:"xilo-library-staging",storageBucket:"xilo-library-staging.firebasestorage.app",messagingSenderId:"831863938909",appId:"1:831863938909:web:270bba9f721b2d768b12b4"};
+const STAGING=/^xilo-library-staging(--[a-z0-9-]+)?\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+if(STAGING)document.documentElement.classList.add('stg');
 // 2) Chave da Google Books API (opcional). Sem ela a busca no Google funciona com cota baixa.
 //    Google Cloud > APIs e serviços > ativar "Books API" > Credenciais > chave restrita ao site e à Books API.
 const GBOOKS_KEY='AIzaSyBjE7RlZUohN2IrvmkdSMDdM0qAQ21vjPI';
 // Testes de ponta a ponta (tests/e2e): só no próprio computador (localhost) e com xiloEmu=1 no aparelho, o app usa os emuladores do Firebase
 const EMU=['localhost','127.0.0.1'].includes(location.hostname)&&localStorage.getItem('xiloEmu')==='1';
-const app=initializeApp(EMU?{...firebaseConfig,projectId:'demo-xilo',storageBucket:'demo-xilo.appspot.com'}:firebaseConfig),auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){console.warn(e);return getFirestore(app)}})();
+const app=initializeApp(EMU?{...firebaseConfig,projectId:'demo-xilo',storageBucket:'demo-xilo.appspot.com'}:STAGING?stagingConfig:firebaseConfig),auth=getAuth(app),db=(()=>{try{return initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){console.warn(e);return getFirestore(app)}})();
 if(EMU){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8080)}
 const K='leitura.v1',$=s=>document.querySelector(s),NOW=new Date(),CY=NOW.getFullYear();
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

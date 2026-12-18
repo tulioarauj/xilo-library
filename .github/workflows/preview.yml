@@ -1,13 +1,14 @@
 name: Preview do PR
 
-# A cada PR aberto (e a cada push nele), roda os testes (test.yml) e, só se passarem, publica o site do PR num canal de preview do Firebase Hosting
-# (endereço próprio, tipo https://xilo-library--pr-12-xxxx.web.app) e comenta o link no PR.
+# A cada PR aberto (e a cada push nele), roda os testes (test.yml) e, só se passarem, publica o PR no projeto de STAGING
+# (xilo-library-staging): o site num canal de preview próprio (tipo https://xilo-library-staging--pr-12-xxxx.web.app),
+# as regras e os índices do Firestore e do Storage e, se o PR mexer nelas, as Cloud Functions. Depois comenta o link no PR.
 # O canal vence 7 dias depois do último push e é apagado quando o PR é fechado ou mergeado.
-# Produção não muda: o site principal só sai pelo workflow "Deploy do site".
+# Produção não muda: nada aqui toca o projeto xilo-library. O site no endereço do staging reconhece o domínio e usa o
+# banco de staging (stagingConfig em public/js/app.js).
 #
-# ATENÇÃO: o preview usa o MESMO Firestore, Storage, Auth e Cloud Functions de produção.
-# Só o HTML/JS/CSS é do PR. O que se fizer logado no preview (salvar livro, mexer no painel
-# de administração etc.) mexe nos dados reais.
+# O staging é um só: regras, índices e Functions ficam como o último PR publicado os deixou.
+# Para voltar tudo ao estado da main, rode o workflow "Staging" (staging.yml).
 #
 # Login no Google: o provedor "xilo-library-pr" do pool "github" aceita só PRs deste repositório
 # e age como a conta de serviço github-deploy (veja o PR que criou este arquivo para os comandos gcloud).
@@ -25,7 +26,7 @@ concurrency:
 
 env:
   CHANNEL: pr-${{ github.event.pull_request.number }}
-  PROJECT: xilo-library
+  PROJECT: xilo-library-staging
 
 jobs:
   # Primeiro os testes (também em PRs de fork). Ao fechar o PR não há o que testar.
@@ -48,13 +49,18 @@ jobs:
       id-token: write
       pull-requests: write
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
       - run: npm ci
       - uses: google-github-actions/auth@v3
         id: gauth
@@ -71,6 +77,35 @@ jobs:
           cat out.json
           url=$(node -p "Object.values(require('./out.json').result)[0].url")
           echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # Regras, índices e Functions vão para o staging, nunca para a produção. Um PR por vez mexe nisso (o staging é um só).
+      # Falha aqui não derruba o preview: o comentário diz o que não foi publicado.
+      - name: Regras e índices no staging
+        if: github.event.action != 'closed'
+        id: rules
+        continue-on-error: true
+        run: npx firebase deploy --only firestore:rules,firestore:indexes,storage --project "$PROJECT" --non-interactive
+
+      - name: O PR mexe nas Functions?
+        if: github.event.action != 'closed'
+        id: fns
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # functions/ e os módulos de public/js/books copiados para functions/shared (tools/sync-shared.mjs)
+          if git diff --name-only "$BASE" HEAD | grep -qE '^(functions/|public/js/books/(isbn|text|duplicates|catalogSync)\.js$|tools/sync-shared\.mjs$)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Functions no staging
+        if: github.event.action != 'closed' && steps.fns.outputs.changed == 'true'
+        id: functions
+        continue-on-error: true
+        run: |
+          npm ci --prefix functions
+          npx firebase deploy --only functions --project "$PROJECT" --non-interactive --force
 
       # O login do Google só funciona em domínios autorizados no Firebase Auth.
       # Cada canal tem um domínio próprio; este passo o adiciona (e o "closed" o remove).
@@ -95,6 +130,9 @@ jobs:
         env:
           URL: ${{ steps.deploy.outputs.url }}
           LOGIN_OK: ${{ steps.authdomain.outcome == 'success' }}
+          RULES: ${{ steps.rules.outcome }}
+          FNS_CHANGED: ${{ steps.fns.outputs.changed }}
+          FNS: ${{ steps.functions.outcome }}
         with:
           script: |
             const marca = '<!-- preview-xilo -->';
@@ -106,7 +144,10 @@ jobs:
               ``,
               `Commit \`${sha}\`. O link vale por 7 dias desde o último push e some quando o PR for fechado.`,
               ``,
-              `> ⚠️ O preview usa o **Firestore, Storage, Auth e Functions de produção**. O que for salvo nele vale de verdade.`,
+              `> 🧪 O preview usa o projeto de **staging** (banco, Storage, login e Functions separados da produção). As contas da produção não existem lá: crie uma.`,
+              ``,
+              `- Regras e índices no staging: ${process.env.RULES === 'success' ? 'publicados ✅' : 'falharam ❌ (veja o log do passo "Regras e índices no staging")'}`,
+              `- Functions no staging: ${process.env.FNS_CHANGED !== 'true' ? 'o PR não mexe nelas (ficam como estavam no staging)' : process.env.FNS === 'success' ? 'publicadas ✅' : 'falharam ❌ (veja o log do passo "Functions no staging")'}`,
               process.env.LOGIN_OK === 'true'
                 ? ''
                 : `> 🔒 O login do Google pode não funcionar aqui: o domínio do preview não foi autorizado no Firebase Auth (veja o log do passo "Autorizar o domínio").`,
