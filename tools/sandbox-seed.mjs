@@ -38,6 +38,7 @@ export const CATALOG = [
   { caso: 'capa Open Library', isbn: '9788535930078', title: 'Livro de exemplo D', author: 'Autor Exemplo', pages: 512, cover: OL('9788535930078') },
   { caso: 'capa Google Livros (http, zoom=1)', title: 'Livro de exemplo Google', author: 'Autora Google', pages: 240, cover: 'http://books.google.com/books/content?id=sandbox0001&printsec=frontcover&img=1&zoom=1&source=gbs_api' },
   { caso: 'capa pequena no banco + bigSrc', title: 'Livro de exemplo com capa pequena', author: 'Autor Exemplo', pages: 150, cover: SMALL, bigSrc: 'https://covers.openlibrary.org/b/isbn/9788535914849-L.jpg', bigFp: 'sandbox' },
+  { caso: 'capa pequena sem link original (livro antigo, com ISBN)', isbn: '9788532530783', title: 'Livro de exemplo antigo', author: 'Autora Exemplo', pages: 260, cover: SMALL },
   { caso: 'capa de site fora da lista', title: 'Livro de exemplo outro site', author: 'Autora Exemplo', pages: 90, cover: 'https://example.com/capa-sandbox.jpg' },
   { caso: 'sem capa', title: 'Livro de exemplo sem capa', author: 'Autor Exemplo', pages: 120, cover: '' },
 ];
