@@ -42,7 +42,7 @@ O deploy cria a tag `release_X.Y.Z` no commit publicado. Não publique pelo term
 | Workflow | Quando roda | O que faz |
 |---|---|---|
 | `test.yml` (**Testes**) | Push na `main` ou na `dev`; chamado pelo preview | Job `test`: `npm test` e `npm run test:rules`. Job `e2e`: `npm run test:e2e` (relatório como artefato se falhar) |
-| `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica no staging o canal `pr-<n>` (vence em 1 dia), as regras, os índices e as Functions (se o PR mexer nelas), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork e do Dependabot só rodam os testes |
+| `preview.yml` (**Preview do PR**) | PR aberto, atualizado ou fechado | Roda os testes e, se passarem, publica no staging o canal `pr-<n>` (vence em 12 horas), as regras, os índices e as Functions (se o PR mexer nelas), autoriza o domínio no login e comenta o link. Ao fechar o PR, apaga o canal. PRs de fork e do Dependabot só rodam os testes |
 | `staging.yml` (**Staging**) | À mão, só na `main` | Publica a `main` inteira no staging: site em `xilo-library-staging.web.app`, regras, índices e todas as Functions |
 | `sandbox.yml` (**Ensaio no sandbox**) | À mão, na branch escolhida | Sobe os emuladores com o banco de exemplo, roda as Functions HTTP pedidas (`chamadas = cacheCovers syncAllCopies?force=1`) e mostra no resumo o que mudou no Firestore e no Storage. Não toca a produção |
 | `deploy.yml` (**Deploy do site**) | À mão (Actions › Run workflow, também pelo app do GitHub) | Roda os testes, publica o site, as regras do Firestore e do Storage (`rules = true`), os índices (`indexes = true`) e as Functions listadas (`functions = nome1,nome2`), e cria a tag da versão |
