@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bigCover, coverKey, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
-import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES } from '../functions/cover.js';
+import { bigCover, coverKey, isbnCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
+import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers } from '../functions/cover.js';
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const len = s => s.length; // "largura" = número de letras
@@ -102,4 +102,34 @@ test('app e servidor chegam ao mesmo caminho da cópia e à mesma capa grande', 
     assert.equal(await coverKey(bigCover(u)), coverPath(bigCoverFn(u)));
   }
   assert.match(await coverKey('x'), /^covers\/[0-9a-f]{40}$/);
+});
+
+test('isbnCover: capa grande da Open Library pelo ISBN-13, e o servidor aceita buscar', () => {
+  const u = isbnCover('9786586047073');
+  assert.equal(u, 'https://covers.openlibrary.org/b/isbn/9786586047073-L.jpg?default=false');
+  assert.ok(coverUrlOk(u));
+  assert.equal(isbnCover(''), '');
+  assert.equal(isbnCover(undefined), '');
+  assert.equal(isbnCover('123'), '');
+});
+
+test('storyUrl: o servidor copia o link grande (bigSrc) quando a capa é a cópia pequena dele', () => {
+  const small = 'data:image/jpeg;base64,' + 'A'.repeat(40) + 'fimDaCapaPequena0123456789abcdef';
+  const amz = 'https://m.media-amazon.com/images/P/8568846350.01.LZZZZZZZ.jpg';
+  assert.equal(storyUrl({ cover: small, bigSrc: amz, bigFp: small.slice(-32) }), amz);
+  assert.ok(coverUrlOk(amz));
+  // capa trocada depois: o bigSrc antigo não vale mais
+  assert.equal(storyUrl({ cover: 'https://covers.openlibrary.org/b/id/1-M.jpg', bigSrc: amz, bigFp: small.slice(-32) }), 'https://covers.openlibrary.org/b/id/1-L.jpg');
+  assert.equal(storyUrl({ cover: small }), small);
+  assert.equal(coverUrlOk(storyUrl({ cover: small })), false);
+  assert.equal(storyUrl(undefined), '');
+});
+
+test('isbnCovers: Open Library e Amazon pelo ISBN, hosts que o servidor aceita', () => {
+  const L = isbnCovers('9788535911664', '8535911669');
+  assert.deepEqual(L, ['https://covers.openlibrary.org/b/isbn/9788535911664-L.jpg?default=false', 'https://m.media-amazon.com/images/P/8535911669.01.LZZZZZZZ.jpg']);
+  assert.ok(L.every(coverUrlOk));
+  assert.deepEqual(isbnCovers('9798535911664', ''), ['https://covers.openlibrary.org/b/isbn/9798535911664-L.jpg?default=false']);
+  assert.deepEqual(isbnCovers(''), []);
+  assert.deepEqual(isbnCovers(undefined), []);
 });

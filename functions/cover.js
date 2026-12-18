@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 const HOSTS = [
   /^books\.google\.com$/, /^books\.googleusercontent\.com$/, /^[a-z0-9-]+\.googleusercontent\.com$/,
   /^covers\.openlibrary\.org$/, /^archive\.org$/, /^[a-z0-9-]+\.us\.archive\.org$/,
-  /^upload\.wikimedia\.org$/, /^firebasestorage\.googleapis\.com$/,
+  /^upload\.wikimedia\.org$/, /^firebasestorage\.googleapis\.com$/, /^m\.media-amazon\.com$/,
 ];
 export const MAX_BYTES = 3 * 1024 * 1024;
 
@@ -20,6 +20,19 @@ export const bigCover = u => {
   }
   return s.replace(/^(https:\/\/covers\.openlibrary\.org\/b\/(?:id|isbn|olid)\/[^/?#]+)-[SM]\.jpg$/, '$1-L.jpg');
 };
+/** Link da capa grande de um registro: o original (bigSrc) quando a capa guardada é a cópia pequena dele; senão a própria capa. */
+export const storyUrl = d => {
+  const c = String(d?.cover || ''), big = d?.bigSrc && d?.bigFp && c.slice(-32) === d.bigFp ? d.bigSrc : c;
+  return bigCover(big);
+};
+/** Links de capa grande pelo ISBN-13, para registros que só têm a cópia pequena: Open Library (404 quando não há) e Amazon (ISBN-10). */
+export function isbnCovers(isbn, isbn10) {
+  const i = String(isbn || '');
+  if (!/^97[89]\d{10}$/.test(i)) return [];
+  const out = [`https://covers.openlibrary.org/b/isbn/${i}-L.jpg?default=false`];
+  if (isbn10) out.push(`https://m.media-amazon.com/images/P/${isbn10}.01.LZZZZZZZ.jpg`);
+  return out;
+}
 /** Caminho da cópia no Storage: covers/{sha1 do link}. O app calcula o mesmo (coverKey em story.js). */
 export const coverPath = u => 'covers/' + createHash('sha1').update(String(u)).digest('hex');
 const TYPES = /^image\/(jpeg|png|webp|gif)$/;
