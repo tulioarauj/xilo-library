@@ -27,7 +27,8 @@ test('começar a ler, registrar páginas e ver no Início', async ({ page }) => 
   await tab(page, 'Início');
   await expect(page.locator('#rgn')).toHaveText('45');
   // Bolinhas da semana: dias passados sem leitura mostram 0; os que ainda não chegaram ficam vazios
-  const td = (new Date().getDay() + 6) % 7;
+  // Dia da semana no fuso do navegador (America/Sao_Paulo), não no do CI (UTC): à noite no Brasil já é outro dia em UTC
+  const td = await page.evaluate(() => (new Date().getDay() + 6) % 7);
   await expect(page.locator('.wk-days i')).toHaveText([0, 1, 2, 3, 4, 5, 6].map(i => i < td ? '0' : i === td ? '45' : ''));
   const row = page.locator('.rr').filter({ hasText: book.title });
   await expect(row).toContainText('Página 45 de 300');
