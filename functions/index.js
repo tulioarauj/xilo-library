@@ -9,7 +9,7 @@ import { logger } from 'firebase-functions';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
-import { bigCover, coverPath, coverUrlOk, fetchCover } from './cover.js';
+import { coverPath, coverUrlOk, fetchCover, storyUrl } from './cover.js';
 import { acceptedPush, editPush, importPush, loanPush, requestPush } from './notify.js';
 import { booksByUser, catalogGaps, peopleList, peopleStats, recItem } from './admin.js';
 import { getAuth } from 'firebase-admin/auth';
@@ -98,11 +98,13 @@ export const storyCover = onCall(async req => {
   catch (e) { logger.info('capa recusada', { host: new URL(url).hostname, why: String(e.message || e) }); throw new HttpsError('unavailable', 'capa'); }
 });
 
-// Livro novo ou capa trocada no catálogo: já deixa a cópia pronta
+// Livro novo, capa trocada ou link da capa grande (bigSrc) novo no catálogo: já deixa a nossa cópia no Storage,
+// para o story não depender do link de fora continuar no ar
 export const onCatalogCover = onDocumentWritten('catalog/{id}', async e => {
-  const before = e.data?.before?.get('cover'), after = e.data?.after?.get('cover');
-  if (!after || after === before) return;
-  const url = bigCover(after);
+  const after = e.data?.after?.data();
+  if (!after) return;
+  const url = storyUrl(after), before = e.data?.before?.data();
+  if (before && storyUrl(before) === url) return;
   if (!coverUrlOk(url)) return;
   try { await cachedCover(url, { skipRead: true }); } catch (err) { logger.info('capa não copiada', { id: e.params.id, why: String(err.message || err) }); }
 });
@@ -110,8 +112,8 @@ export const onCatalogCover = onDocumentWritten('catalog/{id}', async e => {
 // Copia as capas do catálogo que ainda não têm cópia. Privada (só quem tem acesso ao projeto chama, com token do gcloud).
 // Pode ser chamada de novo: pula o que já está copiado.
 export const cacheCovers = onRequest({ invoker: 'private', timeoutSeconds: 540, memory: '512MiB' }, async (req, res) => {
-  const snap = await getFirestore().collection('catalog').select('cover').get();
-  const urls = [...new Set(snap.docs.map(d => bigCover(d.get('cover'))).filter(coverUrlOk))];
+  const snap = await getFirestore().collection('catalog').select('cover', 'bigSrc', 'bigFp').get();
+  const urls = [...new Set(snap.docs.map(d => storyUrl(d.data())).filter(coverUrlOk))];
   let done = 0, failed = 0, i = 0;
   const started = Date.now();
   async function worker() {

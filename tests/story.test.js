@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bigCover, coverKey, isbnCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
-import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES } from '../functions/cover.js';
+import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl } from '../functions/cover.js';
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const len = s => s.length; // "largura" = número de letras
@@ -111,4 +111,16 @@ test('isbnCover: capa grande da Open Library pelo ISBN-13, e o servidor aceita b
   assert.equal(isbnCover(''), '');
   assert.equal(isbnCover(undefined), '');
   assert.equal(isbnCover('123'), '');
+});
+
+test('storyUrl: o servidor copia o link grande (bigSrc) quando a capa é a cópia pequena dele', () => {
+  const small = 'data:image/jpeg;base64,' + 'A'.repeat(40) + 'fimDaCapaPequena0123456789abcdef';
+  const amz = 'https://m.media-amazon.com/images/P/8568846350.01.LZZZZZZZ.jpg';
+  assert.equal(storyUrl({ cover: small, bigSrc: amz, bigFp: small.slice(-32) }), amz);
+  assert.ok(coverUrlOk(amz));
+  // capa trocada depois: o bigSrc antigo não vale mais
+  assert.equal(storyUrl({ cover: 'https://covers.openlibrary.org/b/id/1-M.jpg', bigSrc: amz, bigFp: small.slice(-32) }), 'https://covers.openlibrary.org/b/id/1-L.jpg');
+  assert.equal(storyUrl({ cover: small }), small);
+  assert.equal(coverUrlOk(storyUrl({ cover: small })), false);
+  assert.equal(storyUrl(undefined), '');
 });
