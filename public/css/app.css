@@ -280,3 +280,11 @@ label.tc{display:block;text-align:center}
 .pgs{margin:-2px 0 10px}
 /* Staging (js/app.js, STAGING): selo fixo para não confundir com a produção */
 .stg body::after{content:'STAGING';position:fixed;top:calc(env(safe-area-inset-top) + 6px);right:6px;z-index:30;background:#b4441c;color:#fff;font:700 10px/1 system-ui,sans-serif;letter-spacing:.08em;padding:4px 7px;border-radius:999px;pointer-events:none;opacity:.9}
+/* Painel admin, registro do catálogo: capa com o botão redondo "Atualizar capa pelo ISBN" (js/admin.js) */
+.acov{position:relative;flex:none;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.acov img,.acov0{width:96px;border-radius:8px;display:block}.acov0{height:138px;background:var(--soft)}
+.acovb{position:absolute;top:-8px;right:-8px;width:44px;height:44px;border-radius:50%;border:0;background:var(--g);color:var(--on);display:grid;place-items:center;box-shadow:0 2px 8px rgba(16,24,40,.25);padding:0}
+.acovb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.acovb:disabled{opacity:.85}
+.acov span{font-size:11px;font-weight:600;color:var(--g);text-align:center;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.acovb.busy svg{animation:acspin 1s linear infinite}@keyframes acspin{to{transform:rotate(360deg)}}}

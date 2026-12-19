@@ -126,11 +126,12 @@ function rec(A, h) {
   const hist = R.hist === null ? '<p class="ba">Carregando…</p>' : R.hist.length ? R.hist.map(x => `<div class="arow"><div class="bt">${HIST_KIND[x.kind] || h.esc(x.kind)} · v${+x.v || 0}</div><div class="ba">${h.esc(x.byName || 'sem nome')} · ${day(x.at)}${Object.keys(x.changes || {}).length ? ' · ' + Object.keys(x.changes).map(h.esc).join(', ') : ''}</div></div>`).join('') : '<p class="ba">Sem histórico.</p>';
   const copies = R.copies == null ? 'contando…' : R.copies === 1 ? '1 pessoa tem este livro' : `${R.copies} pessoas têm este livro`;
   const del = R.copies === 0 ? `<button class="mrow red" data-a="admdel"><span>${R.arm ? 'Toque de novo para apagar do catálogo' : 'Apagar do catálogo'}</span></button>` : R.copies ? '<p class="ba" style="margin:12px 0 0">Só dá para apagar um registro que ninguém tem na biblioteca.</p>' : '';
-  return `<div style="display:flex;gap:14px;align-items:flex-start;margin:0 0 10px">${c.cover ? `<img src="${h.esc(c.cover)}" alt="" style="width:64px;border-radius:6px;flex:none">` : '<div style="width:64px;height:92px;border-radius:6px;background:var(--soft);flex:none"></div>'}
+  const img = c.cover ? `<img src="${h.esc(c.cover)}" alt="">` : '<div class="acov0"></div>';
+  // Botão redondo na capa: procura a capa grande pelo ISBN (servidor, refreshCover). Só com ISBN.
+  const cov = c.isbn ? `<div class="acov">${img}<button class="acovb${R.cbusy ? ' busy' : ''}" data-a="admcov" aria-label="${R.cbusy ? 'Procurando a capa…' : 'Atualizar capa pelo ISBN'}"${R.cbusy ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><span>${R.cbusy ? 'Procurando…' : 'Atualizar pelo ISBN'}</span></div>` : `<div class="acov">${img}</div>`;
+  return `<div style="display:flex;gap:22px;align-items:flex-start;margin:0 0 10px">${cov}
     <div><div class="bt" style="font-size:16px">${h.esc(c.title)}</div><div class="ba">${h.esc(c.author)}</div><div class="ba">${c.isbn ? 'ISBN ' + h.esc(c.isbn) : '<b>Sem ISBN</b>'}${c.pages ? ` · ${+c.pages} páginas` : ''}</div>${info ? `<div class="ba">${info}</div>` : ''}
     <div class="ba">Cadastrado por ${h.esc(c.byName || 'sem dono')} em ${day(c.at)} · versão ${+c.v || 0} · ${copies}</div></div></div>
-  ${c.isbn ? `<button class="btn ghost" data-a="admcov"${R.cbusy ? ' disabled' : ''}>${R.cbusy ? 'Procurando a capa…' : 'Atualizar capa pelo ISBN'}</button>
-  <p class="ba" style="margin:4px 0 12px">Procura a capa grande pelo ISBN (Open Library, Amazon e Google Livros) e troca a capa do registro para todos.</p>` : ''}
   <h3 class="sth">Editar</h3>
   ${REC_FIELDS.map(([k, t, n]) => `<label for="admf-${k}">${t}</label><input id="admf-${k}" data-a="admf" data-k="${k}" value="${h.esc(f[k] ?? '')}" maxlength="${n}"${k === 'pages' || k === 'isbn' ? ' inputmode="numeric"' : ''}${k === 'cover' && String(c.cover || '').startsWith('data:') ? ' placeholder="Imagem guardada no registro (cole um link para trocar)"' : ''}>`).join('')}
   <p class="ba" style="margin:6px 0 10px">A mudança vale para todos que têm o livro e fica no histórico.</p>

@@ -116,8 +116,11 @@ test('registro do catálogo: botão de atualizar a capa pelo ISBN só com ISBN',
   const A = c => ({ view: 'rec', recFrom: 'home', rec: { id: 'i1', c: { title: 'T', author: 'A', at: NOW, v: 2, ...c }, form: {}, hist: [], copies: 1 } });
   const com = adminSheet(A({ isbn: '9788535911664' }), h);
   assert.ok(com.includes('data-a="admcov"'));
-  assert.ok(com.includes('Atualizar capa pelo ISBN'));
+  assert.ok(com.includes('aria-label="Atualizar capa pelo ISBN"'));
+  assert.ok(com.includes('Atualizar pelo ISBN'));
   assert.ok(!adminSheet(A({ isbn: '' }), h).includes('data-a="admcov"'));
   const busy = A({ isbn: '9788535911664' }); busy.rec.cbusy = true;
-  assert.ok(adminSheet(busy, h).includes('Procurando a capa…'));
+  const b = adminSheet(busy, h);
+  assert.ok(b.includes('Procurando…'));
+  assert.ok(b.includes('acovb busy') && b.includes(' disabled'));
 });
