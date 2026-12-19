@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bigCover, coverKey, isbnCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
-import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers } from '../functions/cover.js';
+import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers, googleSmall, isGooglePlaceholder, googleIsbnApi, googleIsbnCover } from '../functions/cover.js';
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const len = s => s.length; // "largura" = número de letras
@@ -134,9 +134,31 @@ test('isbnCovers: Open Library e Amazon pelo ISBN, hosts que o servidor aceita',
   assert.deepEqual(isbnCovers(undefined), []);
 });
 
+test('googleIsbnCover: capa grande do Google Livros na busca pelo ISBN (botão do admin)', () => {
+  assert.equal(googleIsbnApi('9788535911664'), 'https://www.googleapis.com/books/v1/volumes?q=isbn:9788535911664&maxResults=1');
+  const u = googleIsbnCover({ items: [{ volumeInfo: {} }, { volumeInfo: { imageLinks: { smallThumbnail: 'http://books.google.com/books/content?id=a&zoom=5', thumbnail: 'http://books.google.com/books/content?id=a&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api' } } }] });
+  assert.equal(u, 'https://books.google.com/books/content?id=a&printsec=frontcover&img=1&source=gbs_api&fife=w800');
+  assert.ok(coverUrlOk(u));
+  assert.equal(googleIsbnCover({ items: [{ volumeInfo: { imageLinks: { thumbnail: 'https://exemplo.com/capa.jpg' } } }] }), '');
+  assert.equal(googleIsbnCover({ totalItems: 0 }), '');
+  assert.equal(googleIsbnCover(null), '');
+});
+
 test('coverUrlOk: Skeelo e miniaturas do Google (gstatic) entram na lista; outros gstatic não', () => {
   assert.ok(coverUrlOk('https://static.skeelo.com/capas/livro.jpg'));
   assert.ok(coverUrlOk('https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9Gc'));
   assert.equal(coverUrlOk('https://www.gstatic.com/x.jpg'), false);
   assert.equal(coverUrlOk('https://evil.skeelo.com.example.com/x.jpg'), false);
+});
+
+test('Google: o PNG "image not available" não é capa, e a miniatura (zoom=1) é o plano B', async () => {
+  const g = 'https://books.google.com/books/content?id=x&printsec=frontcover&img=1&source=gbs_api&fife=w800';
+  assert.ok(isGooglePlaceholder(g, 'image/png'));
+  assert.equal(isGooglePlaceholder(g, 'image/jpeg'), false);
+  assert.equal(isGooglePlaceholder('https://covers.openlibrary.org/b/id/1-L.jpg', 'image/png'), false);
+  const res = (status, h = {}, body = '') => new Response(body, { status, headers: h });
+  await assert.rejects(fetchCover(g, async () => res(200, { 'content-type': 'image/png' }, 'PNG')), /sem capa/);
+  assert.equal(googleSmall(g), 'https://books.google.com/books/content?id=x&printsec=frontcover&img=1&source=gbs_api&zoom=1');
+  assert.equal(googleSmall('http://books.google.com/books/content?id=y&zoom=1&edge=curl'), 'https://books.google.com/books/content?id=y&zoom=1');
+  assert.equal(googleSmall('https://covers.openlibrary.org/b/id/1-L.jpg'), '');
 });

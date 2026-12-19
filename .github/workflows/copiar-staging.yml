@@ -1,0 +1,46 @@
+name: Copiar produção para o staging
+
+# Roda à mão (Actions › Copiar produção para o staging › Run workflow), só na main.
+# Copia o catálogo da produção (catalog com history e imports, e as capas covers/* do Storage) para o staging,
+# sem dados de usuário e sem quem cadastrou ou editou (tools/copiar-staging.mjs). A produção só é lida.
+# Sem marcar "confirmar", é um ensaio: só conta o que seria copiado.
+#
+# Login no Google: o provedor "xilo-library" do pool "github" (só na main) age como a conta de serviço
+# github-deploy. Ela precisa ler o Firestore e o Storage da produção e gravar no staging.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Gravar no staging (desmarcado = ensaio, só conta)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: google-github-actions/auth@v3
+        with:
+          # 532855880072 = número do projeto xilo-library (onde fica o pool "github")
+          workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library
+          service_account: github-deploy@xilo-library.iam.gserviceaccount.com
+      - run: node tools/copiar-staging.mjs ${{ inputs.confirmar && '--confirmar' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

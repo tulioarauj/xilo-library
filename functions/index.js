@@ -2,14 +2,14 @@
 // Cada pessoa liga o push por aparelho em Configurações; o token fica em users/{uid}/devices/{id}.
 // Os avisos continuam no sino do app; o push só chama a atenção para eles.
 import { initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
-import { bigCover, coverPath, coverUrlOk, fetchCover, isbnCovers, storyUrl } from './cover.js';
+import { bigCover, coverPath, coverUrlOk, fetchCover, googleIsbnApi, googleIsbnCover, googleSmall, isbnCovers, storyUrl } from './cover.js';
 import { thumbOf, widthOf } from './thumb.js';
 import { isbn13to10 } from './shared/isbn.js';
 import { acceptedPush, editPush, importPush, loanPush, requestPush } from './notify.js';
@@ -86,7 +86,14 @@ async function cachedCover(url, { skipRead = false } = {}) {
     const [[buf], [meta]] = await Promise.all([file.download(), file.getMetadata()]);
     return { type: meta.contentType || 'image/jpeg', data: buf.toString('base64') };
   }
-  const c = await fetchCover(url);
+  let c;
+  try { c = await fetchCover(url); }
+  catch (e) {
+    // Google sem a capa grande: guarda a miniatura de verdade no lugar dela (o story usa a mesma chave)
+    const small = String(e.message) === 'sem capa' && googleSmall(url);
+    if (!small || small === url) throw e;
+    c = await fetchCover(small);
+  }
   await file.save(Buffer.from(c.data, 'base64'), { contentType: c.type, resumable: false, metadata: { cacheControl: 'public, max-age=31536000' } });
   return c;
 }
@@ -122,6 +129,25 @@ async function ownCover(ref, data) {
     });
   }
   const url = storyUrl(data);
+  // Conserto (1.13.2/1.13.3): capas do Google convertidas a partir do aviso "image not available" (PNG) em vez da capa
+  if (cover.startsWith('data:') && url !== bigCover(cover) && googleSmall(url)) {
+    const file = getStorage().bucket().file(coverPath(url));
+    const [has] = await file.exists();
+    const type = has ? (await file.getMetadata())[0].contentType : '';
+    if (type === 'image/png') {
+      await file.delete({ ignoreNotFound: true });
+      let thumb = '';
+      try { thumb = await thumbOf(Buffer.from((await cachedCover(url)).data, 'base64')); } catch { /* o Google não tem capa nenhuma */ }
+      return getFirestore().runTransaction(async t => {
+        const g = await t.get(ref);
+        if (!g.exists || g.get('cover') !== cover) return '';
+        const v = (g.get('v') || 1) + 1, ch = thumb ? { cover: thumb, bigFp: thumb.slice(-32) } : { cover: '', bigSrc: FieldValue.delete(), bigFp: FieldValue.delete() };
+        t.update(ref, { ...ch, v });
+        t.set(ref.collection('history').doc(), { kind: 'complement', changes: { cover: thumb ? '(foto)' : '' }, old: { cover: '(foto)' }, v, by: 'xilo', byName: 'Xilo', from: '', at: Date.now() });
+        return thumb ? 'repaired' : 'cleared';
+      });
+    }
+  }
   if (coverUrlOk(url)) { await cachedCover(url, { skipRead: true }); return 'copy'; }
   // Só a cópia pequena, sem o link original (livros antigos): procura a capa grande pelo ISBN e guarda a nossa cópia
   if (!cover.startsWith('data:')) return '';
@@ -157,17 +183,18 @@ export const onCatalogCover = onDocumentWritten('catalog/{id}', async e => {
 export const cacheCovers = onRequest({ invoker: 'private', timeoutSeconds: 540, memory: '1GiB' }, async (req, res) => {
   const snap = await getFirestore().collection('catalog').select('cover', 'bigSrc', 'bigFp', 'isbn').get();
   const docs = snap.docs.filter(d => /^https?:/.test(d.get('cover') || '') || coverUrlOk(storyUrl(d.data())) || (String(d.get('cover') || '').startsWith('data:') && isbnCovers(d.get('isbn')).length));
-  let thumbs = 0, copies = 0, bigs = 0, failed = 0, i = 0;
+  let thumbs = 0, copies = 0, bigs = 0, repaired = 0, cleared = 0, failed = 0, i = 0;
   const started = Date.now();
   async function worker() {
     while (i < docs.length && Date.now() - started < 500000) {
       const d = docs[i++];
-      try { const r = await ownCover(d.ref, d.data()); if (r === 'thumb') thumbs++; else if (r === 'copy') copies++; else if (r === 'big') bigs++; else failed++; }
+      try { const r = await ownCover(d.ref, d.data()); if (r === 'thumb') thumbs++; else if (r === 'copy') copies++; else if (r === 'big') bigs++; else if (r === 'repaired') repaired++; else if (r === 'cleared') cleared++; else failed++; }
       catch { failed++; }
     }
   }
   await Promise.all(Array.from({ length: 8 }, worker));
-  const out = { total: docs.length, thumbs, copies, bigs, failed, left: docs.length - thumbs - copies - bigs - failed };
+  const done = thumbs + copies + bigs + repaired + cleared + failed;
+  const out = { total: docs.length, thumbs, copies, bigs, repaired, cleared, failed, left: docs.length - done };
   logger.info('capas copiadas', out);
   res.json(out);
 });
@@ -267,6 +294,55 @@ export const linkCopies = onCall({ timeoutSeconds: 300, memory: '512MiB' }, asyn
   const out = { found: all.length, linked, created, completed, skipped };
   logger.info('cópias ligadas pelo admin', out);
   return out;
+});
+
+// ---------- Admin: atualizar a capa de um registro pelo ISBN ----------
+// Botão "Atualizar capa pelo ISBN" no registro do catálogo (painel admin). Procura a capa grande pelo ISBN, na ordem:
+// Open Library, Amazon (isbnCovers, a mesma busca da cacheCovers) e Google Livros. Só vale imagem com mais de 240 px.
+// Guarda a grande no Storage (stories) e troca a capa do registro pela cópia pequena dela, com o link em bigSrc.
+// A versão sobe, fica no histórico em nome do admin e as cópias dos livros recebem (onCatalogUpdate).
+async function isbnCoverFind(isbn) {
+  const urls = isbnCovers(isbn, isbn13to10(isbn));
+  urls.push(async () => {
+    const r = await fetch(googleIsbnApi(isbn), { signal: AbortSignal.timeout(10000) });
+    return r.ok ? googleIsbnCover(await r.json()) : '';
+  });
+  for (const x of urls) {
+    try {
+      const u = typeof x === 'function' ? await x() : x;
+      if (!u) continue;
+      const c = await fetchCover(u), buf = Buffer.from(c.data, 'base64');
+      if (await widthOf(buf) > 240) return { url: u, type: c.type, buf };
+    } catch { /* próxima fonte */ }
+  }
+  return null;
+}
+
+export const refreshCover = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async req => {
+  if (!req.auth || !(await isAdminUid(req.auth.uid))) throw new HttpsError('permission-denied', 'admin');
+  const cid = req.data?.cid;
+  if (typeof cid !== 'string' || !cid || cid.length > 200 || cid.includes('/')) throw new HttpsError('invalid-argument', 'cid');
+  const db = getFirestore(), ref = db.doc(`catalog/${cid}`), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'registro');
+  const isbn = validIsbn13(s.get('isbn') || '');
+  if (!isbn) throw new HttpsError('failed-precondition', 'isbn');
+  const f = await isbnCoverFind(isbn);
+  if (!f) { logger.info('capa pelo ISBN não achada', { cid }); return { found: false }; }
+  const thumb = await thumbOf(f.buf), src = new URL(f.url).hostname;
+  await getStorage().bucket().file(coverPath(f.url)).save(f.buf, { contentType: f.type, resumable: false, metadata: { cacheControl: 'public, max-age=31536000' } });
+  const p = await db.doc(`profiles/${req.auth.uid}`).get(), byName = String((p.exists && p.get('name')) || '').slice(0, 80);
+  const r = await db.runTransaction(async t => {
+    const g = await t.get(ref);
+    if (!g.exists) return 'gone';
+    if (g.get('cover') === thumb) return 'same';
+    const v = (g.get('v') || 1) + 1, ch = { cover: thumb, bigSrc: f.url, bigFp: thumb.slice(-32) };
+    t.update(ref, { ...ch, v });
+    t.set(ref.collection('history').doc(), { kind: 'edit', changes: lite(ch), old: lite({ cover: g.get('cover') ?? '', bigSrc: g.get('bigSrc') ?? '', bigFp: g.get('bigFp') ?? '' }), v, by: req.auth.uid, byName, from: '', at: Date.now() });
+    return 'ok';
+  });
+  if (r === 'gone') throw new HttpsError('not-found', 'registro');
+  logger.info('capa atualizada pelo ISBN', { cid, src, same: r === 'same' });
+  return { found: true, same: r === 'same', src, cover: thumb, bigSrc: f.url };
 });
 
 // ---------- Painel admin ----------

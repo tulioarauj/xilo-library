@@ -194,12 +194,13 @@ async function thumbFill(){if(!user)return;const k='xiloThumb_'+user.uid;let tri
     if(c.startsWith('data:')&&b.cover===u&&byId(b.id)===b){setCover(b,u,c);ch=true;if(b.cid)await proposeCat(b,bigCh(b),true,true)}});
   localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 // Ao abrir: livros antigos que só têm a capa pequena (200 px, sem o link original) ganham o link da capa grande para os stories.
-// Tenta, nesta ordem: Open Library e Google Livros pelo ISBN, Amazon pelo ISBN e a busca por título e autor. Só vale imagem
+// Tenta, nesta ordem: as fontes pelo ISBN, Amazon pelo ISBN e a busca por título e autor. Capa do Google não vale: sem a
+// capa grande ele devolve o aviso "image not available", que o app não distingue (o servidor distingue). Só vale imagem
 // com mais de 240 px. A capa que aparece no app não muda. 30 por vez; cada livro tenta uma vez por aparelho.
 // A dona do registro ou admin também grava no catálogo, e as outras cópias recebem.
 const imgW=u=>within(new Promise(ok=>{const im=new Image();im.referrerPolicy='no-referrer';im.onload=()=>ok(im.naturalWidth);im.onerror=()=>ok(0);im.src=u}),10000,0);
 async function bigFind(b){const i=validIsbn13(b.isbn||''),c=[()=>ST.isbnCover(i),async()=>i?(await within(books.byIsbn(i).catch(()=>null),15000,null))?.cover:'',()=>i?amzCover(i):'',()=>textCover(b)];
-  for(const f of c){const u=safeU(await f());if(u&&/^https?:/.test(u)&&await imgW(ST.bigCover(u))>240)return u}return''}
+  for(const f of c){const u=safeU(await f());if(u&&/^https?:/.test(u)&&!GCOVER.test(u)&&await imgW(ST.bigCover(u))>240)return u}return''}
 async function bigFill(){if(!user)return;const k='xiloBig_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
   const L=S.books.filter(b=>String(b.cover||'').startsWith('data:')&&bigOf(b)===b.cover&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
   await pool(L,4,async b=>{if(!user||deleting)return;const c=b.cover,u=await bigFind(b);tried.add(b.id);
@@ -348,6 +349,16 @@ async function admSave(){const R=adm&&adm.rec;if(!R||!R.c||R.busy)return;const c
     msg(tr('Registro salvo. As cópias das pessoas recebem a mudança.'),1);if(adm.rec===R)await admRec(R.id);return}
   catch(e){console.error('[admin]',e);msg(tr('Não foi possível salvar. Verifique a conexão.'))}
   finally{R.busy=false;admDraw()}}
+// Atualizar capa pelo ISBN: o servidor procura a capa grande pelo ISBN e troca a do registro (functions/index.js, refreshCover)
+async function admCover(){const R=adm&&adm.rec;if(!R||!R.c||R.cbusy)return;R.cbusy=true;admDraw();
+  try{const r=await callFn('refreshCover',{cid:R.id})||{};
+    if(!r.found){msg(tr('Não achei capa pelo ISBN nas fontes.'));return}
+    if(r.same){msg(tr('A capa já é a encontrada pelo ISBN.'));return}
+    const c=R.c;let mine=false;for(const b of S.books)if(b.cid===R.id&&applyCopyPatch(b,{...c,cover:r.cover,bigSrc:r.bigSrc,bigFp:r.cover.slice(-32),v:(c.v||1)+1},c,{force:true}))mine=true;if(mine)save();
+    if(adm.data)adm.data.noCover=adm.data.noCover.filter(x=>x.id!==R.id);
+    msg(tr('Capa atualizada ({s}). As cópias das pessoas recebem a mudança.',{s:r.src}),1);if(adm.rec===R)await admRec(R.id);return}
+  catch(e){console.error('[admin]',e);msg(e.code==='functions/failed-precondition'?tr('O ISBN do registro não é válido.'):tr('Não foi possível atualizar a capa. Tente de novo.'))}
+  finally{R.cbusy=false;admDraw()}}
 // Apagar do catálogo: só registro que ninguém tem (o servidor contou as cópias)
 async function admDel(){const R=adm&&adm.rec;if(!R||R.copies!==0)return;if(!R.arm){R.arm=true;admDraw();return}
   try{const n=(await callFn('adminData',{op:'copies',cid:R.id})).copies;if(n){R.copies=n;R.arm=false;admDraw();msg(tr('Alguém tem este livro agora; o registro ficou.'));return}
@@ -555,7 +566,7 @@ const addTail=d=>`    <label id="lb-1">${tr('Listas')}</label><div role="group" 
     <label id="lb-2">${tr('Formatos que você tem')}</label><div role="group" aria-labelledby="lb-2" class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}<button data-a="df" data-v="x" class="${d.fmts.length?'':'on'}">${tr('Não tenho')}</button></div>
     <label id="lb-3">${tr('Status')}</label><div role="group" aria-labelledby="lb-3" class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')],['read',tr('Lido')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
     ${d.status==='read'?`<label id="lb-4">${tr('Quando terminou?')}</label><div role="group" aria-labelledby="lb-4" class="chips flat">${[CY,CY-1,CY-2,CY-3,CY-4,0].map(y=>{const on=(d.fy??CY)===y;return`<button type="button" class="chip ${on?'on':''}" data-a="dfy" data-v="${y}" aria-pressed="${on}">${y||tr('Não lembro')}</button>`}).join('')}</div>`:''}
-    ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0&&!d.busy?'':'disabled'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>`}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button>`;
+    ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0&&!d.busy?'':'disabled'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>`}${d.cid&&d.full&&d.orig?`<button class="btn soft" data-a="dfix" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar correção sem adicionar')}</button>`:''}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button>`;
 // Fontes externas (js/books): Open Library, BrasilAPI, Wikidata (só ISBN) e Google Books pela camada de provedores, com tempo limite, cache, limite de requisições e log.
 // Google Books: cache só na memória e por 1 h, e a capa fica como link (termos de uso do Google).
 // Para ver o log no console: xiloLog()
@@ -984,6 +995,14 @@ async function addBook(){const d=draft;if(!d||d.busy)return;
     const{exact,similar}=checkDuplicates({title:d.title,author:d.author,isbn:d.isbn,pub:d.pub,year:d.pyear,ed:d.ed},ex);
     if(exact)Object.assign(d,{cid:exact.cid,cv:exact.v,dupRec:exact,dupMsg:1});else if(similar.length){d.dups=similar;renderSheet();return}}
   commitAdd()}
+// "Corrigir dados" de um livro do catálogo que a pessoa não tem: salva a correção no catálogo sem adicionar à biblioteca.
+// Só vai o que a pessoa mudou no formulário (draft.orig = como estava ao abrir); proposeCat grava direto (dona/admin) ou manda sugestão.
+function fixFields(d){const r={title:String(d.title||'').trim(),author:String(d.author||'').trim(),pages:Math.max(0,Math.round(+d.pages)||0),cover:d.cover||'',...cleanDetails(d)};const g=cleanGenres(d.gen);r.gen=g.length?g:'';return r}
+function fixCat(){const d=draft;if(!d||!d.cid||!d.orig||!d.title.trim()||!(+d.pages>0))return;const now=fixFields(d),ch={};
+  for(const[f,v]of Object.entries(realChanges(d.orig,now)))ch[f]=f==='gen'?(v||[]):v;
+  if(!Object.keys(ch).length){msg(tr('Nada mudou.'));return}
+  if(ch.author==='')ch.author=tr('Autor desconhecido');if(ch.cover){const g=draftBigOf(d);if(g)Object.assign(ch,g)}
+  proposeCat({cid:d.cid},ch);sheet=null;draft=null;render()}
 function commitAdd(){const id=newId(),pg=+draft.pages;const nb={id,title:draft.title.trim(),author:draft.author.trim()||tr('Autor desconhecido'),pages:pg,cover:draft.cover,fmts:draft.fmts,status:draft.status,page:0,lent:false,year:0,reads:draft.status==='reading'?[{s:today(),f:''}]:[],rating:0,fav:false,prev:0,...cleanDetails(draft),isbn:validIsbn13(draft.isbn)||''};{const g=cleanGenres(draft.gen);if(g.length)nb.gen=g}{const g=draftBigOf(draft);if(g)Object.assign(nb,g)}if(draft.cid){nb.cid=draft.cid;nb.cv=draft.cv}if(draft.dupRec)for(const f of CF)if(!nb[f]&&draft.dupRec[f])nb[f]=f==='cover'?safeU(draft.dupRec[f]):draft.dupRec[f];if(draft.status==='read'){const y=draft.fy??CY;nb.page=pg;nb.year=y;if(y===CY)nb.reads=[{s:'',f:today()}];else if(y)nb.reads=[{s:'',f:String(y)}];else{nb.prev=1;nb.year=0}}S.books.unshift(nb);for(const L of S.lists)if((draft.lists||[]).includes(L.id)&&!hasBook(L,nb.id))toggleBook(L,nb.id);save();if(!nb.cid)linkCat(nb,draft.isbn||'',{desc:draft.desc,src:draft.src0,imp:draft.imp});sheet=null;if(!draft.fromFriend&&!draft.inList){tab='lib';lf={fm:[],au:[],lent:false};libQ=''}render();if((draft.fromFriend||draft.inList)&&!draft.dupMsg)msg(tr(draft.inList?'Adicionado à lista e à sua biblioteca.':'Adicionado à sua biblioteca.'),1);else if(draft.dupMsg)msg(tr('Este livro já estava no catálogo Xilo: o seu foi ligado a ele.'),1);else if(String(draft.isbn||'').trim()&&!nb.isbn)msg(tr('ISBN inválido: o livro foi salvo sem ISBN.'))}
 // Escolher um resultado: preenche o formulário para revisar e completar (a confirmação acontece em "Adicionar").
 // Resultado externo traz a edição completa (r.edition), as fontes e o retrato para guardar como importação.
@@ -991,7 +1010,7 @@ function pickRes(r){const e=r.edition,s0=e?((e.from&&e.from.title)||e.source):nu
   Object.assign(draft,{title:e?e.title:r.title,author:r.author,pages:r.pages||'',cover:r.cover||'',res:undefined,q:'',cid:r.cid||'',cv:r.v||0,isbn:r.isbn||(e&&e.isbn13)||'',
     gen:e?[]:[...(r.gen||[])],sub:e?e.subtitle:r.sub||'',pub:e?e.publisher:r.pub||'',pyear:(e?e.year:r.pyear)||'',lang:e?e.language:r.lang||'',ed:r.ed||'',desc:e?e.description:'',
     src0:s0&&s0.p?{p:s0.p,k:s0.kind||'',id:s0.id||''}:null,imp:e?importSnapshot(e):null,srcLabel:r.src||'',dups:null,dupOk:false,dupRec:null,full:false,bigSrc:r.bigSrc||'',bigFp:r.bigFp||''});
-  secOpen.det=!!e;if(r.cover&&!r.cover.startsWith('data:')&&!GCOVER.test(r.cover)){const d=draft;cacheCover(r.cover).then(u=>{if(draft===d&&d.cover===r.cover){d.cover=u;draftBig(d,r.cover,u)}})}}
+  secOpen.det=!!e;if(r.cover&&!r.cover.startsWith('data:')&&!GCOVER.test(r.cover)){const d=draft;cacheCover(r.cover).then(u=>{if(draft===d&&d.cover===r.cover){d.cover=u;draftBig(d,r.cover,u);if(d.orig&&d.orig.cover===r.cover)d.orig.cover=u}})}}
 // Edição: a descrição vem do catálogo
 function loadDesc(b){if(!b.cid)return;getDoc(doc(db,'catalog',b.cid)).then(g=>{if(draft&&draft.editId===b.id&&draft.desc==null){draft.desc=draft.desc0=(g.exists()&&g.data().desc)||'';if(sheet==='edit')renderSheet()}}).catch(console.error)}
 // Link que não abriu como imagem: se não termina em extensão de imagem, provavelmente é a página (da Amazon, por exemplo)
@@ -1039,6 +1058,7 @@ document.addEventListener('click',e=>{
   else if(a==='admrec'){admRec(t.dataset.id);return}
   else if(a==='admsave'){admSave();return}
   else if(a==='admdel'){admDel();return}
+  else if(a==='admcov'){admCover();return}
   else if(a==='admres'){admResolve(t.dataset.id);return}
   else if(a==='admlink'){admLink();return}
   else if(a==='ncvauto'){ncvAuto();return}
@@ -1135,7 +1155,8 @@ document.addEventListener('click',e=>{
   else if(a==='pick'){const r=draft.res[+t.dataset.i],own=r&&r.cid&&S.books.find(b=>b.cid===r.cid);if(own){sheet=own.id;arm=null;lendOther=null;logDay=0;pgDraft=null;msg(tr('Este livro já está na sua biblioteca.'))}else if(r)pickRes(r)}
   else if(a==='lcat'){const r=lcat.res&&lcat.res[+t.dataset.i];if(!r)return;draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};pickRes(r);sheet='new';arm=null}
   else if(a==='lext'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new';arm=null;render();search(libQ.trim());return}
-  else if(a==='dfull'){draft.full=true;renderSheet();return}
+  else if(a==='dfull'){draft.full=true;draft.orig=fixFields(draft);renderSheet();return}
+  else if(a==='dfix'){fixCat();return}
   else if(a==='dclear'){const d=draft;draft={title:'',author:'',pages:'',cover:'',fmts:d.fmts,status:d.status,lists:d.lists};secOpen.det=false}
   else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new'}
   else if(a==='df')draft.fmts=v==='x'?[]:draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
@@ -1175,7 +1196,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='pbio'&&pdraft){pdraft.bio=e.target.value;const c=$('#pbioc');if(c)c.textContent=e.target.value.length+'/'+BIO_MAX;return}
   if(ia==='pnet'&&pdraft){pdraft.links[e.target.dataset.k]=e.target.value;return}
   if(e.target.id==='pg'){pgDraft=e.target.value;if(sheet==='qlog'){const b=byId(qlogId),q=$('#qd');if(b&&q)q.textContent=qdText(b,clampPg(b,Math.round(+pgDraft)||0))}return}
-  const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;const bt=$('[data-a="add"],[data-a="esave"]');if(bt)bt.disabled=!(draft.title.trim()&&+draft.pages>0)});
+  const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;for(const bt of document.querySelectorAll('[data-a="add"],[data-a="esave"],[data-a="dfix"]'))bt.disabled=!(draft.title.trim()&&+draft.pages>0)||(bt.dataset.a==='add'&&!!draft.busy)});
 document.addEventListener('change',e=>{const t=e.target;
   // Caixas da janela de filtros da Biblioteca (o clique em campos não passa pelo handler de cliques)
   if(t.dataset.a==='lfau'){const v=t.dataset.v;lf={...lf,au:t.checked?[...lf.au.filter(x=>x!==v),v]:lf.au.filter(x=>x!==v)};render();return}

@@ -5,6 +5,8 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { bigCover, coverPath } from '../functions/cover.js';
 import { createHash } from 'node:crypto';
 import { catRecord, histEntry } from '../public/js/books/catalog.js';
 import { editionKey } from '../public/js/books/duplicates.js';
@@ -39,6 +41,9 @@ export const CATALOG = [
   { caso: 'capa Google Livros (http, zoom=1)', title: 'Livro de exemplo Google', author: 'Autora Google', pages: 240, cover: 'http://books.google.com/books/content?id=sandbox0001&printsec=frontcover&img=1&zoom=1&source=gbs_api' },
   { caso: 'capa pequena no banco + bigSrc', title: 'Livro de exemplo com capa pequena', author: 'Autor Exemplo', pages: 150, cover: SMALL, bigSrc: 'https://covers.openlibrary.org/b/isbn/9788535914849-L.jpg', bigFp: 'sandbox' },
   { caso: 'capa pequena sem link original (livro antigo, com ISBN)', isbn: '9788532530783', title: 'Livro de exemplo antigo', author: 'Autora Exemplo', pages: 260, cover: SMALL },
+  // Estado deixado pela 1.13.2: capa do Google convertida a partir do aviso "image not available" (PNG no Storage)
+  { caso: 'capa do Google convertida do aviso "image not available"', title: 'Livro de exemplo Google quebrado', author: 'Autor Google', pages: 300, cover: SMALL,
+    bigSrc: 'https://books.google.com/books/content?id=zyTCAlFPjgYC&printsec=frontcover&img=1&zoom=1&source=gbs_api', bigFp: SMALL.slice(-32), pngCopy: true },
   { caso: 'capa de site fora da lista', title: 'Livro de exemplo outro site', author: 'Autora Exemplo', pages: 90, cover: 'https://example.com/capa-sandbox.jpg' },
   { caso: 'sem capa', title: 'Livro de exemplo sem capa', author: 'Autor Exemplo', pages: 120, cover: '' },
 ];
@@ -71,7 +76,9 @@ export async function seedSandbox() {
   // Catálogo, criado pela Ana (dona) com histórico
   const cids = [];
   for (const c of CATALOG) {
-    const { caso, isbn = '', ...b } = c;
+    const { caso, isbn = '', pngCopy, ...b } = c;
+    if (pngCopy) await getStorage(getApps().find(a => a.name === 'sandbox')).bucket().file(coverPath(bigCover(b.bigSrc)))
+      .save(Buffer.from(SMALL.split(',')[1], 'base64'), { contentType: 'image/png', resumable: false });
     const id = isbn ? 'i' + isbn : editionKey({ title: b.title, author: b.author, pub: b.pub, year: b.pyear, ed: b.ed });
     const ref = db.doc(`catalog/${id}`);
     await ref.set(catRecord(b, { isbn, uid: u.ana.uid, name: u.ana.name, now }));
