@@ -79,6 +79,30 @@ test('livro que já está no catálogo entra ligado ao mesmo registro', async ({
   await expect(sheet(page).getByRole('heading', { name: title })).toBeVisible();
 });
 
+test('corrigir dados de um livro do catálogo e salvar sem adicionar à biblioteca', async ({ page }) => {
+  const title = uniq('Rio Seco');
+  const cid = await seedCatalog({ title, author: 'Inês Faria', pages: 200 }, { isbn: newIsbn() });
+  const u = await signUpAndIn(page, 'Davi Rocha');
+  await tab(page, 'Biblioteca');
+  await page.getByRole('button', { name: 'Adicionar livro' }).click();
+  await sheet(page).locator('[data-a=q]').fill(title);
+  await sheet(page).locator('#res').getByRole('button', { name: new RegExp(title) }).click();
+  await sheet(page).getByRole('button', { name: 'Corrigir dados' }).click();
+  const fix = sheet(page).getByRole('button', { name: 'Salvar correção sem adicionar' });
+  await expect(fix).toBeVisible();
+
+  // Sem mudança nenhuma não manda nada
+  await fix.click();
+  await expect(toast(page)).toContainText('Nada mudou');
+
+  await sheet(page).locator('[data-f=pages]').fill('214');
+  await fix.click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(toast(page)).toContainText('Correção enviada para aprovação');
+  await expect.poll(async () => (await db.doc(`catEdits/${cid}_${u.uid}`).get()).data()?.changes).toEqual({ pages: 214 });
+  expect(await bookOf(u.uid, title)).toBeUndefined();
+});
+
 test('mesma edição digitada à mão é ligada ao registro que já existe', async ({ page }) => {
   const title = uniq('Ventania');
   const cid = await seedCatalog({ title, author: 'Sara Moura', pages: 150 });
