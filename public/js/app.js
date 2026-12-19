@@ -349,6 +349,16 @@ async function admSave(){const R=adm&&adm.rec;if(!R||!R.c||R.busy)return;const c
     msg(tr('Registro salvo. As cópias das pessoas recebem a mudança.'),1);if(adm.rec===R)await admRec(R.id);return}
   catch(e){console.error('[admin]',e);msg(tr('Não foi possível salvar. Verifique a conexão.'))}
   finally{R.busy=false;admDraw()}}
+// Atualizar capa pelo ISBN: o servidor procura a capa grande pelo ISBN e troca a do registro (functions/index.js, refreshCover)
+async function admCover(){const R=adm&&adm.rec;if(!R||!R.c||R.cbusy)return;R.cbusy=true;admDraw();
+  try{const r=await callFn('refreshCover',{cid:R.id})||{};
+    if(!r.found){msg(tr('Não achei capa pelo ISBN nas fontes.'));return}
+    if(r.same){msg(tr('A capa já é a encontrada pelo ISBN.'));return}
+    const c=R.c;let mine=false;for(const b of S.books)if(b.cid===R.id&&applyCopyPatch(b,{...c,cover:r.cover,bigSrc:r.bigSrc,bigFp:r.cover.slice(-32),v:(c.v||1)+1},c,{force:true}))mine=true;if(mine)save();
+    if(adm.data)adm.data.noCover=adm.data.noCover.filter(x=>x.id!==R.id);
+    msg(tr('Capa atualizada ({s}). As cópias das pessoas recebem a mudança.',{s:r.src}),1);if(adm.rec===R)await admRec(R.id);return}
+  catch(e){console.error('[admin]',e);msg(e.code==='functions/failed-precondition'?tr('O ISBN do registro não é válido.'):tr('Não foi possível atualizar a capa. Tente de novo.'))}
+  finally{R.cbusy=false;admDraw()}}
 // Apagar do catálogo: só registro que ninguém tem (o servidor contou as cópias)
 async function admDel(){const R=adm&&adm.rec;if(!R||R.copies!==0)return;if(!R.arm){R.arm=true;admDraw();return}
   try{const n=(await callFn('adminData',{op:'copies',cid:R.id})).copies;if(n){R.copies=n;R.arm=false;admDraw();msg(tr('Alguém tem este livro agora; o registro ficou.'));return}
@@ -1040,6 +1050,7 @@ document.addEventListener('click',e=>{
   else if(a==='admrec'){admRec(t.dataset.id);return}
   else if(a==='admsave'){admSave();return}
   else if(a==='admdel'){admDel();return}
+  else if(a==='admcov'){admCover();return}
   else if(a==='admres'){admResolve(t.dataset.id);return}
   else if(a==='admlink'){admLink();return}
   else if(a==='ncvauto'){ncvAuto();return}

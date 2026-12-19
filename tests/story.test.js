@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bigCover, coverKey, isbnCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
-import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers, googleSmall, isGooglePlaceholder } from '../functions/cover.js';
+import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers, googleSmall, isGooglePlaceholder, googleIsbnApi, googleIsbnCover } from '../functions/cover.js';
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const len = s => s.length; // "largura" = número de letras
@@ -132,6 +132,16 @@ test('isbnCovers: Open Library e Amazon pelo ISBN, hosts que o servidor aceita',
   assert.deepEqual(isbnCovers('9798535911664', ''), ['https://covers.openlibrary.org/b/isbn/9798535911664-L.jpg?default=false']);
   assert.deepEqual(isbnCovers(''), []);
   assert.deepEqual(isbnCovers(undefined), []);
+});
+
+test('googleIsbnCover: capa grande do Google Livros na busca pelo ISBN (botão do admin)', () => {
+  assert.equal(googleIsbnApi('9788535911664'), 'https://www.googleapis.com/books/v1/volumes?q=isbn:9788535911664&maxResults=1');
+  const u = googleIsbnCover({ items: [{ volumeInfo: {} }, { volumeInfo: { imageLinks: { smallThumbnail: 'http://books.google.com/books/content?id=a&zoom=5', thumbnail: 'http://books.google.com/books/content?id=a&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api' } } }] });
+  assert.equal(u, 'https://books.google.com/books/content?id=a&printsec=frontcover&img=1&source=gbs_api&fife=w800');
+  assert.ok(coverUrlOk(u));
+  assert.equal(googleIsbnCover({ items: [{ volumeInfo: { imageLinks: { thumbnail: 'https://exemplo.com/capa.jpg' } } }] }), '');
+  assert.equal(googleIsbnCover({ totalItems: 0 }), '');
+  assert.equal(googleIsbnCover(null), '');
 });
 
 test('coverUrlOk: Skeelo e miniaturas do Google (gstatic) entram na lista; outros gstatic não', () => {

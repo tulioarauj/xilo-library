@@ -9,7 +9,7 @@ import { logger } from 'firebase-functions';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
-import { bigCover, coverPath, coverUrlOk, fetchCover, googleSmall, isbnCovers, storyUrl } from './cover.js';
+import { bigCover, coverPath, coverUrlOk, fetchCover, googleIsbnApi, googleIsbnCover, googleSmall, isbnCovers, storyUrl } from './cover.js';
 import { thumbOf, widthOf } from './thumb.js';
 import { isbn13to10 } from './shared/isbn.js';
 import { acceptedPush, editPush, importPush, loanPush, requestPush } from './notify.js';
@@ -294,6 +294,55 @@ export const linkCopies = onCall({ timeoutSeconds: 300, memory: '512MiB' }, asyn
   const out = { found: all.length, linked, created, completed, skipped };
   logger.info('cópias ligadas pelo admin', out);
   return out;
+});
+
+// ---------- Admin: atualizar a capa de um registro pelo ISBN ----------
+// Botão "Atualizar capa pelo ISBN" no registro do catálogo (painel admin). Procura a capa grande pelo ISBN, na ordem:
+// Open Library, Amazon (isbnCovers, a mesma busca da cacheCovers) e Google Livros. Só vale imagem com mais de 240 px.
+// Guarda a grande no Storage (stories) e troca a capa do registro pela cópia pequena dela, com o link em bigSrc.
+// A versão sobe, fica no histórico em nome do admin e as cópias dos livros recebem (onCatalogUpdate).
+async function isbnCoverFind(isbn) {
+  const urls = isbnCovers(isbn, isbn13to10(isbn));
+  urls.push(async () => {
+    const r = await fetch(googleIsbnApi(isbn), { signal: AbortSignal.timeout(10000) });
+    return r.ok ? googleIsbnCover(await r.json()) : '';
+  });
+  for (const x of urls) {
+    try {
+      const u = typeof x === 'function' ? await x() : x;
+      if (!u) continue;
+      const c = await fetchCover(u), buf = Buffer.from(c.data, 'base64');
+      if (await widthOf(buf) > 240) return { url: u, type: c.type, buf };
+    } catch { /* próxima fonte */ }
+  }
+  return null;
+}
+
+export const refreshCover = onCall({ timeoutSeconds: 120, memory: '512MiB' }, async req => {
+  if (!req.auth || !(await isAdminUid(req.auth.uid))) throw new HttpsError('permission-denied', 'admin');
+  const cid = req.data?.cid;
+  if (typeof cid !== 'string' || !cid || cid.length > 200 || cid.includes('/')) throw new HttpsError('invalid-argument', 'cid');
+  const db = getFirestore(), ref = db.doc(`catalog/${cid}`), s = await ref.get();
+  if (!s.exists) throw new HttpsError('not-found', 'registro');
+  const isbn = validIsbn13(s.get('isbn') || '');
+  if (!isbn) throw new HttpsError('failed-precondition', 'isbn');
+  const f = await isbnCoverFind(isbn);
+  if (!f) { logger.info('capa pelo ISBN não achada', { cid }); return { found: false }; }
+  const thumb = await thumbOf(f.buf), src = new URL(f.url).hostname;
+  await getStorage().bucket().file(coverPath(f.url)).save(f.buf, { contentType: f.type, resumable: false, metadata: { cacheControl: 'public, max-age=31536000' } });
+  const p = await db.doc(`profiles/${req.auth.uid}`).get(), byName = String((p.exists && p.get('name')) || '').slice(0, 80);
+  const r = await db.runTransaction(async t => {
+    const g = await t.get(ref);
+    if (!g.exists) return 'gone';
+    if (g.get('cover') === thumb) return 'same';
+    const v = (g.get('v') || 1) + 1, ch = { cover: thumb, bigSrc: f.url, bigFp: thumb.slice(-32) };
+    t.update(ref, { ...ch, v });
+    t.set(ref.collection('history').doc(), { kind: 'edit', changes: lite(ch), old: lite({ cover: g.get('cover') ?? '', bigSrc: g.get('bigSrc') ?? '', bigFp: g.get('bigFp') ?? '' }), v, by: req.auth.uid, byName, from: '', at: Date.now() });
+    return 'ok';
+  });
+  if (r === 'gone') throw new HttpsError('not-found', 'registro');
+  logger.info('capa atualizada pelo ISBN', { cid, src, same: r === 'same' });
+  return { found: true, same: r === 'same', src, cover: thumb, bigSrc: f.url };
 });
 
 // ---------- Painel admin ----------

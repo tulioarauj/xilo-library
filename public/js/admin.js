@@ -129,6 +129,8 @@ function rec(A, h) {
   return `<div style="display:flex;gap:14px;align-items:flex-start;margin:0 0 10px">${c.cover ? `<img src="${h.esc(c.cover)}" alt="" style="width:64px;border-radius:6px;flex:none">` : '<div style="width:64px;height:92px;border-radius:6px;background:var(--soft);flex:none"></div>'}
     <div><div class="bt" style="font-size:16px">${h.esc(c.title)}</div><div class="ba">${h.esc(c.author)}</div><div class="ba">${c.isbn ? 'ISBN ' + h.esc(c.isbn) : '<b>Sem ISBN</b>'}${c.pages ? ` · ${+c.pages} páginas` : ''}</div>${info ? `<div class="ba">${info}</div>` : ''}
     <div class="ba">Cadastrado por ${h.esc(c.byName || 'sem dono')} em ${day(c.at)} · versão ${+c.v || 0} · ${copies}</div></div></div>
+  ${c.isbn ? `<button class="btn ghost" data-a="admcov"${R.cbusy ? ' disabled' : ''}>${R.cbusy ? 'Procurando a capa…' : 'Atualizar capa pelo ISBN'}</button>
+  <p class="ba" style="margin:4px 0 12px">Procura a capa grande pelo ISBN (Open Library, Amazon e Google Livros) e troca a capa do registro para todos.</p>` : ''}
   <h3 class="sth">Editar</h3>
   ${REC_FIELDS.map(([k, t, n]) => `<label for="admf-${k}">${t}</label><input id="admf-${k}" data-a="admf" data-k="${k}" value="${h.esc(f[k] ?? '')}" maxlength="${n}"${k === 'pages' || k === 'isbn' ? ' inputmode="numeric"' : ''}${k === 'cover' && String(c.cover || '').startsWith('data:') ? ' placeholder="Imagem guardada no registro (cole um link para trocar)"' : ''}>`).join('')}
   <p class="ba" style="margin:6px 0 10px">A mudança vale para todos que têm o livro e fica no histórico.</p>
