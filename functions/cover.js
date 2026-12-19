@@ -34,6 +34,14 @@ export function isbnCovers(isbn, isbn10) {
   if (isbn10) out.push(`https://m.media-amazon.com/images/P/${isbn10}.01.LZZZZZZZ.jpg`);
   return out;
 }
+/** Busca do Google Livros pelo ISBN (volumes?q=isbn:...), para o botão do admin. */
+export const googleIsbnApi = isbn => `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(String(isbn || ''))}&maxResults=1`;
+/** Link da capa grande (800 px) na resposta da busca do Google Livros pelo ISBN; '' se o livro não tem capa lá. */
+export function googleIsbnCover(json) {
+  const l = (json?.items || []).map(x => x?.volumeInfo?.imageLinks).find(Boolean) || {};
+  const u = String(l.thumbnail || l.smallThumbnail || '');
+  return /^https?:\/\/books\.google\.com\/books\/content\?/.test(u) ? bigCover(u) : '';
+}
 /** Resposta do Google Livros que é o aviso "image not available" (PNG), não uma capa. */
 export const isGooglePlaceholder = (url, type) => {
   let h = '';

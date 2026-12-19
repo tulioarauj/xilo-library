@@ -110,3 +110,14 @@ test('painel mostra o que o servidor não conseguiu ler', () => {
   const ppl = adminSheet({ view: 'people', pmode: 'all', pq: '', data: { people: [{ uid: 'a', name: 'Ana', email: '', created: 0, last: 0, books: 2, out: 0, verified: true }] } }, h);
   assert.ok(!ppl.includes('Entrou em'));
 });
+
+test('registro do catálogo: botão de atualizar a capa pelo ISBN só com ISBN', () => {
+  const h = { esc: s => String(s ?? ''), tr: s => s, back: '' };
+  const A = c => ({ view: 'rec', recFrom: 'home', rec: { id: 'i1', c: { title: 'T', author: 'A', at: NOW, v: 2, ...c }, form: {}, hist: [], copies: 1 } });
+  const com = adminSheet(A({ isbn: '9788535911664' }), h);
+  assert.ok(com.includes('data-a="admcov"'));
+  assert.ok(com.includes('Atualizar capa pelo ISBN'));
+  assert.ok(!adminSheet(A({ isbn: '' }), h).includes('data-a="admcov"'));
+  const busy = A({ isbn: '9788535911664' }); busy.rec.cbusy = true;
+  assert.ok(adminSheet(busy, h).includes('Procurando a capa…'));
+});
