@@ -4,6 +4,7 @@ name: Copiar produção para o staging
 # Copia o catálogo da produção (catalog com history e imports, e as capas covers/* do Storage) para o staging,
 # sem dados de usuário e sem quem cadastrou ou editou (tools/copiar-staging.mjs). A produção só é lida.
 # Sem marcar "confirmar", é um ensaio: só conta o que seria copiado.
+# Sem marcar "capas", as capas do Storage ficam de fora (o app mostra a capa pelo link do registro).
 #
 # Login no Google: o provedor "xilo-library" do pool "github" (só na main) age como a conta de serviço
 # github-deploy. Ela precisa ler o Firestore e o Storage da produção e gravar no staging.
@@ -13,6 +14,11 @@ on:
     inputs:
       confirmar:
         description: 'Gravar no staging (desmarcado = ensaio, só conta)'
+        type: boolean
+        required: false
+        default: false
+      capas:
+        description: 'Copiar também as capas do Storage (precisa de leitura no bucket da produção)'
         type: boolean
         required: false
         default: false
@@ -42,5 +48,5 @@ jobs:
           # 532855880072 = número do projeto xilo-library (onde fica o pool "github")
           workload_identity_provider: projects/532855880072/locations/global/workloadIdentityPools/github/providers/xilo-library
           service_account: github-deploy@xilo-library.iam.gserviceaccount.com
-      - run: node tools/copiar-staging.mjs ${{ inputs.confirmar && '--confirmar' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: node tools/copiar-staging.mjs ${{ inputs.confirmar && '--confirmar' || '' }} ${{ !inputs.capas && '--sem-capas' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
