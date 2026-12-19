@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bigCover, coverKey, isbnCover, sheetHTML, storyData, STYLES, wrapLines } from '../public/js/story.js';
-import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers } from '../functions/cover.js';
+import { bigCover as bigCoverFn, coverPath, coverUrlOk, fetchCover, MAX_BYTES, storyUrl, isbnCovers, googleSmall, isGooglePlaceholder } from '../functions/cover.js';
 
 const tr = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const len = s => s.length; // "largura" = número de letras
@@ -139,4 +139,16 @@ test('coverUrlOk: Skeelo e miniaturas do Google (gstatic) entram na lista; outro
   assert.ok(coverUrlOk('https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9Gc'));
   assert.equal(coverUrlOk('https://www.gstatic.com/x.jpg'), false);
   assert.equal(coverUrlOk('https://evil.skeelo.com.example.com/x.jpg'), false);
+});
+
+test('Google: o PNG "image not available" não é capa, e a miniatura (zoom=1) é o plano B', async () => {
+  const g = 'https://books.google.com/books/content?id=x&printsec=frontcover&img=1&source=gbs_api&fife=w800';
+  assert.ok(isGooglePlaceholder(g, 'image/png'));
+  assert.equal(isGooglePlaceholder(g, 'image/jpeg'), false);
+  assert.equal(isGooglePlaceholder('https://covers.openlibrary.org/b/id/1-L.jpg', 'image/png'), false);
+  const res = (status, h = {}, body = '') => new Response(body, { status, headers: h });
+  await assert.rejects(fetchCover(g, async () => res(200, { 'content-type': 'image/png' }, 'PNG')), /sem capa/);
+  assert.equal(googleSmall(g), 'https://books.google.com/books/content?id=x&printsec=frontcover&img=1&source=gbs_api&zoom=1');
+  assert.equal(googleSmall('http://books.google.com/books/content?id=y&zoom=1&edge=curl'), 'https://books.google.com/books/content?id=y&zoom=1');
+  assert.equal(googleSmall('https://covers.openlibrary.org/b/id/1-L.jpg'), '');
 });

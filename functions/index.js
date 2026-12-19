@@ -2,14 +2,14 @@
 // Cada pessoa liga o push por aparelho em Configurações; o token fica em users/{uid}/devices/{id}.
 // Os avisos continuam no sino do app; o push só chama a atenção para eles.
 import { initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { getStorage } from 'firebase-admin/storage';
 import { logger } from 'firebase-functions';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
-import { bigCover, coverPath, coverUrlOk, fetchCover, isbnCovers, storyUrl } from './cover.js';
+import { bigCover, coverPath, coverUrlOk, fetchCover, googleSmall, isbnCovers, storyUrl } from './cover.js';
 import { thumbOf, widthOf } from './thumb.js';
 import { isbn13to10 } from './shared/isbn.js';
 import { acceptedPush, editPush, importPush, loanPush, requestPush } from './notify.js';
@@ -86,7 +86,14 @@ async function cachedCover(url, { skipRead = false } = {}) {
     const [[buf], [meta]] = await Promise.all([file.download(), file.getMetadata()]);
     return { type: meta.contentType || 'image/jpeg', data: buf.toString('base64') };
   }
-  const c = await fetchCover(url);
+  let c;
+  try { c = await fetchCover(url); }
+  catch (e) {
+    // Google sem a capa grande: guarda a miniatura de verdade no lugar dela (o story usa a mesma chave)
+    const small = String(e.message) === 'sem capa' && googleSmall(url);
+    if (!small || small === url) throw e;
+    c = await fetchCover(small);
+  }
   await file.save(Buffer.from(c.data, 'base64'), { contentType: c.type, resumable: false, metadata: { cacheControl: 'public, max-age=31536000' } });
   return c;
 }
@@ -122,6 +129,25 @@ async function ownCover(ref, data) {
     });
   }
   const url = storyUrl(data);
+  // Conserto (1.13.2/1.13.3): capas do Google convertidas a partir do aviso "image not available" (PNG) em vez da capa
+  if (cover.startsWith('data:') && url !== bigCover(cover) && googleSmall(url)) {
+    const file = getStorage().bucket().file(coverPath(url));
+    const [has] = await file.exists();
+    const type = has ? (await file.getMetadata())[0].contentType : '';
+    if (type === 'image/png') {
+      await file.delete({ ignoreNotFound: true });
+      let thumb = '';
+      try { thumb = await thumbOf(Buffer.from((await cachedCover(url)).data, 'base64')); } catch { /* o Google não tem capa nenhuma */ }
+      return getFirestore().runTransaction(async t => {
+        const g = await t.get(ref);
+        if (!g.exists || g.get('cover') !== cover) return '';
+        const v = (g.get('v') || 1) + 1, ch = thumb ? { cover: thumb, bigFp: thumb.slice(-32) } : { cover: '', bigSrc: FieldValue.delete(), bigFp: FieldValue.delete() };
+        t.update(ref, { ...ch, v });
+        t.set(ref.collection('history').doc(), { kind: 'complement', changes: { cover: thumb ? '(foto)' : '' }, old: { cover: '(foto)' }, v, by: 'xilo', byName: 'Xilo', from: '', at: Date.now() });
+        return thumb ? 'repaired' : 'cleared';
+      });
+    }
+  }
   if (coverUrlOk(url)) { await cachedCover(url, { skipRead: true }); return 'copy'; }
   // Só a cópia pequena, sem o link original (livros antigos): procura a capa grande pelo ISBN e guarda a nossa cópia
   if (!cover.startsWith('data:')) return '';
@@ -157,17 +183,18 @@ export const onCatalogCover = onDocumentWritten('catalog/{id}', async e => {
 export const cacheCovers = onRequest({ invoker: 'private', timeoutSeconds: 540, memory: '1GiB' }, async (req, res) => {
   const snap = await getFirestore().collection('catalog').select('cover', 'bigSrc', 'bigFp', 'isbn').get();
   const docs = snap.docs.filter(d => /^https?:/.test(d.get('cover') || '') || coverUrlOk(storyUrl(d.data())) || (String(d.get('cover') || '').startsWith('data:') && isbnCovers(d.get('isbn')).length));
-  let thumbs = 0, copies = 0, bigs = 0, failed = 0, i = 0;
+  let thumbs = 0, copies = 0, bigs = 0, repaired = 0, cleared = 0, failed = 0, i = 0;
   const started = Date.now();
   async function worker() {
     while (i < docs.length && Date.now() - started < 500000) {
       const d = docs[i++];
-      try { const r = await ownCover(d.ref, d.data()); if (r === 'thumb') thumbs++; else if (r === 'copy') copies++; else if (r === 'big') bigs++; else failed++; }
+      try { const r = await ownCover(d.ref, d.data()); if (r === 'thumb') thumbs++; else if (r === 'copy') copies++; else if (r === 'big') bigs++; else if (r === 'repaired') repaired++; else if (r === 'cleared') cleared++; else failed++; }
       catch { failed++; }
     }
   }
   await Promise.all(Array.from({ length: 8 }, worker));
-  const out = { total: docs.length, thumbs, copies, bigs, failed, left: docs.length - thumbs - copies - bigs - failed };
+  const done = thumbs + copies + bigs + repaired + cleared + failed;
+  const out = { total: docs.length, thumbs, copies, bigs, repaired, cleared, failed, left: docs.length - done };
   logger.info('capas copiadas', out);
   res.json(out);
 });

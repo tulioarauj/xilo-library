@@ -194,12 +194,13 @@ async function thumbFill(){if(!user)return;const k='xiloThumb_'+user.uid;let tri
     if(c.startsWith('data:')&&b.cover===u&&byId(b.id)===b){setCover(b,u,c);ch=true;if(b.cid)await proposeCat(b,bigCh(b),true,true)}});
   localStorage.setItem(k,JSON.stringify([...tried].slice(-2000)));if(ch){save();if(!sheet)render()}}
 // Ao abrir: livros antigos que só têm a capa pequena (200 px, sem o link original) ganham o link da capa grande para os stories.
-// Tenta, nesta ordem: Open Library e Google Livros pelo ISBN, Amazon pelo ISBN e a busca por título e autor. Só vale imagem
+// Tenta, nesta ordem: as fontes pelo ISBN, Amazon pelo ISBN e a busca por título e autor. Capa do Google não vale: sem a
+// capa grande ele devolve o aviso "image not available", que o app não distingue (o servidor distingue). Só vale imagem
 // com mais de 240 px. A capa que aparece no app não muda. 30 por vez; cada livro tenta uma vez por aparelho.
 // A dona do registro ou admin também grava no catálogo, e as outras cópias recebem.
 const imgW=u=>within(new Promise(ok=>{const im=new Image();im.referrerPolicy='no-referrer';im.onload=()=>ok(im.naturalWidth);im.onerror=()=>ok(0);im.src=u}),10000,0);
 async function bigFind(b){const i=validIsbn13(b.isbn||''),c=[()=>ST.isbnCover(i),async()=>i?(await within(books.byIsbn(i).catch(()=>null),15000,null))?.cover:'',()=>i?amzCover(i):'',()=>textCover(b)];
-  for(const f of c){const u=safeU(await f());if(u&&/^https?:/.test(u)&&await imgW(ST.bigCover(u))>240)return u}return''}
+  for(const f of c){const u=safeU(await f());if(u&&/^https?:/.test(u)&&!GCOVER.test(u)&&await imgW(ST.bigCover(u))>240)return u}return''}
 async function bigFill(){if(!user)return;const k='xiloBig_'+user.uid;let tried;try{tried=new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){tried=new Set()}
   const L=S.books.filter(b=>String(b.cover||'').startsWith('data:')&&bigOf(b)===b.cover&&!tried.has(b.id)).slice(0,30);if(!L.length)return;let ch=false;
   await pool(L,4,async b=>{if(!user||deleting)return;const c=b.cover,u=await bigFind(b);tried.add(b.id);

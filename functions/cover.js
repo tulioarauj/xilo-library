@@ -34,6 +34,20 @@ export function isbnCovers(isbn, isbn10) {
   if (isbn10) out.push(`https://m.media-amazon.com/images/P/${isbn10}.01.LZZZZZZZ.jpg`);
   return out;
 }
+/** Resposta do Google Livros que é o aviso "image not available" (PNG), não uma capa. */
+export const isGooglePlaceholder = (url, type) => {
+  let h = '';
+  try { h = new URL(url).hostname; } catch { return false; }
+  return /^books\.google\./.test(h) && type === 'image/png';
+};
+/** Link do Google Livros na miniatura (zoom=1), que existe para mais livros que a versão grande (fife). '' se não for do Google. */
+export const googleSmall = u => {
+  const s = String(u || '');
+  if (!/^https?:\/\/books\.google\.com\/books\/content\?/.test(s)) return '';
+  const x = new URL(s.replace(/^http:/, 'https:'));
+  x.searchParams.delete('fife'); x.searchParams.delete('edge'); x.searchParams.set('zoom', '1');
+  return x.href;
+};
 /** Caminho da cópia no Storage: covers/{sha1 do link}. O app calcula o mesmo (coverKey em story.js). */
 export const coverPath = u => 'covers/' + createHash('sha1').update(String(u)).digest('hex');
 const TYPES = /^image\/(jpeg|png|webp|gif)$/;
@@ -58,6 +72,8 @@ export async function fetchCover(u, fetchFn = fetch) {
     if (!r.ok) throw new Error('status ' + r.status);
     const type = (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
     if (!TYPES.test(type)) throw new Error('tipo');
+    // O Google Livros devolve um PNG "image not available" quando não tem a capa no tamanho pedido (capa de verdade é JPEG)
+    if (isGooglePlaceholder(url, type)) throw new Error('sem capa');
     if (+r.headers.get('content-length') > MAX_BYTES) throw new Error('grande');
     const buf = Buffer.from(await r.arrayBuffer());
     if (buf.length > MAX_BYTES) throw new Error('grande');
