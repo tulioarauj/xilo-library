@@ -2,6 +2,7 @@
 //
 //   node tools/copiar-staging.mjs              ensaio: só lê a produção e conta o que seria copiado
 //   node tools/copiar-staging.mjs --confirmar  grava no staging
+//   --sem-capas                                não lê nem copia as capas do Storage (o app usa o link da capa)
 //
 // O que vai: catalog/{cid} com as subcoleções history e imports, e as capas guardadas no Storage (covers/*).
 // O que não vai: nada de usuário (users, profiles, loans, requests, reports, importLog, admins, avatars) nem as
@@ -27,7 +28,7 @@ export function anonCopy(d) {
 export const isCatalogSub = path => /^catalog\/[^/]+\/(history|imports)\/[^/]+$/.test(path);
 
 async function main() {
-  const write = process.argv.includes('--confirmar');
+  const write = process.argv.includes('--confirmar'), covers = !process.argv.includes('--sem-capas');
   if (TARGET === SOURCE) throw new Error('Destino igual à produção');
   const { initializeApp } = await import('firebase-admin/app');
   const { getFirestore } = await import('firebase-admin/firestore');
@@ -39,8 +40,8 @@ async function main() {
   const cat = await from.collection('catalog').get();
   const subs = [];
   for (const g of ['history', 'imports']) for (const d of (await from.collectionGroup(g).get()).docs) if (isCatalogSub(d.ref.path)) subs.push(d);
-  const [files] = await getStorage(src).bucket().getFiles({ prefix: 'covers/' });
-  console.log(`Produção: ${cat.size} registros no catálogo, ${subs.length} entradas de histórico e importação, ${files.length} capas no Storage.`);
+  const [files] = covers ? await getStorage(src).bucket().getFiles({ prefix: 'covers/' }) : [[]];
+  console.log(`Produção: ${cat.size} registros no catálogo, ${subs.length} entradas de histórico e importação, ${covers ? files.length + ' capas no Storage' : 'capas do Storage puladas'}.`);
   if (!write) { console.log('Ensaio: nada foi gravado. Rode com --confirmar para copiar.'); return; }
 
   const bw = to.bulkWriter();
@@ -50,6 +51,7 @@ async function main() {
   await bw.close();
   console.log(`Firestore: ${cat.size + subs.length - fails} documentos gravados no staging${fails ? `, ${fails} falharam` : ''}.`);
 
+  if (!covers) { if (fails) process.exitCode = 1; return; }
   const out = getStorage(dst).bucket();
   const [have] = await out.getFiles({ prefix: 'covers/' });
   const same = new Map(have.map(f => [f.name, f.metadata.md5Hash]));
