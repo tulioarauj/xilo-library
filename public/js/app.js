@@ -30,7 +30,7 @@ const firebaseConfig={apiKey:"AIzaSyBiPwPTti1QlYHYQEJxEn3gxePI0saLOto",authDomai
 // Staging (xilo-library-staging.web.app e os previews dos PRs): outro projeto Firebase, com banco, Storage, login e Functions separados da produção
 const stagingConfig={apiKey:"AIzaSyBhGNSCIHmGzcWZEhf9IE-7QrHhUPyk5Wo",authDomain:"xilo-library-staging.firebaseapp.com",projectId:"xilo-library-staging",storageBucket:"xilo-library-staging.firebasestorage.app",messagingSenderId:"831863938909",appId:"1:831863938909:web:270bba9f721b2d768b12b4"};
 const STAGING=/^xilo-library-staging(--[a-z0-9-]+)?\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
-if(STAGING)document.documentElement.classList.add('stg');
+if(STAGING)document.documentElement.classList.add('is-staging');
 // 2) Chave da Google Books API (opcional). Sem ela a busca no Google funciona com cota baixa.
 //    Google Cloud > APIs e serviços > ativar "Books API" > Credenciais > chave restrita ao site e à Books API.
 const GBOOKS_KEY='AIzaSyBjE7RlZUohN2IrvmkdSMDdM0qAQ21vjPI';
