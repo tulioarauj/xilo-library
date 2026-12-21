@@ -777,7 +777,7 @@ function yearCard(read,year){
   const ac={};read.forEach(b=>{if(![tr('Autor desconhecido'),'Autor desconhecido','Unknown author'].includes(b.author))ac[b.author]=(ac[b.author]||0)+1});
   const ta=Object.entries(ac).sort((x,y)=>y[1]-x[1])[0],top=[...rt].sort((x,y)=>y.rating-x.rating||y.fav-x.fav)[0];
   return`<div class="card"><div style="font-size:12px;font-weight:700;color:var(--mute);margin-bottom:4px">${tr('Retrospectiva {y}',{y:year})}</div>
-  <div><span class="num">${n}</span> <b>${g?tr('de {g} livros',{g}):tr('livros lidos')}</b></div>
+  <div><span class="num">${n}</span> <b>${g?(g===1?tr('de 1 livro'):tr('de {g} livros',{g})):n===1?tr('livro lido'):tr('livros lidos')}</b></div>
   ${g?`<div class="pb" style="height:8px"><i style="width:${Math.min(100,Math.round(100*n/g))}%"></i></div>${n>=g?`<p class="hl"><b>${tr('Meta do ano batida!')}</b></p>`:''}`:''}
   <div class="goal">${tr('Meta de livros')} <input type="number" min="0" inputmode="numeric" value="${g||''}" placeholder="–" data-a="ygoal" data-y="${year}" aria-label="${tr('Meta de livros')} ${year}"> ${tr('livros')}</div>
   <div class="stg"><div><b>${fmtN(pages)}</b><span>${tr('Páginas lidas')}</span></div><div><b>${fmtN(best)}</b><span>${tr('Melhor semana')}</span></div><div><b>${avg}</b><span>${tr('Nota média')}</span></div></div>
@@ -840,7 +840,7 @@ function sessHTML(){const L=S.sessions.filter(x=>!syear||x.d.startsWith(syear+'-
   ${L.length?L.map(x=>{const b=byId(x.b);return`<div class="ss"><input type="date" data-a="sd" data-id="${x.id}" value="${x.d}" max="${today()}" aria-label="${fd(x.d)}"><div class="m">${esc(b?b.title:'—')}</div><input type="number" min="0" inputmode="numeric" data-a="sp" data-id="${x.id}" value="${x.p}" aria-label="${tr('Páginas')}"><button data-a="sdel" data-id="${x.id}" class="${arm===x.id?'arm':''}" aria-label="${tr(arm===x.id?'Toque de novo para excluir':'Excluir')}">${arm===x.id?tr('Toque de novo'):'✕'}</button></div>`}).join(''):`<p class="empty">${tr('Nenhuma sessão registrada.')}</p>`}
   </div></div>`}
 // Listas do usuário: linha com a capa do primeiro livro, nome e contagem
-const lcount=B=>{const n=B.length,r=B.filter(b=>b.reads.some(x=>x.f)).length;return(n===1?tr('1 livro'):tr('{n} livros',{n}))+(r?' · '+tr('{n} lidos',{n:r}):'')};
+const lcount=B=>{const n=B.length,r=B.filter(b=>b.reads.some(x=>x.f)).length;return(n===1?tr('1 livro'):tr('{n} livros',{n}))+(r?' · '+(r===1?tr('1 lido'):tr('{n} lidos',{n:r})):'')};
 const lthumb=(B,fav)=>B[0]?cover(B[0]):`<div class="cv" style="background:${fav?'#d64545':'var(--line)'}">${fav?'♥':'≡'}</div>`;
 const listRow=(x,act)=>`<button class="row" data-a="${act}" data-v="${x.id}">${lthumb(x.B,x.id===FAV)}<div class="m"><div class="bt">${x.priv?'🔒 ':''}${esc(x.name)}</div><div class="ba">${lcount(x.B)}</div></div><span class="ba">›</span></button>`;
 const myLists=()=>[{id:FAV,name:tr('Favoritos'),B:booksOf(FAV,S.books)},...S.lists.map(L=>({id:L.id,name:L.name,priv:L.priv,B:booksOf(L,S.books)}))];
@@ -865,7 +865,7 @@ function byYear(year){
   const lastF=b=>b.reads.filter(r=>ry(r)===year).map(r=>r.f).sort().pop()||'';
   const cur=year===CY,read=S.books.filter(b=>b.reads.some(r=>ry(r)===year)).sort((x,y)=>lastF(y).localeCompare(lastF(x))),rd=cur?S.books.filter(b=>b.status==='reading'):[],wt=year>=CY?S.books.filter(b=>b.status==='want'&&planY(b)===year):[],dr=S.books.filter(b=>b.status==='dropped'&&b.year===year);
   const sec=(t,l,r)=>l.length?`<h3>${t}</h3>${l.map(b=>`<button class="row" data-a="open" data-id="${b.id}">${cover(b)}<div class="m"><div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>${r(b)}</button>`).join('')}`:'';
-  return`<h2>${tr('{a} lidos em {y}',{a:read.length,y:year})}</h2>
+  return`<h2>${read.length===1?tr('1 lido em {y}',{y:year}):tr('{a} lidos em {y}',{a:read.length,y:year})}</h2>
   ${sec(tr('Lendo'),rd,b=>`${isRe(b)?`<span class="ba">${tr('Relendo')}</span>`:''}<span class="pill">${b.page}/${b.pages}</span>`)}${sec(tr('Quero ler'),wt,()=>'')}${sec(tr('Lidos'),read,b=>(b.fav?'<span style="color:#d64545">♥</span>':'')+stars(b.rating))}${sec(tr('Abandonados'),dr,b=>`<span class="ba">${b.page}/${b.pages}</span>`)}
   ${read.length+rd.length+wt.length+dr.length?'':'<p class="empty">'+tr('Nada por aqui neste ano.')+'</p>'}`}
 // Cada camada aberta (amigo, ficha, edição, câmera) ganha uma entrada no histórico; "voltar" fecha a de cima

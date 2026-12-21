@@ -171,6 +171,18 @@ test('meta da semana e meta de livros do ano', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Todos os tempos' })).toBeVisible();
 });
 
+test('um livro lido: plural no singular no Progresso e na lista', async ({ page }) => {
+  const u = await newUser('Lia Mota');
+  const book = await seedBook(u.uid, { title: uniq('Único lido'), author: 'A', status: 'read', page: 100, year: CY, reads: [{ s: today(), f: today() }] });
+  await db.doc(`users/${u.uid}/lists/l1`).set({ name: 'Clube', at: 1, books: [book.id] });
+  await signIn(page, u);
+  await tab(page, 'Progresso');
+  await expect(page.getByRole('heading', { name: `1 lido em ${CY}` })).toBeVisible();
+  await expect(page.getByText('livro lido', { exact: true })).toBeVisible();
+  await tab(page, 'Listas');
+  await expect(page.getByRole('button', { name: /Clube.*1 livro · 1 lido/ })).toBeVisible();
+});
+
 test('sessões de leitura: editar páginas e apagar', async ({ page }) => {
   const u = await newUser('Zeca Lima');
   const book = await seedBook(u.uid, { title: uniq('Livro com sessões'), author: 'A', pages: 300, status: 'reading', page: 60, reads: [{ s: today(), f: '' }] });
