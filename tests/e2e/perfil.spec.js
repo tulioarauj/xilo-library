@@ -15,6 +15,17 @@ function png(w = 64, h = 64) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 
+/** Escolhe a foto e espera a reação do app (`depois`), repetindo se não houver nenhuma. Logo após o login os dados
+ *  ainda chegam e cada render() redesenha a ficha: o <input> pode ser trocado no meio, e o change do input antigo,
+ *  fora da página, não chega ao listener do document (falhava às vezes no CI). */
+async function escolherFoto(page, arquivo, depois) {
+  await expect(sheet(page).getByRole('heading', { name: 'Editar perfil' })).toBeVisible();
+  await expect(async () => {
+    await sheet(page).locator('[data-a=phfile]').setInputFiles(arquivo);
+    await depois(2000);
+  }).toPass({ timeout: 20000 });
+}
+
 test('editar nome, bio e redes; o amigo vê', async ({ page, browser }, testInfo) => {
   const u = await newUser(uniq('Gilda Perfil')), amiga = await newUser(uniq('Heloísa Amiga'));
   await befriend(u, amiga);
@@ -55,9 +66,8 @@ test('a foto ajustada vai para o Storage em JPEG', async ({ page }) => {
   await tab(page, 'Perfil');
   await page.getByRole('button', { name: 'Configurações' }).click();
   await sheet(page).getByRole('button', { name: 'Editar perfil' }).click();
-  await sheet(page).locator('[data-a=phfile]').setInputFiles({ name: 'eu.png', mimeType: 'image/png', buffer: png() });
   const dlg = page.getByRole('dialog', { name: 'Ajustar foto' });
-  await expect(dlg).toBeVisible();
+  await escolherFoto(page, { name: 'eu.png', mimeType: 'image/png', buffer: png() }, timeout => expect(dlg).toBeVisible({ timeout }));
   await dlg.getByRole('button', { name: 'Usar foto' }).click();
   await expect(dlg).toBeHidden();
   const file = bucket.file(`avatars/${u.uid}/foto.jpg`);
@@ -85,8 +95,8 @@ test('foto que não é imagem é recusada', async ({ page }) => {
   await signIn(page, await newUser(uniq('João Foto')));
   await tab(page, 'Perfil');
   await page.getByRole('button', { name: 'Adicionar bio e redes' }).click();
-  await sheet(page).locator('[data-a=phfile]').setInputFiles({ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('oi') });
-  await expect(toast(page)).toContainText('Escolha uma imagem.');
+  await escolherFoto(page, { name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('oi') },
+    timeout => expect(toast(page)).toContainText('Escolha uma imagem.', { timeout }));
 });
 
 test('meu QR code mostra o link de convite', async ({ page }) => {
