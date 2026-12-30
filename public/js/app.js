@@ -561,12 +561,14 @@ const GCOVER=/^https?:\/\/(books\.google\.[a-z.]+|[a-z0-9-]+\.googleusercontent\
 const resList=l=>l===undefined?'':l===null?'<p class="ba">'+tr('Buscando…')+'</p>':l.length?l.map((r,i)=>`<button class="row" data-a="pick" data-i="${i}">${safeU(r.cover)?`<img src="${safeU(r.cover)}" alt="" referrerpolicy="no-referrer" data-t="${esc(r.title)}" class="th">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.pages?' · '+tr('{n} págs.',{n:r.pages}):''}${r.cid?' · '+tr('no catálogo Xilo'):''}</div>${resMeta(r)}</div></button>`).join(''):'<p class="ba">'+tr('Nada encontrado. Preencha manualmente.')+'</p>';
 // "Buscar em outras fontes" aparece quando o catálogo achou algo (ver js/books/catalog.js)
 const resHTML=l=>resList(l)+(draft&&draft.more&&l&&l.length?`<button class="lnk" style="margin-top:10px" data-a="more">${tr('Não é este? Buscar em outras fontes')}</button>`:'');
-// Fim do formulário de novo livro: listas, formatos, status e o botão de adicionar
+// Status no formulário de novo livro: nada vem marcado, para um livro já lido não entrar como Quero ler sem a pessoa perceber
+const addStatus=d=>`<label id="lb-3">${tr('Status')}</label><div role="group" aria-labelledby="lb-3" class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')],['read',tr('Lido')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}" aria-pressed="${d.status===s[0]}">${s[1]}</button>`).join('')}</div>
+    ${d.status==='read'?`<label id="lb-4">${tr('Quando terminou?')}</label><div role="group" aria-labelledby="lb-4" class="chips flat">${[CY,CY-1,CY-2,CY-3,CY-4,0].map(y=>{const on=(d.fy??CY)===y;return`<button type="button" class="chip ${on?'on':''}" data-a="dfy" data-v="${y}" aria-pressed="${on}">${y||tr('Não lembro')}</button>`}).join('')}</div>`:''}`;
+const canAdd=d=>!!(d.status&&d.title.trim()&&+d.pages>0&&!d.busy);
+// Fim do formulário de novo livro: listas, formatos e o botão de adicionar
 const addTail=d=>`    <label id="lb-1">${tr('Listas')}</label><div role="group" aria-labelledby="lb-1" class="chips flat">${S.lists.map(L=>{const on=(d.lists||[]).includes(L.id);return`<button class="chip ${on?'on':''}" data-a="dl" data-v="${L.id}" aria-pressed="${on}">${L.priv?'🔒 ':''}${esc(L.name)}</button>`}).join('')}<button class="chip" data-a="lnew">+ ${tr('Nova lista')}</button></div>
     <label id="lb-2">${tr('Formatos que você tem')}</label><div role="group" aria-labelledby="lb-2" class="seg">${Object.keys(FM).map(k=>`<button data-a="df" data-v="${k}" class="${d.fmts.includes(k)?'on':''}">${FM[k][0]} ${FM[k][1]}</button>`).join('')}<button data-a="df" data-v="x" class="${d.fmts.length?'':'on'}">${tr('Não tenho')}</button></div>
-    <label id="lb-3">${tr('Status')}</label><div role="group" aria-labelledby="lb-3" class="seg">${[['want',tr('Quero ler')],['reading',tr('Lendo')],['read',tr('Lido')]].map(s=>`<button data-a="ds" data-v="${s[0]}" class="${d.status===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>
-    ${d.status==='read'?`<label id="lb-4">${tr('Quando terminou?')}</label><div role="group" aria-labelledby="lb-4" class="chips flat">${[CY,CY-1,CY-2,CY-3,CY-4,0].map(y=>{const on=(d.fy??CY)===y;return`<button type="button" class="chip ${on?'on':''}" data-a="dfy" data-v="${y}" aria-pressed="${on}">${y||tr('Não lembro')}</button>`}).join('')}</div>`:''}
-    ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${d.title.trim()&&+d.pages>0&&!d.busy?'':'disabled'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>`}${d.cid&&d.full&&d.orig?`<button class="btn soft" data-a="dfix" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar correção sem adicionar')}</button>`:''}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button>`;
+    ${d.dups?dupHTML(d):`<button class="btn" data-a="add" ${canAdd(d)?'':'disabled'}${d.status?'':' aria-describedby="st-h"'}>${tr(d.busy?'Verificando…':'Adicionar à biblioteca')}</button>${d.status?'':`<p class="ba tc" id="st-h" style="margin:8px 0 0">${tr('Escolha o status para adicionar.')}</p>`}`}${d.cid&&d.full&&d.orig?`<button class="btn soft" data-a="dfix" ${d.title.trim()&&+d.pages>0?'':'disabled'}>${tr('Salvar correção sem adicionar')}</button>`:''}<button class="btn ghost" data-a="close2">${tr('Cancelar')}</button>`;
 // Fontes externas (js/books): Open Library, BrasilAPI, Wikidata (só ISBN) e Google Books pela camada de provedores, com tempo limite, cache, limite de requisições e log.
 // Google Books: cache só na memória e por 1 h, e a capa fica como link (termos de uso do Google).
 // Para ver o log no console: xiloLog()
@@ -618,10 +620,12 @@ const norm=b=>{if(!Array.isArray(b.reads))b.reads=b.status==='read'&&b.year?[{s:
 const timesRead=b=>b.reads.filter(r=>r.f).length+(b.prev||0);
 const openRead=b=>{const r=b.reads[b.reads.length-1];return r&&!r.f?r:null};
 function finish(b,ap){let r=openRead(b);if(!r)b.reads.push(r={s:'',f:''});r.f=today();delete r.x;if(ap)r.ap=ap;b.status='read';b.page=b.pages;b.year=CY}
-function setStatus(b,v){const prev=b.status;if(prev===v)return;
-  if(v==='read'){let ap=0;if(prev==='reading'&&b.pages>b.page){ap=b.pages-b.page;S.sessions.push({id:sid(),d:today(),p:ap,b:b.id})}finish(b,ap)}
+// Marcar como Lido no meio do livro: o que faltava vira sessão de hoje (r.ap). Da página 0, sem nada registrado, não: pode ser
+// uma leitura antiga (r.z = voltar para Lendo no mesmo dia recomeça do 0). log: "Terminei o livro" do + pág., que sempre registra.
+function setStatus(b,v,log){const prev=b.status;if(prev===v)return;
+  if(v==='read'){let ap=0;const z=!b.page&&!log;if(prev==='reading'&&b.pages>b.page&&!z){ap=b.pages-b.page;S.sessions.push({id:sid(),d:today(),p:ap,b:b.id})}finish(b,ap);if(z)b.reads[b.reads.length-1].z=1}
   else if(v==='reading'){const l=b.reads[b.reads.length-1];
-    if(prev==='read'){if(l&&l.f===today()){l.f='';if(l.ap){undo(b.id,l.ap);b.page-=l.ap}delete l.ap}else{b.reads.push({s:today(),f:''});b.page=0}}
+    if(prev==='read'){if(l&&l.f===today()){l.f='';if(l.ap){undo(b.id,l.ap);b.page-=l.ap}else if(l.z)b.page=0;delete l.ap;delete l.z}else{b.reads.push({s:today(),f:''});b.page=0}}
     else{const r=openRead(b);if(r)delete r.x;else b.reads.push({s:today(),f:''})}
     b.status='reading';b.year=0}
   else if(v==='want'){if(openRead(b))b.reads.pop();b.status='want';b.page=0;b.year=0}
@@ -907,6 +911,7 @@ function drawSheet0(){
     <div class="ba" style="color:var(--g);font-weight:600;margin-top:4px">✓ ${d.srcLabel&&d.fromFriend?tr('Dados de: {s}',{s:esc(d.srcLabel)}):tr('no catálogo Xilo')}</div></div></div>
     <div style="display:flex;gap:16px;margin-top:8px"><button class="lnk" data-a="dfull">${tr('Corrigir dados')}</button><button class="lnk" data-a="dclear">${tr('Escolher outro livro')}</button></div>
     ${+d.pages>0?'':`<label for="f-pages">${tr('Páginas')}</label><input id="f-pages" data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">`}
+    ${addStatus(d)}
     ${addTail(d)}</div></div>`;return}
   if(sheet==='new'){const d=draft;
     el.innerHTML=`<div class="sh" data-a="close"><div><h2>${tr('Novo livro')}</h2>
@@ -915,6 +920,7 @@ function drawSheet0(){
     <label for="f-title">${tr('Título')}</label><input id="f-title" data-f="title" value="${esc(d.title)}"><label for="f-author">${tr('Autor')}</label><input id="f-author" data-f="author" value="${esc(d.author)}">
     <label for="f-pages">${tr('Páginas')}</label><input id="f-pages" data-f="pages" type="number" min="1" inputmode="numeric" value="${esc(d.pages)}">
     ${d.srcLabel?`<p class="ba" style="margin-top:10px">${tr('Dados de: {s}. Revise e complete antes de adicionar.',{s:esc(d.srcLabel)})}</p>`:''}${d.cid?`<p class="ba" style="margin-top:10px">${tr('no catálogo Xilo')}</p>`:''}
+    ${addStatus(d)}
     ${secH('det',tr('Mais detalhes'),detHint(d),()=>detHTML(d,{isbn:!d.cid,desc:!d.cid}))}
     ${addTail(d)}</div></div>`;return}
   if(sheet==='sess'){el.innerHTML=sessHTML();return}
@@ -990,7 +996,7 @@ async function dupCands(d){const out=[],isb=validIsbn13(d.isbn);
 const dupHTML=d=>`<div class="card" style="margin-top:18px;background:var(--soft);box-shadow:none"><div class="bt">${tr('Este livro pode já estar no catálogo')}</div><p class="ba" style="margin:4px 0 10px">${tr('Se for a mesma edição, toque nela para usar o registro que já existe.')}</p>
   ${d.dups.map((r,i)=>`<button class="row" data-a="dupuse" data-i="${i}">${safeU(r.cover)?`<img src="${safeU(r.cover)}" alt="" referrerpolicy="no-referrer" class="th">`:'<span style="width:34px"></span>'}<div class="m"><div class="bt">${esc(r.title)}</div><div class="ba">${esc(r.author)}${r.otherEdition?' · '+tr('outra edição'):''}</div>${resMeta({...r,src:r.isbn?'ISBN '+r.isbn:''})}</div></button>`).join('')}
   <button class="btn" data-a="dupnew">${tr('Não, cadastrar como outra edição')}</button></div>`;
-async function addBook(){const d=draft;if(!d||d.busy)return;
+async function addBook(){const d=draft;if(!d||!canAdd(d))return;
   if(!d.cid&&!d.dupOk&&user){d.busy=true;renderSheet();const ex=await within(dupCands(d),4000,[]);d.busy=false;if(draft!==d||sheet!=='new')return;
     const{exact,similar}=checkDuplicates({title:d.title,author:d.author,isbn:d.isbn,pub:d.pub,year:d.pyear,ed:d.ed},ex);
     if(exact)Object.assign(d,{cid:exact.cid,cv:exact.v,dupRec:exact,dupMsg:1});else if(similar.length){d.dups=similar;renderSheet();return}}
@@ -1129,7 +1135,7 @@ document.addEventListener('click',e=>{
   else if(a==='qlog'){qlogId=+t.dataset.id;sheet='qlog';logDay=0;pgDraft=null;arm=null}
   else if(a==='qadd'){const b=byId(qlogId),i=$('#pg');if(b)pgDraft=String(clampPg(b,(Math.round(+(i?i.value:b.page))||0)+(+v)))}
   else if(a==='qsave'){const b=byId(qlogId),i=$('#pg');if(b){logPage(b,Math.round(+(i?i.value:b.page))||0);save()}sheet=null}
-  else if(a==='qfin'){const b=byId(qlogId);if(b){const s0=snapGoals(b);setStatus(b,'read');buzz(12);celebrate(b,s0);save()}sheet=null;logDay=0;pgDraft=null}
+  else if(a==='qfin'){const b=byId(qlogId);if(b){const s0=snapGoals(b);setStatus(b,'read',1);buzz(12);celebrate(b,s0);save()}sheet=null;logDay=0;pgDraft=null}
   else if(a==='goalopen'){sheet='goal'}
   else if(a==='goalset'){S.goal=+v;save()}
   else if(a==='golib'){tab='lib';libSt=v;try{localStorage.setItem('xiloSt',libSt)}catch(e){}}
@@ -1149,16 +1155,16 @@ document.addEventListener('click',e=>{
   else if(a==='lvmode'){lvMode=v==='l'?'l':'g';try{localStorage.setItem('xiloLv',lvMode)}catch(e){}}
   else if(a==='lpick'){lpq='';catTyped(lpcat,'');sheet='lpick'}
   else if(a==='lpt'){const L=S.lists.find(x=>x.id===lview);if(!L)return;toggleBook(L,+t.dataset.id);save()}
-  else if(a==='lpcat'){const r=lpcat.res&&lpcat.res[+t.dataset.i];if(!r)return;draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want',lists:[lview],inList:true};pickRes(r);sheet='new';arm=null}
+  else if(a==='lpcat'){const r=lpcat.res&&lpcat.res[+t.dataset.i];if(!r)return;draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'',lists:[lview],inList:true};pickRes(r);sheet='new';arm=null}
   else if(a==='dl'){const l=draft.lists||[];draft.lists=l.includes(v)?l.filter(x=>x!==v):[...l,v]}
   else if(a==='sec'){secOpen[v]=!secOpen[v];renderSheet();return}
   else if(a==='pick'){const r=draft.res[+t.dataset.i],own=r&&r.cid&&S.books.find(b=>b.cid===r.cid);if(own){sheet=own.id;arm=null;lendOther=null;logDay=0;pgDraft=null;msg(tr('Este livro já está na sua biblioteca.'))}else if(r)pickRes(r)}
-  else if(a==='lcat'){const r=lcat.res&&lcat.res[+t.dataset.i];if(!r)return;draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};pickRes(r);sheet='new';arm=null}
-  else if(a==='lext'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new';arm=null;render();search(libQ.trim());return}
+  else if(a==='lcat'){const r=lcat.res&&lcat.res[+t.dataset.i];if(!r)return;draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:''};pickRes(r);sheet='new';arm=null}
+  else if(a==='lext'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:''};secOpen.det=false;sheet='new';arm=null;render();search(libQ.trim());return}
   else if(a==='dfull'){draft.full=true;draft.orig=fixFields(draft);renderSheet();return}
   else if(a==='dfix'){fixCat();return}
   else if(a==='dclear'){const d=draft;draft={title:'',author:'',pages:'',cover:'',fmts:d.fmts,status:d.status,lists:d.lists};secOpen.det=false}
-  else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};secOpen.det=false;sheet='new'}
+  else if(a==='new'){draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:''};secOpen.det=false;sheet='new'}
   else if(a==='df')draft.fmts=v==='x'?[]:draft.fmts.includes(v)?draft.fmts.filter(x=>x!==v):[...draft.fmts,v];
   else if(a==='ds')draft.status=v;
   else if(a==='dfy'){draft.fy=+v}
@@ -1196,7 +1202,7 @@ document.addEventListener('input',e=>{const ia=e.target.dataset.a;if(ia==='q'){s
   if(ia==='pbio'&&pdraft){pdraft.bio=e.target.value;const c=$('#pbioc');if(c)c.textContent=e.target.value.length+'/'+BIO_MAX;return}
   if(ia==='pnet'&&pdraft){pdraft.links[e.target.dataset.k]=e.target.value;return}
   if(e.target.id==='pg'){pgDraft=e.target.value;if(sheet==='qlog'){const b=byId(qlogId),q=$('#qd');if(b&&q)q.textContent=qdText(b,clampPg(b,Math.round(+pgDraft)||0))}return}
-  const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;for(const bt of document.querySelectorAll('[data-a="add"],[data-a="esave"],[data-a="dfix"]'))bt.disabled=!(draft.title.trim()&&+draft.pages>0)||(bt.dataset.a==='add'&&!!draft.busy)});
+  const f=e.target.dataset.f;if(!f)return;draft[f]=e.target.value;for(const bt of document.querySelectorAll('[data-a="add"],[data-a="esave"],[data-a="dfix"]'))bt.disabled=bt.dataset.a==='add'?!canAdd(draft):!(draft.title.trim()&&+draft.pages>0)});
 document.addEventListener('change',e=>{const t=e.target;
   // Caixas da janela de filtros da Biblioteca (o clique em campos não passa pelo handler de cliques)
   if(t.dataset.a==='lfau'){const v=t.dataset.v;lf={...lf,au:t.checked?[...lf.au.filter(x=>x!==v),v]:lf.au.filter(x=>x!==v)};render();return}
@@ -1493,7 +1499,7 @@ async function openShared(cid){if(!user){sessionStorage.setItem('xiloBook',cid);
   try{const g=await getDoc(doc(db,'catalog',cid));if(!g.exists()){msg(tr('Livro não encontrado.'));return}
     const r=catRes(g),own=findOwned(S.books,r);fview=null;lview=null;arm=null;
     if(own){sheet=own.id;lendOther=null;logDay=0;pgDraft=null;render();msg(tr('Este livro já está na sua biblioteca.'));return}
-    draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:'want'};pickRes(r);sheet='new';render()}catch(e){fail(e)}}
+    draft={title:'',author:'',pages:'',cover:'',fmts:['p'],status:''};pickRes(r);sheet='new';render()}catch(e){fail(e)}}
 const loadQR=()=>window.qrcode?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 async function showQR(){sheet='qr';render();try{await loadQR();const q=qrcode(0,'M');q.addData(inviteURL());q.make();qrImg=q.createDataURL(8,2);if(sheet==='qr')render()}catch(e){fail(e)}}
 function viewFriends(){if(fview)return viewFriend();const sec=(t,h)=>h?`<h3>${t}</h3>${h}`:'';
@@ -1534,7 +1540,7 @@ function blockedSheet(){return`<div class="sh" data-a="close"><div><button class
 // Se eu já tenho o livro, abre o meu. Retorna true quando já desenhou a tela.
 function fromFriend(id){const fb=fview&&fview.books&&fview.books.find(x=>x.id===id);if(!fb)return true;
   const own=findOwned(S.books,fb);if(own){sheet=own.id;arm=null;lendOther=null;logDay=0;pgDraft=null;render();msg(tr('Este livro já está na sua biblioteca.'));return true}
-  draft={title:fb.title||'',author:fb.author||'',pages:fb.pages?String(fb.pages):'',cover:fb.cover||'',fmts:['p'],status:'want',cid:fb.cid||'',cv:fb.cv||0,isbn:fb.isbn||'',
+  draft={title:fb.title||'',author:fb.author||'',pages:fb.pages?String(fb.pages):'',cover:fb.cover||'',fmts:['p'],status:'',cid:fb.cid||'',cv:fb.cv||0,isbn:fb.isbn||'',
     gen:[...(fb.gen||[])],sub:fb.sub||'',pub:fb.pub||'',pyear:fb.pyear||'',lang:fb.lang||'',ed:fb.ed||'',srcLabel:tr('biblioteca de {n}',{n:fview.name}),fromFriend:true};
   secOpen.det=false;sheet='new';arm=null;return false}
 function viewFriend(){const f=fview,B=f.books;

@@ -25,7 +25,7 @@ Só a própria pessoa lê e grava tudo em `users/{uid}/**`. As exceções abaixo
 **Livro (`users/{uid}/books/{id}`):**
 - **Dados do livro, copiados do catálogo:** `title`, `author`, `pages`, `cover`, `isbn`, `sub` (subtítulo), `pub` (editora), `pyear` (ano), `lang`, `ed` (edição), `gen` (até 3 gêneros), `bigSrc`/`bigFp` (capa grande para os stories).
 - **Ligação com o catálogo:** `cid` (id do registro) e `cv` (versão do registro que a cópia tem).
-- **Dados da pessoa:** `status` (`want` quero ler, `reading` lendo, `read` lido, `dropped` abandonado), `page`, `rating` (0–5), `fav`, `fmts` (formatos), `reads` (histórico de leituras `[{s: início, f: fim, x: abandono}]`), `prev` (leituras antes do app), `year`, `plan` (ano em que pretende ler), `lent`/`lentTo` (empréstimo).
+- **Dados da pessoa:** `status` (`want` quero ler, `reading` lendo, `read` lido, `dropped` abandonado), `page`, `rating` (0–5), `fav`, `fmts` (formatos), `reads` (histórico de leituras `[{s: início, f: fim, x: abandono}]`, mais `ap` = páginas que marcar como lido registrou e `z` = marcado como lido sem páginas registradas, usados para desfazer no mesmo dia), `prev` (leituras antes do app), `year`, `plan` (ano em que pretende ler), `lent`/`lentTo` (empréstimo).
 
 O `id` de livros e sessões é `milissegundos × 1000 + aleatório`: único entre aparelhos e crescente.
 

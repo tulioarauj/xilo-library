@@ -128,6 +128,7 @@ test('link de livro (?livro=) abre o cadastro para quem não tem e o próprio li
   await signIn(page, quem, { path: `/?livro=${cid}` });
   await expect(sheet(page).getByRole('heading', { name: 'Adicionar livro' })).toBeVisible();
   await expect(sheet(page).getByText(title)).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Quero ler', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   await expect.poll(async () => (await bookOf(quem.uid, title))?.cid).toBe(cid);
 

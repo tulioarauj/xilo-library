@@ -119,15 +119,15 @@ export const sheet = page => page.locator('#sheet .sh');
 /** Mensagem rápida (faixa #msg). */
 export const toast = page => page.locator('#msg');
 
-/** Cadastra um livro à mão pelo + da Biblioteca. status: 'Quero ler' | 'Lendo' | 'Lido'. */
-export async function addManual(page, { title, author = '', pages = 200, status } = {}) {
+/** Cadastra um livro à mão pelo + da Biblioteca. status: 'Quero ler' | 'Lendo' | 'Lido' (o formulário não traz nenhum marcado). */
+export async function addManual(page, { title, author = '', pages = 200, status = 'Quero ler' } = {}) {
   await tab(page, 'Biblioteca');
   await page.getByRole('button', { name: 'Adicionar livro' }).click();
   const s = sheet(page);
   await s.getByLabel('Título', { exact: true }).fill(title);
   if (author) await s.getByLabel('Autor', { exact: true }).fill(author);
   await s.getByLabel('Páginas', { exact: true }).fill(String(pages));
-  if (status) await s.getByRole('group', { name: 'Status' }).getByRole('button', { name: status, exact: true }).click();
+  await s.getByRole('group', { name: 'Status' }).getByRole('button', { name: status, exact: true }).click();
   await s.getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   // Livro parecido no catálogo: cadastra como outra edição
   const other = s.getByRole('button', { name: 'Não, cadastrar como outra edição' });

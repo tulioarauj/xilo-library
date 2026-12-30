@@ -16,7 +16,7 @@ test('cadastrar à mão cria o livro e o registro no catálogo', async ({ page }
   expect(h.docs.map(d => d.data().kind)).toEqual(['create']);
 });
 
-test('o botão de adicionar só liga com título e páginas', async ({ page }) => {
+test('o botão de adicionar só liga com título, páginas e status', async ({ page }) => {
   await signUpAndIn(page, 'Igor Reis');
   await tab(page, 'Biblioteca');
   await page.getByRole('button', { name: 'Adicionar livro' }).click();
@@ -25,6 +25,13 @@ test('o botão de adicionar só liga com título e páginas', async ({ page }) =
   await sheet(page).locator('[data-f=title]').fill('Só o título');
   await expect(add).toBeDisabled();
   await sheet(page).locator('[data-f=pages]').fill('10');
+  await expect(add).toBeDisabled();
+  const status = sheet(page).getByRole('group', { name: 'Status' });
+  await expect(status.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect(sheet(page).getByText('Escolha o status para adicionar.')).toBeVisible();
+  await status.getByRole('button', { name: 'Lido', exact: true }).click();
+  await expect(status.getByRole('button', { name: 'Lido', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet(page).getByText('Escolha o status para adicionar.')).toHaveCount(0);
   await expect(add).toBeEnabled();
   await sheet(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -67,6 +74,7 @@ test('livro que já está no catálogo entra ligado ao mesmo registro', async ({
   await row.click();
   await expect(sheet(page).getByRole('heading', { name: 'Adicionar livro' })).toBeVisible();
   await expect(sheet(page).getByText('✓ no catálogo Xilo')).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Quero ler', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   await expect.poll(async () => (await bookOf(u.uid, title))?.cid).toBe(cid);
   expect((await db.collection('catalog').where('title', '==', title).get()).size).toBe(1);
@@ -112,6 +120,7 @@ test('mesma edição digitada à mão é ligada ao registro que já existe', asy
   await sheet(page).locator('[data-f=title]').fill(title);
   await sheet(page).locator('[data-f=author]').fill('Sara Moura');
   await sheet(page).locator('[data-f=pages]').fill('150');
+  await sheet(page).getByRole('button', { name: 'Quero ler', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   await expect(toast(page)).toContainText('já estava no catálogo');
   await expect.poll(async () => (await bookOf(u.uid, title))?.cid).toBe(cid);
@@ -127,6 +136,7 @@ test('livro parecido no catálogo vira sugestão: usar o registro ou cadastrar o
     await sheet(page).locator('[data-f=title]').fill(title);
     await sheet(page).locator('[data-f=author]').fill('Paulo Vidal');
     await sheet(page).locator('[data-f=pages]').fill('199');
+    await sheet(page).getByRole('button', { name: 'Quero ler', exact: true }).click();
     await sheet(page).getByRole('button', { name: 'Adicionar à biblioteca' }).click();
     await expect(sheet(page).getByText('Este livro pode já estar no catálogo')).toBeVisible();
   };
