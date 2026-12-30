@@ -23,6 +23,7 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
   - histórico de leituras com datas de início e fim. **Reler** registra uma nova leitura sem apagar a anterior;
   - **Sobre o livro:** editora, edição, ano, idioma, ISBN, descrição, fonte dos dados e quem cadastrou.
 - **Status:** quero ler, lendo, lido ou abandonado. Na biblioteca e nos stories, uma fita na capa mostra o status: azul = quero ler, amarela = lendo, verde = lido. Abandonado fica sem fita.
+- **Marcar como lido:** com alguma página já registrada, as que faltavam contam como lidas hoje. Sem nenhuma página registrada (ou ao adicionar um livro já lido), nada entra nas páginas do dia, porque a leitura pode ser antiga.
 - **Registrar páginas:** **Ontem** registra uma leitura esquecida. Lendo um livro, o app estima quantos dias faltam pelo ritmo das últimas 3 semanas.
 - **Corrigir dados (✎):** a mudança vale na hora para a pessoa.
   - Se ela é dona do registro ou admin, vale na hora para todos que têm o livro.
@@ -38,7 +39,7 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
   - saudação com o primeiro nome e a foto, que leva ao Perfil;
   - cartão da semana: anel animado com as páginas contra a meta, o que falta até domingo (ou quanto passou da meta), a meta de hoje, a sequência de dias e uma bolinha por dia com as páginas lidas. O botão "Meta ✎" abre a janela da meta (número ou atalhos de 100 a 700);
   - lendo agora: até 3 livros, com página e porcentagem (a previsão no seu ritmo aparece na janela do + pág. e na ficha, que abre ao tocar no livro); "Ver todos" leva à Biblioteca. Sem livro em leitura, um botão leva ao Quero ler;
-  - **+ pág.:** registra a leitura sem abrir a ficha. A pessoa diz em que página está (com −, +, atalhos +5 a +50 ou digitando), escolhe hoje ou ontem e salva; voltar a página desconta das sessões. "Terminei o livro" marca como lido;
+  - **+ pág.:** registra a leitura sem abrir a ficha. A pessoa diz em que página está (com −, +, atalhos +5 a +50 ou digitando), escolhe hoje ou ontem e salva; voltar a página desconta das sessões. "Terminei o livro" marca como lido e conta as páginas que faltavam;
   - semanas anteriores: as últimas 6 semanas, com a data de cada uma.
 - **Progresso**, por ano:
   - livros lidos contra a meta do ano, páginas lidas, melhor semana e nota média;

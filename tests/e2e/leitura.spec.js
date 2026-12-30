@@ -1,7 +1,7 @@
 // Leitura: status, páginas e sessões, meta da semana, terminar, reler, abandonar, avaliação, favoritos, notas,
 // formatos, empréstimo para quem não está no app, histórico de leituras e a aba Progresso.
 import { test, expect } from '@playwright/test';
-import { db, newUser, signIn, openBook, tab, sheet, toast, uniq, seedBook, bookOf } from './helpers.js';
+import { db, newUser, signIn, openBook, tab, sheet, toast, uniq, seedBook, bookOf, addManual } from './helpers.js';
 
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const CY = new Date().getFullYear();
@@ -63,6 +63,46 @@ test('chegar à última página termina o livro e comemora', async ({ page }) =>
   const b = await bookOf(u.uid, book.title);
   expect(b.reads.at(-1).f).toBe(today());
   expect(b.year).toBe(CY);
+});
+
+test('marcar como lido um livro sem páginas registradas não conta páginas no dia', async ({ page }) => {
+  const { u, book } = await withBook(page, 'Yara Pinto', { status: 'reading', page: 0, reads: [{ s: today(), f: '' }] });
+  // Sessão de uma leitura anterior do mesmo livro: não pode ser descontada ao desfazer
+  await db.doc(`users/${u.uid}/sessions/s1`).set({ id: 's1', d: `${CY - 1}-03-10`, p: 40, b: book.id });
+  await page.reload();
+  await openBook(page, book.title);
+  await sheet(page).getByRole('button', { name: 'Lido', exact: true }).click();
+  await expect.poll(async () => { const b = await bookOf(u.uid, book.title); return [b.status, b.page]; }).toEqual(['read', 300]);
+  // O livro e as sessões vão no mesmo lote: com o livro gravado, a sessão já estaria aqui
+  expect((await sessions(u.uid)).map(s => s.p)).toEqual([40]);
+
+  // Desfazer no mesmo dia volta para a página 0 e mantém a sessão antiga
+  await sheet(page).getByRole('button', { name: 'Reler' }).click();
+  await expect.poll(async () => { const b = await bookOf(u.uid, book.title); return [b.status, b.page]; }).toEqual(['reading', 0]);
+  expect((await sessions(u.uid)).map(s => s.p)).toEqual([40]);
+
+  await page.keyboard.press('Escape');
+  await tab(page, 'Início');
+  await expect(page.locator('#rgn')).toHaveText('0');
+});
+
+test('marcar como lido com páginas já registradas conta só o que faltava', async ({ page }) => {
+  const { u, book } = await withBook(page, 'Zeca Luz', { status: 'reading', page: 250, reads: [{ s: today(), f: '' }] });
+  await openBook(page, book.title);
+  await sheet(page).getByRole('button', { name: 'Lido', exact: true }).click();
+  await expect.poll(async () => (await sessions(u.uid)).map(s => [s.d, s.p])).toEqual([[today(), 50]]);
+  await sheet(page).getByRole('button', { name: 'Reler' }).click();
+  await expect.poll(async () => (await bookOf(u.uid, book.title)).page).toBe(250);
+  await expect.poll(async () => (await sessions(u.uid)).length).toBe(0);
+});
+
+test('adicionar um livro já lido não cria sessão de leitura', async ({ page }) => {
+  const u = await newUser('Xênia Prado');
+  await signIn(page, u);
+  const title = uniq('Livro antigo');
+  await addManual(page, { title, author: 'Ana Autora', pages: 300, status: 'Lido' });
+  await expect.poll(async () => (await bookOf(u.uid, title))?.status).toBe('read');
+  expect(await sessions(u.uid)).toEqual([]);
 });
 
 test('reler e abandonar guardam o histórico de leituras', async ({ page }) => {
@@ -243,6 +283,13 @@ test('Início: + pág. registra a leitura sem abrir a ficha, de ontem, e Termine
   await expect.poll(async () => (await bookOf(u.uid, book.title)).status).toBe('read');
   await expect.poll(async () => (await sessions(u.uid)).map(s => s.p).sort((a, b) => a - b)).toEqual([25, 235]);
   await expect(page.getByText('Nenhum livro em leitura agora.')).toBeVisible();
+});
+
+test('Terminei o livro sem páginas registradas conta o livro inteiro hoje', async ({ page }) => {
+  const { u, book } = await withBook(page, 'Davi Rosa', { status: 'reading', page: 0, reads: [{ s: today(), f: '' }] });
+  await page.getByRole('button', { name: `Registrar leitura de ${book.title}` }).click();
+  await sheet(page).getByRole('button', { name: 'Terminei o livro' }).click();
+  await expect.poll(async () => (await sessions(u.uid)).map(s => [s.d, s.p])).toEqual([[today(), 300]]);
 });
 
 test('Início sem livro em leitura leva ao Quero ler', async ({ page }) => {

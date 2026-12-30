@@ -618,10 +618,12 @@ const norm=b=>{if(!Array.isArray(b.reads))b.reads=b.status==='read'&&b.year?[{s:
 const timesRead=b=>b.reads.filter(r=>r.f).length+(b.prev||0);
 const openRead=b=>{const r=b.reads[b.reads.length-1];return r&&!r.f?r:null};
 function finish(b,ap){let r=openRead(b);if(!r)b.reads.push(r={s:'',f:''});r.f=today();delete r.x;if(ap)r.ap=ap;b.status='read';b.page=b.pages;b.year=CY}
-function setStatus(b,v){const prev=b.status;if(prev===v)return;
-  if(v==='read'){let ap=0;if(prev==='reading'&&b.pages>b.page){ap=b.pages-b.page;S.sessions.push({id:sid(),d:today(),p:ap,b:b.id})}finish(b,ap)}
+// Marcar como Lido no meio do livro: o que faltava vira sessão de hoje (r.ap). Da página 0, sem nada registrado, não: pode ser
+// uma leitura antiga (r.z = voltar para Lendo no mesmo dia recomeça do 0). log: "Terminei o livro" do + pág., que sempre registra.
+function setStatus(b,v,log){const prev=b.status;if(prev===v)return;
+  if(v==='read'){let ap=0;const z=!b.page&&!log;if(prev==='reading'&&b.pages>b.page&&!z){ap=b.pages-b.page;S.sessions.push({id:sid(),d:today(),p:ap,b:b.id})}finish(b,ap);if(z)b.reads[b.reads.length-1].z=1}
   else if(v==='reading'){const l=b.reads[b.reads.length-1];
-    if(prev==='read'){if(l&&l.f===today()){l.f='';if(l.ap){undo(b.id,l.ap);b.page-=l.ap}delete l.ap}else{b.reads.push({s:today(),f:''});b.page=0}}
+    if(prev==='read'){if(l&&l.f===today()){l.f='';if(l.ap){undo(b.id,l.ap);b.page-=l.ap}else if(l.z)b.page=0;delete l.ap;delete l.z}else{b.reads.push({s:today(),f:''});b.page=0}}
     else{const r=openRead(b);if(r)delete r.x;else b.reads.push({s:today(),f:''})}
     b.status='reading';b.year=0}
   else if(v==='want'){if(openRead(b))b.reads.pop();b.status='want';b.page=0;b.year=0}
@@ -1129,7 +1131,7 @@ document.addEventListener('click',e=>{
   else if(a==='qlog'){qlogId=+t.dataset.id;sheet='qlog';logDay=0;pgDraft=null;arm=null}
   else if(a==='qadd'){const b=byId(qlogId),i=$('#pg');if(b)pgDraft=String(clampPg(b,(Math.round(+(i?i.value:b.page))||0)+(+v)))}
   else if(a==='qsave'){const b=byId(qlogId),i=$('#pg');if(b){logPage(b,Math.round(+(i?i.value:b.page))||0);save()}sheet=null}
-  else if(a==='qfin'){const b=byId(qlogId);if(b){const s0=snapGoals(b);setStatus(b,'read');buzz(12);celebrate(b,s0);save()}sheet=null;logDay=0;pgDraft=null}
+  else if(a==='qfin'){const b=byId(qlogId);if(b){const s0=snapGoals(b);setStatus(b,'read',1);buzz(12);celebrate(b,s0);save()}sheet=null;logDay=0;pgDraft=null}
   else if(a==='goalopen'){sheet='goal'}
   else if(a==='goalset'){S.goal=+v;save()}
   else if(a==='golib'){tab='lib';libSt=v;try{localStorage.setItem('xiloSt',libSt)}catch(e){}}
