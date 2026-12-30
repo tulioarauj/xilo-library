@@ -188,6 +188,7 @@ test('ver a biblioteca e as listas do amigo e pegar um livro dele', async ({ pag
   await page.locator('[data-a=fbook]').first().click();
   await expect(sheet(page).getByRole('heading', { name: 'Adicionar livro' })).toBeVisible();
   await expect(sheet(page).getByText(`Dados de: biblioteca de ${hana.name}`)).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Quero ler', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   await expect(toast(page)).toContainText('Adicionado à sua biblioteca.');
   await expect.poll(async () => (await bookOf(gil.uid, title))?.cid).toBe(cid);

@@ -17,6 +17,7 @@ A barra de baixo tem cinco abas: **Biblioteca**, **Listas**, **Início** (no cen
   - A busca procura primeiro no catálogo do Xilo. Se achar, mostra o botão **Não é este? Buscar em outras fontes**.
   - Se não achar, busca no Open Library, na BrasilAPI (CBL), no Wikidata (só ISBN) e no Google Books. Cada resultado diz de qual fonte veio.
   - O formulário vem preenchido para revisar. Editora, edição, ano, idioma, ISBN e descrição ficam em **Mais detalhes**.
+  - O status (quero ler, lendo ou lido) não vem marcado: o botão de adicionar só liga depois da escolha.
 - **Antes de cadastrar,** o app confere se a edição já está no catálogo: o mesmo ISBN liga direto, e títulos parecidos aparecem como sugestão.
 - **Na ficha do livro:**
   - estrelas (1–5), ♥ favorito, notas pessoais e formatos (físico, ebook, audiolivro);

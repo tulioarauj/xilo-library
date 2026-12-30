@@ -113,6 +113,7 @@ test('adicionar à lista um livro do catálogo que ainda não tenho', async ({ p
   await sheet(page).getByRole('searchbox').fill(title);
   await sheet(page).locator('[data-a=lpcat]').click();
   await expect(sheet(page).getByRole('heading', { name: 'Adicionar livro' })).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Quero ler', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   await expect(toast(page)).toContainText('Adicionado à lista e à sua biblioteca.');
   await expect.poll(async () => (await bookOf(u.uid, title))?.cid).toBe(cid);
@@ -130,6 +131,7 @@ test('ao cadastrar um livro dá para escolher as listas', async ({ page }) => {
   await sheet(page).locator('[data-f=title]').fill(title);
   await sheet(page).locator('[data-f=pages]').fill('99');
   await sheet(page).locator('[data-a=dl]', { hasText: 'Para o clube' }).click();
+  await sheet(page).getByRole('button', { name: 'Quero ler', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Adicionar à biblioteca' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect.poll(async () => (await bookOf(u.uid, title))?.id).toBeTruthy();
