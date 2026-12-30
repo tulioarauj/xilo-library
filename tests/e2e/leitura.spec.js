@@ -105,6 +105,23 @@ test('adicionar um livro já lido não cria sessão de leitura', async ({ page }
   expect(await sessions(u.uid)).toEqual([]);
 });
 
+test('livro adicionado como Quero ler e marcado como lido, direto ou passando por Lendo, não conta páginas', async ({ page }) => {
+  const u = await newUser('Otto Lima');
+  await signIn(page, u);
+  for (const path of [['Lido'], ['Lendo', 'Lido']]) {
+    const title = uniq('Livro já lido');
+    await addManual(page, { title, author: 'Ana Autora', pages: 300 });
+    await expect.poll(async () => (await bookOf(u.uid, title))?.status).toBe('want');
+    await openBook(page, title);
+    for (const name of path) await sheet(page).getByRole('button', { name, exact: true }).click();
+    await expect.poll(async () => (await bookOf(u.uid, title)).status).toBe('read');
+    expect(await sessions(u.uid)).toEqual([]);
+    await page.keyboard.press('Escape');
+  }
+  await tab(page, 'Início');
+  await expect(page.locator('#rgn')).toHaveText('0');
+});
+
 test('reler e abandonar guardam o histórico de leituras', async ({ page }) => {
   const { u, book } = await withBook(page, 'Úrsula Brito', { status: 'read', page: 300, year: CY - 1, reads: [{ s: '', f: `${CY - 1}-05-01` }] });
   await openBook(page, book.title);
